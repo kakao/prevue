@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -467,17 +468,38 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(list(agy), ["prevue"])
         self.assertEqual((agy["prevue"]["command"], agy["prevue"]["args"]), ("sh", ["./" + script]))
 
-    def test_launcher_starts_the_server_or_stops_without_python(self):
+    def test_launcher_finds_a_supported_node_or_reports_how_to_install_one(self):
         launcher = str(SRC / "mcp/bin/prevue-mcp")
         request = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}) + "\n"
-        done = subprocess.run(["sh", launcher], input=request, stdout=subprocess.PIPE, universal_newlines=True, timeout=30)
-        self.assertEqual(json.loads(done.stdout)["result"], {})
-        empty = tempfile.mkdtemp()
-        os.symlink("/usr/bin/dirname", os.path.join(empty, "dirname"))
-        bare = subprocess.run(["/bin/sh", launcher], input=request, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                              universal_newlines=True, timeout=30, env={"PATH": empty})
-        self.assertEqual((bare.returncode, bare.stdout), (1, ""))
-        self.assertIn("python3", bare.stderr)
+        with tempfile.TemporaryDirectory() as tmp:
+            first = Path(tmp, "first")
+            second = Path(tmp, "other node")
+            brew = Path(tmp, "home brew")
+            for directory in (first, second, brew / "bin"):
+                directory.mkdir(parents=True)
+            (first / "dirname").symlink_to(shutil.which("dirname"))
+
+            def launch():
+                return subprocess.run(["/bin/sh", launcher], input=request, capture_output=True, text=True,
+                                      timeout=30, env={"PATH": f"{first}:{second}", "HOMEBREW_PREFIX": str(brew)})
+
+            def refused(reason):
+                done = launch()
+                self.assertEqual((done.returncode, done.stdout), (1, ""))
+                for text in (reason, "Node.js 24", "https://nodejs.org/", "restart"):
+                    self.assertIn(text, done.stderr)
+
+            refused("not found")
+            old = first / "node"
+            old.write_text("#!/bin/sh\necho v23.11.0\n")
+            old.chmod(0o755)
+            refused("v23.11.0")
+            (brew / "bin/node").symlink_to(shutil.which("node"))
+            self.assertEqual(json.loads(launch().stdout)["result"], {})
+            supported = second / "node"
+            supported.write_text('#!/bin/sh\nif [ "$1" = --version ]; then echo v24.0.0; else echo selected; fi\n')
+            supported.chmod(0o755)
+            self.assertEqual(launch().stdout, "selected\n")
 
 
 class Brief(unittest.TestCase):

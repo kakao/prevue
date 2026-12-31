@@ -10,6 +10,7 @@
     "test": "node --test tools/check-dependencies.test.mjs src/export/native/build.test.mts && vitest run src/clients/sdk/src src/clients/viewer/src src/clients/agent/src src/launcher/src src/mcp/src"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   }

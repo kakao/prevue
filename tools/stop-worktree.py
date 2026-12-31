@@ -10,7 +10,7 @@ def stop():
         sys.exit("usage: tools/stop-worktree.py")
     code = emit(checkout("stop", {"mine": True}))
     tree = plugin_sdk(SRC.parent / "build/plugin")
-    if tree.resolve() == tree and (tree / "launcher/locations.py").is_file():
+    if tree.resolve() == tree and any((tree / file).is_file() for file in ("launcher/locations.py", "launcher/index.js")):
         baked = subprocess.run(sdk_argv("stop", {"mine": True}, tree=tree))
         return code or baked.returncode
     return code

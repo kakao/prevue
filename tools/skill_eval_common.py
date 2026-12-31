@@ -12,6 +12,8 @@ import tempfile
 import traceback
 import zlib
 
+from dev_client import copy_python_client
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 def install_fake(plugin):
@@ -21,12 +23,18 @@ def install_fake(plugin):
 
 
 def bake_eval_client(source, output, manifest):
-    subprocess.run([sys.executable, os.path.join(ROOT, "tools/bake-client.py"), output], check=True)
+    copy_python_client(output)
     install_fake(output)
-    if os.path.realpath(source) == os.path.realpath(ROOT):
+    generator = os.path.join(source, "tools/gen-agents.sh")
+    help_source = os.path.join(source, "src/mcp/help")
+    if os.path.isfile(generator) and os.path.isdir(help_source):
+        subprocess.run(["sh", generator, "--product", os.path.abspath(os.path.join(output, "skills"))], check=True)
+        if os.path.realpath(source) != os.path.realpath(ROOT):
+            helps = os.path.join(output, "runtime", "help")
+            shutil.rmtree(helps)
+            shutil.copytree(help_source, helps)
         return
-    for folder in (os.path.join(output, "skills"), os.path.join(output, "runtime", "help")):
-        shutil.rmtree(folder)
+    shutil.rmtree(os.path.join(output, "runtime", "help"))
     product = os.path.join(source, "plugin") if os.path.isdir(os.path.join(source, "plugin")) else source
     with tempfile.TemporaryDirectory() as scratch:
         if os.path.isfile(os.path.join(source, "tools/bake-client.py")):

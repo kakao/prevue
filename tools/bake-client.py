@@ -14,11 +14,7 @@ def copy_client(repo, output):
     (output / "bin").mkdir(parents=True, exist_ok=True)
     shutil.copy2(mcp / "bin/prevue-mcp", output / "bin/prevue-mcp")
     runtime = output / "runtime"
-    for folder in ("clients/agent", "mcp", "launcher"):
-        dest = runtime / folder
-        dest.mkdir(parents=True, exist_ok=True)
-        for script in (src / folder).glob("*.py"):
-            shutil.copy2(script, dest / script.name)
+    subprocess.run(["node", str(repo / "tools/bundle-client.mjs"), str(runtime.resolve())], check=True)
     shutil.copytree(mcp / "help", runtime / "help", dirs_exist_ok=True)
     (runtime / "contract").mkdir()
     shutil.copy2(src / "contract/commands.json", runtime / "contract")

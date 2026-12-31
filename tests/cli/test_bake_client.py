@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import select
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,6 +25,9 @@ class McpDistribution(unittest.TestCase):
         self.assertEqual({p.name for p in (output / "runtime/contract").iterdir()}, {"commands.json"})
         self.assertTrue(os.access(output / "bin/prevue-mcp", os.X_OK))
         self.assertFalse((output / "cli").exists())
+        for pattern in ("*.py", "*.pyc", "*.ts", "node_modules"):
+            self.assertFalse(list(output.rglob(pattern)))
+        self.assertTrue((output / "runtime/launcher/worker.js").is_file())
         for folder in ("cli", "mcp", "sdk"):
             self.assertFalse((output / "runtime/clients" / folder).exists())
         self.assertFalse(list((output / "skills").rglob("cli.md")))
@@ -49,10 +53,16 @@ class McpDistribution(unittest.TestCase):
         self.addCleanup(server.shutdown)
         arguments = {"project": str(folder), "index": 0}
         env = dict(os.environ, HOME=str(folder), PREVUE_HOME=str(folder), PREVUE_PORT=str(server.server_port))
-        fresh = folder / "fresh"
+        binaries = folder / "only node"
+        binaries.mkdir()
+        for name in ("node", "dirname"):
+            (binaries / name).symlink_to(shutil.which(name))
+        env.update(PATH=str(binaries), HOMEBREW_PREFIX=str(folder / "unused-prefix"))
+        fresh = folder / "fresh install"
         clean = self.bake(fresh)
         old = folder / "old"
         for name in ("bin/prevue", "cli/clients/cli/main.py", "cli/clients/cli/next_line.py", "cli/help/index.txt",
+                     "runtime/launcher/worker.py", "runtime/mcp/prevue_mcp.py", "runtime/clients/agent/commands.py",
                      "runtime/contract/viewer.json", "runtime/clients/mcp/prevue_mcp.py", "runtime/clients/sdk/commands.py",
                      "runtime/clients/cli/main.py", "skills/codex/prevue/cli.md", "skills/agy/prevue/SKILL.md"):
             path = old / name
@@ -92,7 +102,10 @@ class McpDistribution(unittest.TestCase):
             self.assertEqual(child.wait(timeout=20), 0)
         self.assertEqual(results[1]["protocolVersion"], "2025-06-18")
         self.assertEqual(results[2]["tools"], prevue_mcp.TOOLS)
-        self.assertEqual(results[3], prevue_mcp.help_text({"topic": "show"}))
+        schema = next(tool["inputSchema"] for tool in prevue_mcp.TOOLS if tool["name"] == "show")
+        body = (SRC / "mcp/help/show.txt").read_text()
+        expected = "show inputSchema: " + json.dumps(schema, ensure_ascii=False, separators=(",", ":")) + "\n\n" + body
+        self.assertEqual(results[3], prevue_mcp.text_result(expected))
         self.assertTrue(results[4]["isError"])
         self.assertFalse(results[5]["isError"])
         text, image = results[5]["content"]

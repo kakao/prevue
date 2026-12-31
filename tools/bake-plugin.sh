@@ -30,7 +30,7 @@ case "${1:-}" in
     bake "$TMP"
     FAIL=0
     for part in bin runtime skills; do
-      diff -rq -x __pycache__ "$TMP/$part" "$WANT/$part" || FAIL=1
+      diff -rq "$TMP/$part" "$WANT/$part" || FAIL=1
     done
     [ -x "$WANT/bin/prevue-mcp" ] || { echo "$WANT/bin/prevue-mcp is not executable"; FAIL=1; }
     if [ -e "$WANT/cli" ] || [ -L "$WANT/cli" ]; then

@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import sys
 
@@ -44,6 +45,23 @@ def _run_child(tree, request):
         return 130
 
 
+def copy_python_client(output):
+    output = Path(output)
+    runtime = output / "runtime"
+    (output / "bin").mkdir(parents=True, exist_ok=True)
+    entry = output / "bin/prevue-mcp"
+    entry.write_text('#!/bin/sh\nexec python3 "$(dirname "$0")/../runtime/mcp/prevue_mcp.py"\n')
+    entry.chmod(0o755)
+    for folder in ("clients/agent", "mcp", "launcher"):
+        dest = runtime / folder
+        dest.mkdir(parents=True, exist_ok=True)
+        for script in (SRC / folder).glob("*.py"):
+            shutil.copy2(script, dest / script.name)
+    shutil.copytree(SRC / "mcp/help", runtime / "help", dirs_exist_ok=True)
+    (runtime / "contract").mkdir()
+    shutil.copy2(SRC / "contract/commands.json", runtime / "contract")
+
+
 def plugin_sdk(plugin):
     runtime = plugin / "runtime"
     if not runtime.exists() and (plugin / "cli/launcher/locations.py").is_file():
@@ -52,6 +70,9 @@ def plugin_sdk(plugin):
 
 
 def sdk_argv(name, arguments, *, port="", tree=SRC):
+    if (Path(tree) / "clients/agent.js").is_file():
+        return ["node", str(Path(__file__).with_name("plugin-client.mjs")), str(tree),
+                json.dumps([name, arguments, port], default=os.fspath)]
     code = "import sys; sys.path[:0] = sys.argv[1:3]; import dev_client; sys.exit(dev_client._run_child(*sys.argv[2:]))"
     return [sys.executable, "-c", code, str(Path(__file__).resolve().parent), str(tree),
             json.dumps([name, arguments, port], default=os.fspath)]
