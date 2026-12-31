@@ -2,7 +2,7 @@ import { object, request, type Data, type HttpResponse } from '../input.js';
 import { commands, localKeys, outcomes } from './contract.js';
 import { validateAgentInput, type AgentInput, type Command } from './validate.js';
 
-export { validateAgentInput, type AgentInput, type Command };
+export { commands as agentCommands, validateAgentInput, type AgentInput, type Command };
 type Commands = typeof commands;
 export type ServerCommand = {
   [C in Command]: Commands[C]['route'] extends null ? never : C
@@ -43,7 +43,10 @@ function flag(value: unknown) {
 export async function sendAgent<C extends ServerCommand>(
   transport: AgentTransport, command: C, input: AgentInput<NoInfer<C>>, context?: Context,
 ): Promise<AgentResult<C>> {
-  const { status, body } = await transport(agentRequest(command, input, context));
+  return agentResult(command, await transport(agentRequest(command, input, context)));
+}
+
+export function agentResult<C extends ServerCommand>(command: C, { status, body }: HttpResponse): AgentResult<C> {
   if ((status < 200 || status >= 300) && (!object(body) || !Object.hasOwn(body, 'exitCode'))) {
     return { completion: 'failed', status, body };
   }
