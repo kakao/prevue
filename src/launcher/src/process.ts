@@ -8,7 +8,6 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fail, read } from './common.ts';
 import { version } from './java.ts';
 
-// The detached worker can exit before its Gradle children close their files.
 export async function terminateGroup(pid: number, grace: number) {
   const deadline = performance.now() + grace;
   try {

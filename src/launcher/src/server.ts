@@ -129,7 +129,6 @@ export class Server extends Runtime {
     auth.cancelRestarts(dir, multi || key ? undefined : port, mine ? this.root : undefined, multi ? undefined : key);
     const done: StopItem[] = [];
     const failed: StopItem[] = [];
-    // Preserve the empty-seat reply without sending shutdown to a newly occupied port.
     if (!multi && !stopped.length && (!targets.size || (!key && !this.pid(port) && !auth.selected(dir, port)))) {
       if ((await this.seats.request(port, '/status', 2))[2] === 7) {
         targets.delete(port);
