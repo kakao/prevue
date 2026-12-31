@@ -4,7 +4,7 @@ type Listing<T> = { ready: boolean; files: T[] };
 export type FileListSource<T> = {
   subscribe(listener: () => void): () => void;
   getState(): { ready: boolean; files: T[] | null };
-  load(): Promise<Listing<T>>;
+  refresh(): void;
 };
 
 export function createPreviewFiles<T>(request: () => Promise<Listing<T>>) {
@@ -33,6 +33,10 @@ export function createPreviewFiles<T>(request: () => Promise<Listing<T>>) {
     subscribe: store.subscribe,
     getState: store.getState,
     load,
+    refresh() {
+      pending = current = undefined;
+      void load();
+    },
     read: () => pending ?? (current ? Promise.resolve(current) : load()),
     invalidate() { pending = current = undefined; },
     reset() {

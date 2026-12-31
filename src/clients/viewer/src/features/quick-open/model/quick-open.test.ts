@@ -32,6 +32,18 @@ describe('createQuickOpen', () => {
     expect(opener.focus).toHaveBeenCalledOnce();
   });
 
+  it('fetches again on reopen before the previous request completes', async () => {
+    const { quickOpen, replies, source } = setup();
+    quickOpen.open();
+    quickOpen.close();
+    quickOpen.open();
+    expect(replies).toHaveLength(2);
+    replies[1]([file]);
+    replies[0]([]);
+    await vi.runAllTimersAsync();
+    expect(source.getState().files).toEqual([file]);
+  });
+
   it('keeps the newest list when answers arrive out of order', async () => {
     const { quickOpen, source, replies } = setup();
     quickOpen.open();

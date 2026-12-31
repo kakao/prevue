@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { access } from './runtime/access';
 import { fetchGalleryCard, post } from './runtime/api';
+import { forgetPreviewIndex } from './workspace/point';
 import { previewFiles } from './preview-files';
 import { flash } from './runtime/capsule';
 import { picture, retainGallery } from './runtime/pictures';
@@ -11,6 +12,12 @@ import { activeKey, type ViewerState } from '../entities/session';
 import { coversBoard, createGallery, type AttachImage } from '../widgets/gallery';
 
 export const gallery = createGallery({ loadFiles: previewFiles.load, askCard: fetchGalleryCard });
+
+export function refreshFiles() {
+  previewFiles.invalidate();
+  forgetPreviewIndex();
+  void gallery.load();
+}
 
 export const openGallery = () => gallery.open(activeKey(store.st), scrollY);
 export const closeGallery = gallery.close;

@@ -36,7 +36,7 @@ export function createQuickOpen({ source, openPreview, recent }: {
     if (open) { store.setState({ asked: asked + 1 }); return; }
     returnTo = opener;
     store.setState({ open: true, asked: asked + 1, recent: recent.read() });
-    void source.load().catch(() => {});
+    source.refresh();
   }
   function close(back = false) {
     disarm();

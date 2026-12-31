@@ -2,7 +2,7 @@ import { useSyncExternalStore, type ComponentProps } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { MessagesContext } from '../shared/i18n/context';
-import { gallery, openGallery, watchGallery } from './gallery';
+import { gallery, openGallery, refreshFiles, watchGallery } from './gallery';
 import { previewFiles } from './preview-files';
 import { resetCapsule } from './runtime/capsule';
 import { loadApp } from './loadApp';
@@ -80,11 +80,6 @@ function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindin
   flushSync(() => render(bindings));
   loadApp().then(app => { if (!signal.aborted) render({ ...bindings, app }); });
   const closeWhenLost = session.server.subscribe(() => { if (session.connection() === 'lost') quickOpen.close(); });
-  const refreshFiles = () => {
-    previewFiles.invalidate();
-    forgetPreviewIndex();
-    void gallery.load();
-  };
   const stopViewer = startViewer({
     workspace, onPreviewFiles: refreshFiles, onStreamOpen: refreshFiles,
     onGalleryShots: () => { if (gallery.visible()) refreshFiles(); },
