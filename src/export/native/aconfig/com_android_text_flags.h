@@ -1,5 +1,5 @@
 #pragma once
-// 생성: tools/headers/aconfig_from_binary.py
+// 생성: tools/headers/aconfig_from_binary.mts
 #include <stdbool.h>
 #define COM_ANDROID_TEXT_FLAGS(FLAG) COM_ANDROID_TEXT_FLAGS_##FLAG
 #define COM_ANDROID_TEXT_FLAGS_ADD_SUPPLEMENTAL_FONT 0
