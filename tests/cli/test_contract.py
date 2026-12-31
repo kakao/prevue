@@ -251,11 +251,11 @@ class HandWritten(unittest.TestCase):
 
 class Callers(unittest.TestCase):
     FOUND = {
-        ("tools/nfr_bench.py", "tool"), ("tools/nfr_bench.py", "body"), ("tools/edit_latency.py", "tool"), ("tools/android_cli_latency.py", "tool"),
-        ("tools/viewer-up.py", "tool"), ("tools/survey.py", "body"), ("tools/literal_check.py", "tool"), ("tools/literal_check.py", "body"),
-        ("tools/resource_check.py", "tool"), ("tools/resource_check.py", "body"), ("tools/resize-drag-lag.mjs", "body"),
+        ("tools/nfr_bench.mts", "tool"), ("tools/nfr_bench.mts", "body"), ("tools/edit_latency.mts", "tool"), ("tools/android_cli_latency.mts", "tool"),
+        ("tools/viewer-up.mts", "tool"), ("tools/survey.mts", "body"), ("tools/board-check.mts", "tool"), ("tools/board-check.mts", "body"),
+        ("fixtures/pearl-demo/stage.mts", "tool"), ("tools/resize-drag-lag.mjs", "body"),
         ("tools/readme-shots.mjs", "tool"), ("tests/viewer/workspace.mjs", "body"), ("tests/viewer/tabs.mjs", "body"),
-        ("tests/viewer/resize.mjs", "body"), ("tests/viewer/system-bars.mjs", "tool"), ("tools/stop-worktree.py", "tool"), ("tools/setup-offline.py", "tool"),
+        ("tests/viewer/resize.mjs", "body"), ("tests/viewer/system-bars.mjs", "tool"), ("tools/stop-worktree.mts", "tool"), ("tools/setup-offline.mts", "tool"),
     }
     ROUTES = {spec["route"]["path"]: name for name, spec in COMMANDS.items() if (spec.get("route") or {}).get("method") == "POST"}
     VIEWER = {route["path"]: route for route in json.loads((SRC / "contract/viewer.json").read_text())["routes"] if route["method"] == "POST"}
@@ -340,12 +340,12 @@ class Callers(unittest.TestCase):
         return next(group for group in quoted.groups() if group is not None) if quoted else self.VALUE
 
     def javascript(self, text):
-        for call in re.finditer(r"\b(post|prevue|previewCards)\(", text):
+        for call in re.finditer(r"\b(post|prevue|previewCards|execute|checked|request|argv)\(", text):
             line, args = text.count("\n", 0, call.start()) + 1, self.elements(text, call.end(), ")")
             if call.group(1) == "post" and len(args) == 1:
                 yield "body", line, self.body(self.word(args[0]), [])
                 continue
-            if len(args) != 2 or not args[1].startswith("{") or not args[1].endswith("}"):
+            if len(args) < 2 or not args[1].startswith("{") or not args[1].endswith("}"):
                 continue
             fields = self.elements(args[1], 1, "}")
             if any(field.startswith("...") for field in fields):
@@ -355,9 +355,11 @@ class Callers(unittest.TestCase):
             yield kind, line, check(self.word(args[0]), keys)
 
     def calls(self):
-        for folder in ("tools", "tests/viewer"):
+        for folder in ("tools", "tests/viewer", "fixtures/pearl-demo"):
             for path in sorted((REPO / folder).rglob("*")):
-                if path.suffix in (".py", ".mjs") and "node_modules" not in path.parts:
+                if path.name == "stop-worktree.py" and path.read_text().startswith("#!/bin/sh"):
+                    continue
+                if path.suffix in (".py", ".mjs", ".mts") and "node_modules" not in path.parts:
                     read = self.python if path.suffix == ".py" else self.javascript
                     for kind, line, problem in read(path.read_text(encoding="utf-8")):
                         if problem is not None:

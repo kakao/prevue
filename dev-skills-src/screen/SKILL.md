@@ -19,15 +19,15 @@ sh -c 'P="$(sh tools/unit-test.sh --inputs)"; test -n "$P" || exit 2; git diff -
 
 ## 빌드하고 띄운다
 
-이 워크트리에서 `python3 tools/setup-offline.py`를 실행하면 받아 둔 툴체인으로 `build/plugin`에 굽는다. 루트에서 `npm ci`로 설치한 `node_modules`가 필요하다. 뷰어 검사용 `fixtures/pearl`은 아래 `viewer-up.py`가 빌드 · 덤프 · 서버 기동까지 하고 뷰어 URL을 낸다. 툴체인이 없으면 오프라인 확인을 멈춘다. 대상은 저장소 픽스처(`fixtures/pearl` · `fixtures/pearl-kmp` · `fixtures/kmp-legacy` · `fixtures/pearl-demo`)다. 그 밖의 대상은 `implement`의 멈춤 목록(대상 저장소의 Gradle)을 따른다.
+이 워크트리에서 `node tools/setup-offline.mts`를 실행하면 받아 둔 툴체인으로 `build/plugin`에 굽는다. 루트에서 `npm ci`로 설치한 `node_modules`가 필요하다. 뷰어 검사용 `fixtures/pearl`은 아래 `viewer-up.mts`가 빌드 · 덤프 · 서버 기동까지 하고 뷰어 URL을 낸다. 툴체인이 없으면 오프라인 확인을 멈춘다. 대상은 저장소 픽스처(`fixtures/pearl` · `fixtures/pearl-kmp` · `fixtures/kmp-legacy` · `fixtures/pearl-demo`)다. 그 밖의 대상은 `implement`의 멈춤 목록(대상 저장소의 Gradle)을 따른다.
 
 **서버는 이 워크트리의 홈과 따로 둔 포트에 띄운다.** 공용 홈의 다른 서버와 섞이지 않게 한다. 툴체인과 덤프는 `~/.prevue`에서 읽는다.
 
 ```sh
 export PREVUE_HOME="$PWD/.cache/screen/home" PREVUE_PORT_BASE=19791
-python3 tools/viewer-up.py
+node tools/viewer-up.mts
 # 화면 확인이 끝난 뒤 같은 셸에서
-python3 tools/stop-worktree.py
+node tools/stop-worktree.mts
 ```
 
 - MCP 응답을 볼 때는 위 두 변수를 물려받은 이 체크아웃의 `src/mcp/bin/prevue-mcp`를 stdio 클라이언트로 연결한다. `tools/prevue-mcp.mjs`의 `prevue`가 이 연결을 연다. 세션에 이미 붙은 MCP는 셸 변수를 모르고 공용 홈을 쓴다.
@@ -41,7 +41,7 @@ python3 tools/stop-worktree.py
 **바뀐 보이는 동작은 계획에 적혔든 아니든 전부 직접 확인한다.**
 
 - MCP는 호출의 입력 거부 여부와 응답의 `exitCode` · PNG로 본다.
-- 뷰어는 Chrome으로 본다 — `tests/viewer/*.mjs`처럼 CDP로 몰아 스크린샷 · DOM · 진행 중인 애니메이션(`getAnimations()`) · 모션 줄이기(`Emulation.setEmulatedMedia`)를 보고, 프레임 간격은 `tools/scroll-jank.mjs --headed --trace`, 크기 조절 끌기 시차는 `tools/resize-drag-lag.mjs`, 서버 안 N프레임 정착은 `tools/motion-probe.py`로 잰다. 계측 전에 바꾸려던 상태(그림 크기 · md5 · 트리)가 실제로 생겼는지 먼저 확인하고, 뷰어 계측 보고에는 화면 배율(`dpr`)을 싣는다. 모션은 `node tools/midframe.mjs <URL>`로 시작 · 중간 · 끝 프레임을 찍어 본다.
+- 뷰어는 Chrome으로 본다 — `tests/viewer/*.mjs`처럼 CDP로 몰아 스크린샷 · DOM · 진행 중인 애니메이션(`getAnimations()`) · 모션 줄이기(`Emulation.setEmulatedMedia`)를 보고, 프레임 간격은 `tools/scroll-jank.mjs --headed --trace`, 크기 조절 끌기 시차는 `tools/resize-drag-lag.mjs`, 서버 안 N프레임 정착은 `tools/motion-probe.mts`로 잰다. 계측 전에 바꾸려던 상태(그림 크기 · md5 · 트리)가 실제로 생겼는지 먼저 확인하고, 뷰어 계측 보고에는 화면 배율(`dpr`)을 싣는다. 모션은 `node tools/midframe.mjs <URL>`로 시작 · 중간 · 끝 프레임을 찍어 본다.
 - 픽스처 시연 · 모션 diff는 화면 확인을 끝내기 전에 단계마다 중간 프레임 캡처(`node tools/midframe.mjs <URL>` 또는 서버 스트림 `--stream`)를 `.cache/`에 저장하고, 경로와 본 내용을 반환한다.
 <!-- only:claude -->
 - Chrome 확장 도구(`mcp__claude-in-chrome__*`)가 있으면 그것으로 뷰어를 조작하고 봐도 된다.

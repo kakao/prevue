@@ -18,9 +18,9 @@ const { variant, 'resources-from': resourcesFrom } = values;
 await requireServer(viewer);
 await toBoard(viewer);
 function warmup() {
-  const script = fileURLToPath(new URL('../../tools/fixture-warmup.py', import.meta.url));
+  const script = fileURLToPath(new URL('../../tools/fixture-warmup.mts', import.meta.url));
   return new Promise((resolve, reject) => {
-    const child = execFile('python3', [script], { timeout: 600_000 }, (error, stdout) => error ? reject(error) : resolve(stdout));
+    const child = execFile(process.execPath, [script], { timeout: 600_000 }, (error, stdout) => error ? reject(error) : resolve(stdout));
     child.stdin.end(JSON.stringify({ file, variant, resourcesFrom }));
   }).then(stdout => JSON.parse(stdout.trim().split('\n').at(-1)));
 }

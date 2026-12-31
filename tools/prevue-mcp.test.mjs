@@ -37,7 +37,7 @@ test('캡처용 카드 목록은 MCP 텍스트 한도를 넘어도 한 번에 �
       return;
     }
     calls++;
-    const body = JSON.stringify({ ok: true, cards: [{ name: 'a'.repeat(65000) }, { name: 'last' }] });
+    const body = JSON.stringify({ ok: true, exitCode: 0, rendered: true, fresh: true, cards: [{ name: 'a'.repeat(65000) }, { name: 'last' }] });
     res.writeHead(200, { 'Content-Type': 'application/json', 'X-Prevue-Reply': sign(`response\n${challenge}\n200\n${body}`) });
     res.end(body);
   });
