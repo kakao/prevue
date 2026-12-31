@@ -66,7 +66,7 @@ test('the SDK has no DOM globals and the viewer can use the SDK and DOM', () => 
   assert.deepEqual(check('src/clients/viewer', "import * as sdk from '@prevue/sdk'; document.title;"), { errors: [], violations: [] });
 });
 
-for (const folder of ['src/clients/agent', 'src/launcher']) {
+for (const folder of ['src/clients/agent', 'src/launcher', 'src/mcp']) {
   test(folder + ' uses Node 24 types and allows Node APIs', () => {
     const pkg = JSON.parse(readFileSync(join(folder, 'package.json')));
     assert.equal(pkg.engines.node, '>=24');

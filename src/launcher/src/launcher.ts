@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { copyFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -57,8 +57,13 @@ export class Launcher extends Server {
         case 'paths': return [paths(this.root, this.dist, this.projects), 0];
         case 'warmup': return await this.warmup(given, port);
         case 'log': {
-          const log = spawnSync('tail', ['-n', String(given.lines ?? 40), this.logPath(port)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
-          return [log.stdout?.replace(/\n+$/, '') || '', log.status ?? 1];
+          const log = spawn('tail', ['-n', String(given.lines ?? 40), this.logPath(port)], {
+            stdio: ['ignore', 'pipe', 'inherit'],
+          });
+          let text = '';
+          log.stdout.setEncoding('utf8').on('data', part => { text += part; });
+          const [code] = await once(log, 'close');
+          return [text.replace(/\n+$/, ''), code ?? 1];
         }
         case 'start': return await this.start(given, port, key);
         case 'stop': return await this.stop(given, port, key);

@@ -2,12 +2,12 @@
   "name": "prevue",
   "private": true,
   "engines": { "node": "26.13.0" },
-  "workspaces": ["src/clients/sdk", "src/clients/viewer", "src/clients/agent", "src/launcher"],
+  "workspaces": ["src/clients/sdk", "src/clients/viewer", "src/clients/agent", "src/launcher", "src/mcp"],
   "scripts": {
     "build": "npm run build -w prevue-viewer",
     "build-storybook": "npm run build-storybook -w prevue-viewer",
     "typecheck": "npm run typecheck --workspaces && tsc -p src/export/native && node tools/check-dependencies.mjs",
-    "test": "node --test tools/check-dependencies.test.mjs src/export/native/build.test.mts && vitest run src/clients/sdk/src src/clients/viewer/src src/clients/agent/src src/launcher/src"
+    "test": "node --test tools/check-dependencies.test.mjs src/export/native/build.test.mts && vitest run src/clients/sdk/src src/clients/viewer/src src/clients/agent/src src/launcher/src src/mcp/src"
   },
   "devDependencies": {
     "typescript": "5.9.3",

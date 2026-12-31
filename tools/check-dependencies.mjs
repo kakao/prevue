@@ -9,6 +9,7 @@ export const projects = {
   'src/clients/viewer': ['@prevue/sdk', 'react', 'react-dom', 'zustand'],
   'src/clients/agent': ['@prevue/sdk'],
   'src/launcher': [],
+  'src/mcp': ['@prevue/agent', '@prevue/launcher'],
 };
 
 export function configuration(folder) {
@@ -41,7 +42,7 @@ function imports(file) {
 export function violations(folder, program) {
   const source = join(root, folder, 'src') + sep;
   const allowed = projects[folder];
-  const node = folder === 'src/clients/agent' || folder === 'src/launcher';
+  const node = folder === 'src/clients/agent' || folder === 'src/launcher' || folder === 'src/mcp';
   const agentSdk = join(root, 'src/clients/sdk/src/agent') + sep;
   const errors = [];
   for (const file of program.getSourceFiles()) {
@@ -55,6 +56,7 @@ export function violations(folder, program) {
     for (const path of imports(file)) {
       const spec = path.text.split(/[?#]/)[0];
       if (spec.startsWith('.') && resolve(dirname(file.fileName), spec).startsWith(source)) continue;
+      if (folder === 'src/mcp' && spec === '../../contract/commands.json') continue;
       if (node && isBuiltin(spec)) continue;
       if (spec === '@prevue/sdk' && allowed.includes(spec)) continue;
       if (spec === '@prevue/sdk/viewer' && folder === 'src/clients/viewer') continue;
