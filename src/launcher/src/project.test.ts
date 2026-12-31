@@ -49,8 +49,10 @@ it('uses a known Java 21+ server runtime while keeping the independent Gradle 17
   expect(version(old)).toBe(8);
   const gradle = install('gradle', '17.0.11');
   expect(jdk()).toEqual([gradle, 'old']);
+  install('too-old', '20');
+  const future = install('untested', '26');
+  expect(jdk()).toEqual([future, 'ok']);
   install('current', '25');
-  install('untested', '26');
   const patch = install('patch', '25.0.5');
   expect(jdk()).toEqual([patch, 'ok']);
   vi.stubEnv('JAVA_HOME', gradle);

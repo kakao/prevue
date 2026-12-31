@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import * as bg from './background.ts';
 import { call, type Data, fail, NO_FREE_SEAT, objectOf, read, repoKey, repoRoot, type Result, ResultError, workerArgv } from './common.ts';
 import * as prep from './prepare.ts';
+import { terminateGroup } from './process.ts';
 import { blockedAt } from './runtime.ts';
 import { hosts, keyOfStatus, serverStatus, startPaths, targetOf } from './seats.ts';
 import { reason, Server } from './server.ts';
@@ -25,27 +26,21 @@ function autostart(out: Data, runs: string, file: string) {
 export class Launcher extends Server {
   private async interruptible(argv: string[], signal: AbortSignal): Promise<Result> {
     const [node, ...args] = argv;
-    const child = spawn(node, args, { stdio: ['ignore', 'pipe', 'inherit'], detached: true });
-    let output = '';
-    child.stdout.setEncoding('utf8').on('data', chunk => { output += chunk; });
-    let timer: NodeJS.Timeout | undefined;
-    const terminate = (name: NodeJS.Signals) => {
-      if (child.pid && child.exitCode === null && !child.signalCode) {
-        try { process.kill(-child.pid, name); } catch {}
-      }
-    };
+    const child = spawn(node, args, { stdio: ['ignore', 'ignore', 'inherit', 'ipc'], detached: true });
+    let result: Result | undefined;
+    child.once('message', (value: Result) => { result = value; });
+    let terminated: Promise<void> | undefined;
     const cancel = () => {
-      terminate('SIGTERM');
-      timer = setTimeout(() => terminate('SIGKILL'), 3000);
+      if (child.pid) terminated = terminateGroup(child.pid, 3000);
     };
     signal.addEventListener('abort', cancel, { once: true });
     try {
       const [code] = await once(child, 'close');
       signal.throwIfAborted();
-      return [bg.lastJson(output) ?? output.trimEnd(), code ?? 1];
+      return result ?? [{ ok: false, error: 'Launcher worker exited without a result' }, code || 1];
     } finally {
-      clearTimeout(timer);
       signal.removeEventListener('abort', cancel);
+      await terminated;
     }
   }
 
@@ -158,7 +153,7 @@ export class Launcher extends Server {
           if (!record.includes(overlay)) continue;
           const previous = record.split('\t')[0];
           process.stderr.write(`prevue: stopping the server (${previous}) drawing another variant of ${module} and starting ${variant}\n`);
-          await this.seats.request(previous, '/shutdown', 120, '{}');
+          await this.restart(previous, key, false);
           await this.awaitExit(previous);
         }
       }

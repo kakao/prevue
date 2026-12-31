@@ -52,11 +52,14 @@ function authRoot(directory: string) {
 }
 
 export function secret(path: string) {
-  const info = lstatSync(path);
-  if (!info.isFile() || info.uid !== process.getuid?.() || (info.mode & 0o7777) !== 0o600) throw new AuthenticationFailed();
-  const key = readFileSync(path, 'utf8');
-  if (!/^[a-f0-9]{64}$/.test(key)) throw new AuthenticationFailed();
-  return key;
+  try {
+    const info = lstatSync(path);
+    if (info.isFile() && info.uid === process.getuid?.() && (info.mode & 0o7777) === 0o600) {
+      const key = readFileSync(path, 'utf8');
+      if (/^[a-f0-9]{64}$/.test(key)) return key;
+    }
+  } catch {}
+  throw new AuthenticationFailed();
 }
 
 type Port = string | number;
@@ -233,14 +236,16 @@ function probe(port: number, timeout: number, signal?: AbortSignal): Promise<Res
 }
 
 export async function request(directory: string, target: Port, path: string, timeout: number,
-  body?: string, fail = false, consume?: Consume, signal?: AbortSignal): Promise<Response> {
+  body?: string, fail = false, consume?: Consume, signal?: AbortSignal, expectedSession?: string): Promise<Response> {
   signal?.throwIfAborted();
   const port = Number(target);
   if (!Number.isInteger(port) || port < 1 || port > 65535) return ['', '401', 22];
   const deadline = Math.ceil(timeout * 1000);
   let key: string;
   try {
-    key = secret(join(current(directory, port), 'cli'));
+    const folder = current(directory, port);
+    if (expectedSession !== undefined && folder !== expectedSession) return ['', '401', 22];
+    key = secret(join(folder, 'cli'));
   } catch {
     const response = await probe(port, deadline, signal);
     signal?.throwIfAborted();

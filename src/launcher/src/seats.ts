@@ -125,8 +125,8 @@ export class Seats {
     this.portBase = portBase;
   }
 
-  request(port: string, path: string, timeout: number, body?: string, fail = false) {
-    return auth.request(this.directory, port, path, timeout, body, fail, undefined, this.signal);
+  request(port: string, path: string, timeout: number, body?: string, fail = false, session?: string) {
+    return auth.request(this.directory, port, path, timeout, body, fail, undefined, this.signal, session);
   }
 
   async checkedRequest(port: string, path: string, timeout: number, body?: string, fail = false) {

@@ -223,7 +223,7 @@ function ownsGroup(record: string, pid: number) {
   const data = info(record);
   if (!data || data.pid !== pid) return false;
   const command = commandOf(pid)?.trim();
-  if (command === undefined) return true;
+  if (command === undefined) return false;
   const input = /\/worker\.(?:ts|js) (\{.*\})$/.exec(command);
   if (input) {
     const request = objectOf(input[1]);

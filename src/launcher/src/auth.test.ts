@@ -37,6 +37,8 @@ it('keeps CLI and viewer credentials private and consumes a matching Python rest
   expect(statSync(folder).mode & 0o777).toBe(0o700);
   expect(statSync(cli).mode & 0o777).toBe(0o600);
   expect(secret(cli)).not.toBe(secret(join(folder, 'viewer')));
+  rmSync(join(folder, 'viewer'));
+  expect(() => secret(join(folder, 'viewer'))).toThrow(AuthenticationFailed);
   const previous = String.raw`["checkout", "app", null, "\ud504\ub85c\uc81d\ud2b8"]`;
   expect(readFileSync(join(folder, 'target'), 'utf8')).toBe(previous);
   write(join(folder, 'restart'), 'restart');
@@ -118,6 +120,8 @@ async function listener(mode: 'normal' | 'close' | 'forged' | 'unsigned' | 'stre
 
 it('authenticates the local server and signed JSON response on one connection', async () => {
   const { port, calls, sockets } = await listener('normal');
+  expect(await request(directory, port, '/shutdown', 1, '{}', false, undefined, undefined, 'past')).toEqual(['', '401', 22]);
+  expect(calls).toEqual([]);
   const body = JSON.stringify({ path: '/프로젝트' });
   expect(await request(directory, port, '/show', 1, body)).toEqual([body, '200', 0]);
   expect(calls).toEqual(['/server', '/show']);

@@ -103,6 +103,9 @@ it('matches the supervisor and record before sending a group signal, including a
   const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
   try {
     expect(await stop([record])).toEqual([]);
+    command.mockReturnValue(undefined);
+    expect(await stop([record])).toEqual([]);
+    expect(existsSync(record)).toBe(true);
     command.mockReturnValue('/bin/node /runtime/worker.ts ' + JSON.stringify({ command: 'background', record: record + '-other' }));
     expect(await stop([record])).toEqual([]);
     command.mockReturnValue('/bin/python3 /runtime/prevue_background.py run ' + record + '-other ' + log + ' summary warmup -- worker');

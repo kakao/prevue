@@ -37,6 +37,11 @@ async function main(input: Data) {
   let { port = '', key = '' } = input;
   try {
     const launcher = new Launcher(call);
+    if (process.send) {
+      const result = await launcher.run(command, given, port, key);
+      process.send(result);
+      return result[1];
+    }
     if (command === 'autostart') {
       const [result, code, started] = await launcher.startFor(given, port);
       process.stdout.write(JSON.stringify({ result, code, port: started }) + '\n');

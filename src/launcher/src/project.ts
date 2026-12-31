@@ -55,7 +55,9 @@ export function settingsModules(repo: string) {
   return [...names];
 }
 
-export function locateModule(repo: string, file: string, forWarmup = false): [string, Data | null] {
+type ModuleLocation = [module: string, problem: null] | [module: '', problem: Data & { ok: false; error: string }];
+
+export function locateModule(repo: string, file: string, forWarmup = false): ModuleLocation {
   const layout = Object.entries(moduleLayout(repo)).filter(([module]) => module !== ':');
   const modules = new Map(layout.map(([module, path]) => [path, module]));
   let folder = resolve(file || repo);

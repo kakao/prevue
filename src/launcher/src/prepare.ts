@@ -1,4 +1,4 @@
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { once } from 'node:events';
 import {
@@ -11,6 +11,7 @@ import * as auth from './auth.ts';
 import { lastJson } from './background.ts';
 import { ROOT, binary, executionHome, objectOf, read, say, workerArgs, workerArgv, type Call, type Data, type Result } from './common.ts';
 import { commandOf, signal0 } from './records.ts';
+import { terminateGroup } from './process.ts';
 
 const viewerPath = '/viewer/request';
 const serverUrl = /^http:\/\/127\.0\.0\.1:\d+\/$/;
@@ -278,16 +279,15 @@ export async function run(mode: string, port: string, given: Data, call: Call): 
   auth.write(join(directory, 'state.json'), JSON.stringify(state));
   const log = join(auth.trusted(join(executionHome(), 'servers')), 'preparation-server-' + port + '.log');
   const server = startServer(directory, log);
-  let child: ChildProcess | undefined;
+  let workerGroup: number | undefined;
+  let terminated: Promise<void> | undefined;
   let interrupted = false;
   let opened = false;
   let url = '';
   let serverFailed = false;
   function stop() {
     interrupted = true;
-    if (child?.pid && child.exitCode === null && !child.signalCode) {
-      try { process.kill(-child.pid, 'SIGTERM'); } catch {}
-    }
+    if (workerGroup) terminated ??= terminateGroup(workerGroup, 1000);
   }
   function checkInterrupted() {
     if (interrupted) throw new Error(say('prep.stopped'));
@@ -296,10 +296,11 @@ export async function run(mode: string, port: string, given: Data, call: Call): 
     checkInterrupted();
     const [node, ...argv] = workerArgv({ ...call, preparation: directory }, command, args, seat);
     const worker = spawn(node, argv, { detached: true, stdio: ['ignore', 'pipe', 'inherit'] });
-    child = worker;
+    workerGroup = worker.pid;
     let output = '';
     worker.stdout.setEncoding('utf8').on('data', part => { output += part; });
     const [code] = await once(worker, 'close');
+    workerGroup = undefined;
     checkInterrupted();
     return [lastJson(output) ?? { ok: false, error: say('prep.result.unreadable') }, code ?? 1];
   }
@@ -375,5 +376,6 @@ export async function run(mode: string, port: string, given: Data, call: Call): 
   } finally {
     process.off('SIGTERM', stop);
     process.off('SIGINT', stop);
+    await terminated;
   }
 }

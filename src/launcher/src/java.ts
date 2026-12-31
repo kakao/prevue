@@ -71,8 +71,10 @@ export function jdk(): [string, string] {
   for (const home of places.prefer) {
     if (hasJava(home) && (version(home) ?? 21) >= 21) return [home, 'ok'];
   }
-  const first = installed(places).sort(rank)[0];
-  if (first) return [first.home, first.numbers[0] >= 21 ? 'ok' : 'old'];
+  const candidates = installed(places).sort(rank);
+  const supported = candidates.find(jdk => jdk.numbers[0] >= 21);
+  if (supported) return [supported.home, 'ok'];
+  if (candidates.length) return [candidates[0].home, 'old'];
   const missing = places.prefer[0] || places.patterns[0];
   return missing ? [missing, 'none'] : ['/' + studio, 'error'];
 }

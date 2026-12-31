@@ -4,8 +4,24 @@ import {
   utimesSync, writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fail, read } from './common.ts';
 import { version } from './java.ts';
+
+// The detached worker can exit before its Gradle children close their files.
+export async function terminateGroup(pid: number, grace: number) {
+  const deadline = performance.now() + grace;
+  try {
+    process.kill(-pid, 'SIGTERM');
+    while (performance.now() < deadline) {
+      await delay(50);
+      process.kill(-pid, 0);
+    }
+    process.kill(-pid, 'SIGKILL');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+  }
+}
 
 function mtime(path: string) {
   return (statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? 0) / 1000;

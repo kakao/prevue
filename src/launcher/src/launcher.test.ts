@@ -20,6 +20,13 @@ function put(path: string, text = '') {
   writeFileSync(path, text, { mode: 0o755 });
 }
 
+function publish(port: string, owner: string) {
+  const directory = launcher.seats.directory;
+  const folder = session(directory, port, JSON.stringify([launcher.root, 'dump', null, owner]));
+  write(join(directory, 'auth', port), folder.split('/').at(-1)!);
+  return folder;
+}
+
 beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), 'prevue-lifecycle-'));
   vi.stubEnv('HOME', home);
@@ -85,9 +92,7 @@ it('keeps the other project running and reports a refused shutdown without delet
   const other = repoKey(join(home, 'other'));
   const folders = new Map<string, string>();
   for (const [port, owner] of [['24101', key], ['24102', key], ['24103', other]]) {
-    const folder = session(seats.directory, port, JSON.stringify([launcher.root, 'dump', null, owner]));
-    folders.set(port, folder);
-    write(join(seats.directory, 'auth', port), folder.split('/').at(-1)!);
+    folders.set(port, publish(port, owner));
     write(join(seats.directory, 'server-' + port + '.pid'), '99999999999');
   }
   const stopped: string[] = [];
@@ -104,9 +109,35 @@ it('keeps the other project running and reports a refused shutdown without delet
   expect(selected(seats.directory, '24103')).toBe(folders.get('24103'));
 });
 
+it('never sends shutdown to a replacement repository or a replacement session', async () => {
+  const { seats } = launcher;
+  const port = '24101';
+  publish(port, 'other');
+  const request = vi.spyOn(seats, 'request').mockResolvedValue(['{}', '200', 0]);
+  const rows = vi.spyOn(seats, 'repoServers').mockResolvedValue([]);
+  expect(await launcher.run('stop', {}, port, 'one')).toEqual([{ ok: true, ports: [] }, 0]);
+  request.mockResolvedValueOnce(['', '000', 7]);
+  expect(await launcher.run('stop', {}, port, 'one')).toEqual([{ ok: true, ports: [24101] }, 0]);
+  rows.mockResolvedValue([port + '\t{}']);
+  const status = (key: string) => JSON.stringify({ root: launcher.root, overlay: '/.prevue/projects/' + key + '/overlay/app' });
+  const state = vi.spyOn(seats, 'status').mockResolvedValue(status('other'));
+  expect(await launcher.run('stop', {}, port, 'one')).toMatchObject([{ ok: false, failed: [24101] }, 1]);
+  await expect(launcher.restart(port, 'one')).rejects.toMatchObject({ response: { authenticationFailed: true } });
+  state.mockImplementation(async () => {
+    publish(port, 'other');
+    return status('one');
+  });
+  expect(await launcher.run('stop', {}, port, 'one')).toMatchObject([{ ok: false, failed: [24101] }, 1]);
+  await expect(launcher.restart(port, 'one')).rejects.toMatchObject({ response: { authenticationFailed: true } });
+  expect(request.mock.calls.filter(([, path]) => path === '/shutdown')).toEqual([]);
+  expect(selected(seats.directory, port)).toBeTruthy();
+});
+
 it('stops older servers from this checkout with mine and includes other installations only with all', async () => {
   const seats = launcher.seats;
   const rows: [string, string, string][] = [['24102', 'one', '/repo'], ['24103', 'two', '/other']];
+  const first = publish('24102', 'one');
+  publish('24103', 'two');
   vi.spyOn(seats, 'live').mockResolvedValue(rows);
   vi.spyOn(seats, 'status').mockImplementation(async port =>
     JSON.stringify({ version: 'old', root: port === '24102' ? launcher.root : '/different' }));
@@ -114,18 +145,21 @@ it('stops older servers from this checkout with mine and includes other installa
   expect(await launcher.run('stop', { mine: true }, '24000')).toEqual([
     { ok: true, stopped: 1, servers: [{ port: 24102, repo: '/repo' }] }, 0,
   ]);
-  expect(request).toHaveBeenCalledExactlyOnceWith('24102', '/shutdown', 120, '{}');
+  expect(request).toHaveBeenCalledExactlyOnceWith('24102', '/shutdown', 120, '{}', false, first);
+  publish('24102', 'one');
   expect(await launcher.run('stop', { all: true }, '24000')).toMatchObject([{ ok: true, stopped: 2 }, 0]);
 });
 
 it('requests restart and only marks the port when a viewer is present', async () => {
   const marker = join(launcher.seats.directory, 'reattach-24002');
-  vi.spyOn(launcher.seats, 'status').mockResolvedValueOnce('{"viewers":1}').mockResolvedValueOnce('{}');
+  const folder = publish('24002', 'one');
+  const status = { root: launcher.root, overlay: '/.prevue/projects/one/overlay/app' };
+  vi.spyOn(launcher.seats, 'status').mockResolvedValueOnce(JSON.stringify({ ...status, viewers: 1 })).mockResolvedValueOnce(JSON.stringify(status));
   const request = vi.spyOn(launcher.seats, 'request').mockResolvedValue(['{}', '200', 0]);
-  await launcher.restart('24002');
-  expect(request).toHaveBeenCalledWith('24002', '/shutdown', 120, '{"restart":true}');
+  await launcher.restart('24002', 'one');
+  expect(request).toHaveBeenCalledWith('24002', '/shutdown', 120, '{"restart":true}', false, folder);
   expect(Number(read(marker))).toBeGreaterThan(0);
-  await launcher.restart('24002');
+  await launcher.restart('24002', 'one');
   expect(existsSync(marker)).toBe(false);
 });
 
@@ -177,9 +211,17 @@ it('separates the sandbox preflight from commands that can inspect existing reco
   expect(await sandboxResponse('doctor')).toBeUndefined();
 });
 
-it('cancels only the foreground worker owned by the interrupted call', async () => {
+it('preserves the original result when an abort signal is present', async () => {
+  const local = new Launcher({ cwd: project, signal: new AbortController().signal });
+  const args = { project: join(home, 'missing') };
+  const expected = await launcher.run('warmup', args, '24001');
+  expect(await local.run('warmup', args, '24001')).toEqual(expected);
+});
+
+it('cancels a foreground child even when it ignores TERM and outlives its worker', async () => {
   const marker = join(project, 'started');
-  put(join(project, 'gradlew'), '#!/usr/bin/env node\nrequire("node:fs").writeFileSync("started", String(process.pid));setInterval(() => {}, 1000)');
+  put(join(project, 'gradlew'), '#!/usr/bin/env node\nprocess.on("SIGTERM", () => {});' +
+    'require("node:fs").writeFileSync("started", String(process.pid));setInterval(() => {}, 1000)');
   const controller = new AbortController();
   const local = new Launcher({ cwd: project, signal: controller.signal });
   const running = local.run('warmup', { file, variant: 'debug' }, '24001');

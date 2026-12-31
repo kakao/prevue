@@ -320,7 +320,7 @@ export class Warmup {
         process.stderr.write("prevue: couldn't write build file fingerprints to " + dump + ' — ' + error + '\n');
       }
     }
-    for (const port of stop) await this.launcher.restart(port);
+    for (const port of stop) await this.launcher.restart(port, repoKey(this.repo));
     for (const port of stop) await this.launcher.awaitExit(port);
     const data = objectOf(read(this.out));
     const result: Data = {

@@ -10,7 +10,7 @@ import { stopServers } from './prepare.ts';
 import { archiveLog, cacheArgs, copyJars, sweepJars } from './process.ts';
 import { signal0 } from './records.ts';
 import { Runtime, realpathIfPresent } from './runtime.ts';
-import { keyOf, own } from './seats.ts';
+import { keyOf, keyOfStatus, own } from './seats.ts';
 
 const failure = /^\[prevue [0-9:]+\] (서버 실패|서버 시작·실행 실패|포트를 열지 못했다)/;
 const noise = /^(Temporary AOTConfiguration|Launching child process|Picked up JAVA_TOOL_OPTIONS|Reading AOTConfiguration|AOTCache creation|Removed temporary AOT|\[[0-9.]*s\]\[[a-z]* *\] *\[(aot|cds))/;
@@ -51,8 +51,8 @@ export class Server extends Runtime {
     rmSync(prefix + '.jars', { recursive: true, force: true });
   }
 
-  private post(port: string, body: Data) {
-    return this.seats.request(port, '/shutdown', 120, JSON.stringify(body));
+  private post(port: string, body: Data, session: string) {
+    return this.seats.request(port, '/shutdown', 120, JSON.stringify(body), false, session);
   }
 
   async awaitExit(port: string, pid = this.pid(port), attempts = 140) {
@@ -80,13 +80,23 @@ export class Server extends Runtime {
     return false;
   }
 
-  async restart(port: string) {
-    const viewers = objectOf(await this.seats.status(port, 5)).viewers;
+  private async verified(port: string, key: string, session: string, mine: boolean) {
+    const raw = await this.seats.status(port, 5, true);
+    if (!raw || (key && keyOfStatus(raw) !== key) || (mine && !own([port + '\t' + raw], this.root, true).length) ||
+      session !== auth.selected(this.seats.directory, port)) throw new auth.AuthenticationFailed();
+    return objectOf(raw);
+  }
+
+  async restart(port: string, key: string, reattach = true) {
+    const session = auth.selected(this.seats.directory, port);
+    if (!session) throw new auth.AuthenticationFailed();
+    const { viewers } = await this.verified(port, key, session, true);
     const marker = join(this.seats.directory, 'reattach-' + port);
     mkdirSync(dirname(marker), { recursive: true, mode: 0o700 });
-    if (viewers > 0) writeFileSync(marker, Math.floor(Date.now() / 1000) + '\n');
+    if (reattach && viewers > 0) writeFileSync(marker, Math.floor(Date.now() / 1000) + '\n');
     else rmSync(marker, { force: true });
-    await this.post(port, { restart: true });
+    const [, status] = await this.post(port, reattach ? { restart: true } : {}, session);
+    if (status === '401') throw new auth.AuthenticationFailed();
   }
 
   async stop(given: Data, port: string, key: string): Promise<Result> {
@@ -112,22 +122,40 @@ export class Server extends Runtime {
     } else {
       stopped = key ? await bg.stop([this.preparing(key)]) : [];
       const ports = key ? (await this.seats.repoServers(key, 2, true)).map(line => line.split('\t')[0]) : [port];
-      previous = previous.filter(item => item.key === key || ports.includes(item.port));
+      previous = previous.filter(item => key ? item.key === key : ports.includes(item.port));
       for (const p of [...ports, ...previous.map(item => item.port)]) targets.set(p, Number(p));
-      if (!targets.size && !stopped.length) targets.set(port, Number(port));
     }
     const dir = this.seats.directory;
     auth.cancelRestarts(dir, multi || key ? undefined : port, mine ? this.root : undefined, multi ? undefined : key);
+    const done: StopItem[] = [];
+    const failed: StopItem[] = [];
+    // Preserve the empty-seat reply without sending shutdown to a newly occupied port.
+    if (!multi && !stopped.length && (!targets.size || (!key && !this.pid(port) && !auth.selected(dir, port)))) {
+      if ((await this.seats.request(port, '/status', 2))[2] === 7) {
+        targets.delete(port);
+        done.push(Number(port));
+      }
+    }
     const sent = await Promise.all([...targets].map(async ([p, value]) => {
       const session = auth.selected(dir, p);
       const pid = this.pid(p);
-      const unsigned = previous.some(item => item.port === p);
-      if (unsigned && pid) this.signal(p, pid, 'SIGTERM');
-      const [, status, transport] = unsigned ? ['', '200', 0] : await this.post(p, {});
+      const unsigned = previous.find(item => item.port === p);
+      const refused = { p, value, session, pid, status: '401', transport: 22 };
+      if (unsigned) {
+        const current = this.seats.unauthenticated().find(item => item.port === p);
+        if (!pid || current?.key !== unsigned.key || current.root !== unsigned.root || !this.signal(p, pid, 'SIGTERM')) return refused;
+        return { ...refused, status: '200', transport: 0 };
+      }
+      if (!session) return refused;
+      try {
+        if (key || mine) await this.verified(p, key, session, true);
+      } catch (error) {
+        if (error instanceof auth.AuthenticationFailed) return refused;
+        throw error;
+      }
+      const [, status, transport] = await this.post(p, {}, session);
       return { p, value, session, pid, status, transport };
     }));
-    const done: StopItem[] = [];
-    const failed: StopItem[] = [];
     for (const { p, value, session, pid, status, transport } of sent) {
       if (status === '401' || !await this.finish(p, pid, !transport && status !== '200')) {
         failed.push(value);
@@ -148,7 +176,7 @@ export class Server extends Runtime {
     return read(this.logPath(port)).split('\n').some(line => failure.test(line));
   }
 
-  async begin(given: Data, settings: Record<string, string>, port: string) {
+  protected async begin(given: Data, settings: Record<string, string>, port: string) {
     const directory = auth.trusted(this.seats.directory);
     this.seats.alive(undefined, true);
     for (const name of readdirSync(directory)) {
