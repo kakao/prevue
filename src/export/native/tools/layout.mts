@@ -1,10 +1,25 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { delimiter, join, resolve } from 'node:path';
+import { readFileSync, realpathSync } from 'node:fs';
+import { delimiter, isAbsolute, join, resolve, sep } from 'node:path';
+
+export function workPath(path: string) {
+  let parent = isAbsolute(path) ? sep : process.cwd();
+  for (const part of path.split(sep)) {
+    if (!part) continue;
+    const next = join(parent, part);
+    try {
+      parent = realpathSync.native(next);
+    } catch (error) {
+      if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
+      parent = next;
+    }
+  }
+  return parent;
+}
 
 export const NATIVE = resolve(import.meta.dirname, '..');
-export const WORK = resolve(process.env.PREVUE_NATIVE_WORK || join(NATIVE, '.work'));
+export const WORK = workPath(process.env.PREVUE_NATIVE_WORK || join(NATIVE, '.work'));
 export const AOSP = join(WORK, 'aosp');
 export const OVERLAY = join(WORK, 'overlay');
 export const OUT = join(WORK, 'out');

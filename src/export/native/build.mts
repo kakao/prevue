@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import {
-  copyFileSync, existsSync, globSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync,
+  copyFileSync, existsSync, globSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { generate } from './bridge/generate.mts';
 import { registrars } from './bridge/registrars.mts';
@@ -105,14 +105,21 @@ const tools: Record<string, { emscripten: string; emscriptenHash: string; node: 
   },
 };
 
-function checkout({ path, repository, commit, sparse }: ReturnType<typeof sources>[number]) {
-  const dir = join(AOSP, path);
-  if (existsSync(join(dir, '.git'))) {
+export function createCheckout(dir: string, commit: string) {
+  if (lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()
+      && lstatSync(join(dir, '.git'), { throwIfNoEntry: false })?.isDirectory()) {
     const at = spawnSync('git', ['-C', dir, 'rev-parse', 'HEAD'], { encoding: 'utf8' });
-    if (at.status === 0 && at.stdout.trim() === commit) return;
+    if (at.status === 0 && at.stdout.trim() === commit) return false;
     rmSync(dir, { recursive: true });
   }
-  mkdirSync(dir, { recursive: true });
+  mkdirSync(dirname(dir), { recursive: true });
+  mkdirSync(dir);
+  return true;
+}
+
+function checkout({ path, repository, commit, sparse }: ReturnType<typeof sources>[number]) {
+  const dir = join(AOSP, path);
+  if (!createCheckout(dir, commit)) return;
   const git = (...args: string[]) => run('git', args, dir);
   git('init', '-q');
   git('remote', 'add', 'origin', 'https://android.googlesource.com/' + repository);
@@ -192,8 +199,8 @@ function bridgeFlags(runtime: Plan, hwui: Plan) {
   return [...runtime.cpp.filter(flag => !/^-[Og]/.test(flag)), ...includeFlags({ inc, quote: hwui.quote })];
 }
 
-export function checkUndefined(log: string) {
-  const allowed = new Set(read(join(NATIVE, 'allowed_undefined.txt')).trimEnd().split('\n').map(line => line.split('\t')[0]));
+export function checkUndefined(log: string, list = read(join(NATIVE, 'allowed_undefined.txt'))) {
+  const allowed = new Set(list.split('\n').filter(Boolean).map(line => line.split('\t')[0]));
   const found = new Set(Array.from(log.matchAll(/undefined symbol: (\S+)/g), m => m[1]));
   const added = [...found].filter(name => !allowed.has(name));
   const gone = [...allowed].filter(name => !found.has(name));

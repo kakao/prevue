@@ -2,33 +2,39 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { output, read } from '../layout.mts';
 
-export async function constants(library: string) {
-  const symbols = new Map<number, string>();
-  for (const line of output('nm', [library]).split('\n')) {
+export function symbolValues(listing: string, constants: Map<number, boolean>) {
+  const result = new Map<string, boolean>();
+  for (const line of listing.split('\n')) {
     const match = line.match(/^([\da-f]+)\s+[tT]\s+_*(\S+)$/i);
-    if (match) symbols.set(parseInt(match[1], 16), match[2]);
+    if (!match) continue;
+    const value = constants.get(parseInt(match[1], 16));
+    if (value === undefined) result.delete(match[2]);
+    else result.set(match[2], value);
   }
+  return result;
+}
+
+export async function constants(library: string) {
   const tool = spawn('otool', ['-arch', 'arm64', '-tvV', library], { stdio: ['ignore', 'pipe', 'inherit'] });
   const done = new Promise<void>((accept, reject) => {
     tool.once('error', reject);
     tool.once('close', code => code === 0 ? accept() : reject(new Error(`otool exited ${code}`)));
   });
-  const result = new Map<string, boolean>();
-  let previous: [string, boolean] | undefined;
+  const values = new Map<number, boolean>();
+  let previous: [number, boolean] | undefined;
   const lines = createInterface({ input: tool.stdout });
   async function scan() {
     for await (const line of lines) {
       const m = line.match(/^([0-9a-f]{8,16})\s+(.*)$/);
       if (!m) continue;
       const instruction = m[2].trim();
-      if (previous && instruction === 'ret') result.set(...previous);
+      if (previous && instruction === 'ret') values.set(...previous);
       const move = instruction.match(/^mov\s+w0,\s+#0x([01])$/);
-      const symbol = move && symbols.get(parseInt(m[1], 16));
-      previous = symbol && move ? [symbol, move[1] === '1'] : undefined;
+      previous = move ? [parseInt(m[1], 16), move[1] === '1'] : undefined;
     }
   }
   await Promise.all([scan(), done]);
-  return result;
+  return symbolValues(output('nm', [library]), values);
 }
 
 export function aconfig(pkg: string, files: string[], binary: Map<string, boolean>, release: Map<string, boolean>) {

@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { bindings, registry } from './bridge/generate.mts';
-import { checkUndefined } from './build.mts';
-import { aconfig } from './tools/headers/aconfig_from_binary.mts';
+import { checkUndefined, createCheckout } from './build.mts';
+import { aconfig, symbolValues } from './tools/headers/aconfig_from_binary.mts';
 import { aidl } from './tools/headers/aidl_stub.mts';
 import { inputLabels } from './tools/headers/input_labels.mts';
 import { releaseFlags } from './tools/headers/release_flags.mts';
 import { sysprop } from './tools/headers/sysprop_stub.mts';
-import { NATIVE, read } from './tools/layout.mts';
+import { NATIVE, read, workPath } from './tools/layout.mts';
 import { fresh, planner } from './tools/mk.mts';
 
 function temporary(t: TestContext) {
@@ -19,6 +19,22 @@ function temporary(t: TestContext) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
+
+test('source preparation leaves existing folders and linked worktrees untouched', t => {
+  const dir = join(temporary(t), 'external', 'library');
+  assert.equal(createCheckout(dir, 'target'), true);
+  writeFileSync(join(dir, 'local'), 'preserve');
+  assert.throws(() => createCheckout(dir, 'target'), { code: 'EEXIST' });
+  writeFileSync(join(dir, '.git'), 'gitdir: elsewhere');
+  assert.throws(() => createCheckout(dir, 'target'), { code: 'EEXIST' });
+  assert.equal(read(join(dir, 'local')), 'preserve');
+});
+
+test('a new work directory resolves symlinked parents before computing compiler arguments', t => {
+  const dir = temporary(t);
+  symlinkSync(dir, join(dir, 'alias'));
+  assert.equal(workPath(join(dir, 'alias/new/work')), join(realpathSync(dir), 'new/work'));
+});
 
 test('defaults, host targets and filegroups preserve source and include order', t => {
   const dir = temporary(t);
@@ -79,6 +95,12 @@ test('release values override inherited flags', t => {
   assert.equal(releaseFlags(root, 'child').get('a.b.switch'), false);
 });
 
+test('every flag sharing a constant function address receives the binary value', () => {
+  const listing = '00000000000047a0 t _first\n00000000000047a0 T _second\n00000000000047b0 t _third';
+  const values = symbolValues(listing, new Map([[0x47a0, true], [0x47b0, false]]));
+  assert.deepEqual([...values], [['first', true], ['second', true], ['third', false]]);
+});
+
 test('binary constants override release flags, missing flags default to false', t => {
   const file = join(temporary(t), 'flags.aconfig');
   writeFileSync(file, 'package: "a.b"\nflag { name: "first"\n}\nflag { name: "second"\n}\nflag { name: "third"\n}');
@@ -112,6 +134,8 @@ test('the second link reads registrar classes, bare calls and arity overrides wi
 });
 
 test('both added and missing undefined symbols stop the link', () => {
+  checkUndefined('', '');
+  assert.throws(() => checkUndefined('undefined symbol: extra', ''), /new extra/);
   const warnings = read(join(NATIVE, 'allowed_undefined.txt')).trimEnd().split('\n')
     .map(line => 'undefined symbol: ' + line.split('\t')[0]);
   checkUndefined(warnings.join('\n'));
