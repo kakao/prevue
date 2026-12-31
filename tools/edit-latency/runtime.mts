@@ -1,6 +1,6 @@
 import { stopPrevious } from '../stop-worktree.mts';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { once } from 'node:events';
+import { terminateGroup } from '../../src/launcher/src/process.ts';
 import {
   appendFileSync,
   openSync,
@@ -152,6 +152,7 @@ export class Watch {
   private scanned = 0;
   private timer?: NodeJS.Timeout;
   private chrome;
+  private closed: Promise<void>;
   private keep?: string;
   private failure?: Error;
   private constructor(keep?: string) {
@@ -165,9 +166,11 @@ export class Watch {
     this.log.length = 0;
     const extra = keep ? ['--keep', join(keep, 'images'), '--record', join(keep, 'frames')] : [];
     this.chrome = spawn(process.execPath, [join(root, 'tools/edit-latency-watch.mjs'), ...extra], {
+      detached: true,
       env: { ...process.env, PREVUE_HOME: home },
       stdio: ['pipe', 'pipe', 'inherit'],
     });
+    this.closed = new Promise((resolve) => this.chrome.once('close', () => resolve()));
     this.chrome.stdin.on('error', (e) => {
       this.failure = e;
     });
@@ -214,7 +217,7 @@ export class Watch {
       }, 5);
       return w;
     } catch (error) {
-      child.kill();
+      await w.close();
       throw error;
     }
   }
@@ -333,14 +336,17 @@ export class Watch {
   }
   async close() {
     clearInterval(this.timer);
-    if (this.chrome.exitCode !== null || this.chrome.signalCode) return;
-    const closed = once(this.chrome, 'close');
-    this.chrome.stdin.end();
-    const timer = setTimeout(() => this.chrome.kill(), 10000);
+    const pid = this.chrome.pid;
+    if (pid && !this.chrome.stdin.destroyed) this.chrome.stdin.end();
+    let stopping: Promise<void> | undefined;
+    const timer = setTimeout(() => {
+      if (pid) stopping = terminateGroup(pid, 2000);
+    }, 30000);
     try {
-      await closed;
+      await this.closed;
     } finally {
       clearTimeout(timer);
+      await stopping;
     }
   }
 }

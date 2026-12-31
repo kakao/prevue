@@ -247,3 +247,42 @@ test('interrupting an agent request closes its detached process group', { timeou
   assert.equal((await done)[0], 143);
   assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
 });
+test('cancellation during browser startup waits for the profile to be removed', { timeout: 15000 }, async (t) => {
+  const { existsSync } = await import('node:fs');
+  const { setTimeout: pause } = await import('node:timers/promises');
+  const folder = dir(t),
+    marker = join(folder, 'starting'),
+    chrome = join(folder, 'chrome');
+  writeFileSync(
+    chrome,
+    `#!/bin/sh
+for arg do
+ case "$arg" in --user-data-dir=*) printf '%s\\n' "\${arg#--user-data-dir=}" > "$MARKER";; esac
+done
+while [ ! -e "$MARKER.done" ]; do sleep 0.02; done
+exit 1
+`,
+    { mode: 0o755 }
+  );
+  const source = `
+ import {runMeasurement} from './measure.mts';
+ import {Watch} from './edit-latency/runtime.mts';
+ await runMeasurement(async()=>{const watch=await Watch.open();await watch.close()});
+ `;
+  const child = spawn(process.execPath, ['--input-type=module', '-e', source], {
+    cwd: import.meta.dirname,
+    env: { ...process.env, TMPDIR: folder, CHROME: chrome, EDIT_LATENCY_HOME: folder, MARKER: marker },
+  });
+  t.after(() => {
+    child.kill();
+  });
+  const done = once(child, 'close');
+  for (let i = 0; i < 200 && !existsSync(marker); i++) await pause(25);
+  const profile = readFileSync(marker, 'utf8').trim();
+  assert.ok(existsSync(profile));
+  child.kill('SIGINT');
+  await pause(100);
+  writeFileSync(marker + '.done', '');
+  assert.equal((await done)[0], 130);
+  assert.equal(existsSync(profile), false);
+});
