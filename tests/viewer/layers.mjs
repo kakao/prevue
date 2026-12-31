@@ -55,9 +55,9 @@ const server = createServer(async (request, response) => {
     if (failPoint) { response.writeHead(500).end('boom'); return; }
     if (b.fileName === 'DrinkCard.kt') {
       push({ choice: { fileName: b.fileName, line: b.line, repoRoot: REPO, candidates: projectFiles['DrinkCard.kt'] } });
-      json({ needChoice: true });
-    } else json({ ref: `@${FILE}#L${b.line}`, file: FILE });
-  } else if (path === '/viewer/choose') { calls.choose++; push({ choice: null }); json({ ref: `@${CARD}#L31`, file: CARD }); }
+      json({ ok: false, needChoice: true });
+    } else json({ ok: true, ref: `@${FILE}#L${b.line}`, file: FILE });
+  } else if (path === '/viewer/choose') { calls.choose++; push({ choice: null }); json({ ok: true, ref: `@${CARD}#L31`, file: CARD }); }
   else if (path === '/viewer/cancel') { calls.cancel++; push({ choice: null }); json({ ok: true }); }
   else if (path === '/viewer/open') { calls.open.push(await body(request)); json({ ok: true }); }
   else if (path === '/viewer/exit') { calls.exit++; json({ ok: true }); push({ screen: 'board', focus: null }); }

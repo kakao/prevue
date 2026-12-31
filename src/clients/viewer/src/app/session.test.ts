@@ -3,7 +3,7 @@ import tabs from '../../../../server/app/src/test/contract/viewer.state.tabs.jso
 import { startViewer } from '../session';
 import { session, store } from '../runtime/store';
 import { transition } from '../runtime/motion';
-import { connect, createViewerStream, fetchGalleryCard, post } from '../runtime/api';
+import { connect, createViewerStream, fetchGalleryCard, post, postBody } from '../runtime/api';
 import { startStream, stopStream } from '../runtime/pictures';
 import type { Workspace } from '../workspace/focus';
 
@@ -92,12 +92,12 @@ it('releases the workspace and pending file request before the next session rece
   feed.request.mockReturnValueOnce(new Promise(() => {}));
   const first = start(reset);
   Source.opened[0].onopen!();
-  const [url, , signal] = feed.request.mock.calls[0];
+  const [input, signal] = feed.request.mock.calls[0];
   const last = start();
   try {
     first();
     expect(reset).toHaveBeenCalledOnce();
-    expect(url).toBe('/project-files.json');
+    expect(input).toEqual({ method: 'GET', path: '/project-files.json' });
     expect(signal.aborted).toBe(true);
   } finally { last(); }
 });
@@ -131,7 +131,8 @@ it('aborts signed streams, discards late events and cancels a scheduled retry', 
   const handlers = { open: vi.fn(), state: vi.fn(), ui: vi.fn(), error: vi.fn() };
   feed.request.mockReturnValueOnce(new Promise(() => {})).mockRejectedValueOnce(Error('lost'));
   const stop = connect(handlers);
-  const [, , signal, receive, open] = feed.request.mock.calls[0];
+  const [events, signal, receive, open] = feed.request.mock.calls[0];
+  expect(events).toEqual({ method: 'GET', path: '/events' });
   hide(true);
   expect(signal.aborted).toBe(true);
   open();
@@ -157,32 +158,49 @@ it('cancels the image stream retry when the workspace releases the image', async
   expect(vi.getTimerCount()).toBe(1);
   stopStream(shot);
   expect(vi.getTimerCount()).toBe(0);
-  expect(feed.request.mock.calls[0][2].aborted).toBe(true);
+  expect(feed.request.mock.calls[0][1].aborted).toBe(true);
 });
 
 it('sends only viewer intents and preserves the gallery file query', async () => {
-  expectTypeOf(post<'/viewer/touch'>).parameter(1).toEqualTypeOf<{ x: number; y: number; type?: 'tap' | 'press' | 'drag' | 'release' | 'long' }>();
-  expectTypeOf<{ size: string; device: string }>().not.toExtend<Parameters<typeof post<'/viewer/resize'>>[1]>();
-  expectTypeOf(post<'/viewer/point'>).parameter(1).toHaveProperty('node').toEqualTypeOf<string | null | undefined>();
-  feed.request.mockResolvedValue(new Response('{}'));
-  await post('/viewer/exit');
-  await post('/viewer/point', { fileName: 'Card.kt', line: 5, node: null });
+  expectTypeOf(post<'touch'>).parameter(1).toHaveProperty('action').toEqualTypeOf<'tap' | 'press' | 'drag' | 'release' | 'long' | undefined>();
+  expectTypeOf<{ size: string; device: string }>().not.toExtend<Parameters<typeof post<'resize'>>[1]>();
+  expectTypeOf(post<'point'>).parameter(1).toHaveProperty('node').toEqualTypeOf<string | null | undefined>();
+  feed.request.mockImplementation(() => Promise.resolve(Response.json({ ok: true })));
+  await post('exit', {});
+  await post('point', { fileName: 'Card.kt', line: 5, node: null });
+  await expect(post('touch', { x: 0, y: 1, action: 'press' })).resolves.toMatchObject({ completion: 'accepted' });
   await fetchGalleryCard('/Cards & #1.kt');
-  expect(feed.request.mock.calls).toEqual([
-    ['/viewer/exit', {}],
-    ['/viewer/point', { fileName: 'Card.kt', line: 5, node: null }],
-    ['/gallery/card?file=%2FCards%20%26%20%231.kt'],
+  expect(feed.request.mock.calls.map(([input]) => input)).toEqual([
+    { method: 'POST', path: '/viewer/exit', body: {} },
+    { method: 'POST', path: '/viewer/point', body: { fileName: 'Card.kt', line: 5, node: null } },
+    { method: 'POST', path: '/viewer/touch', body: { x: 0, y: 1, type: 'press' } },
+    { method: 'GET', path: '/gallery/card?file=%2FCards%20%26%20%231.kt' },
   ]);
 });
 
-it('retires viewport and resize requests together and gives the next stream a new identity', () => {
+it('rejects invalid input before transport and distinguishes rejection from a viewer verdict', async () => {
+  await expect(post('focus', { index: -1 })).rejects.toThrow(TypeError);
+  expect(feed.request).not.toHaveBeenCalled();
+  const verdict = { ok: false, kind: 'none', message: { t: 'open.noPreview' } };
+  feed.request.mockResolvedValueOnce(Response.json(verdict))
+    .mockResolvedValueOnce(new Response('error', { status: 500 }))
+    .mockResolvedValueOnce(Response.json({ ok: false }));
+  await expect(postBody('open', { file: 'Card.kt' })).resolves.toEqual(verdict);
+  await expect(post('touch', { x: 1, y: 2 })).resolves.toMatchObject({ status: 500, completion: 'failed' });
+  await expect(post('exit', {})).rejects.toThrow(TypeError);
+});
+
+it('retires viewport and resize requests together and gives the next stream a new identity', async () => {
+  feed.request.mockImplementation(() => Promise.resolve(Response.json({ ok: true })));
   const first = createViewerStream();
   const id = new URLSearchParams(first.url('/stream').split('?')[1]).get('v');
-  first.reportWidth(400);
-  first.resize({ size: '320x640' });
+  expect(id).toBeTruthy();
+  expect(first.url('/stream?t=22')).toBe(`/stream?t=22&v=${id}`);
+  await first.reportWidth(400);
+  await first.resize({ size: '320x640' });
   expect(feed.request.mock.calls).toEqual([
-    ['/stream/viewport', { width: 400, viewer: id }, first.signal],
-    ['/viewer/resize', { size: '320x640' }, first.signal],
+    [{ method: 'POST', path: '/stream/viewport', body: { width: 400, viewer: id } }, first.signal],
+    [{ method: 'POST', path: '/viewer/resize', body: { size: '320x640' } }, first.signal],
   ]);
   first.close();
   expect(first.signal.aborted).toBe(true);

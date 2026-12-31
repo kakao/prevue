@@ -1,7 +1,7 @@
 import { post } from '../runtime/api';
 import { flash } from '../runtime/capsule';
 
-export const revealProject = () => { post('/viewer/reveal'); };
+export const revealProject = () => { post('reveal', {}); };
 
 export async function copyText(text: string, notice: string, signal: AbortSignal) {
   let message = notice;

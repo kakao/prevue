@@ -1,4 +1,4 @@
-import { fetchPreviewFiles, get, post } from '../runtime/api';
+import { fetchPreviewFiles, get, post, postBody } from '../runtime/api';
 import { setCursor, trees, type CardParts } from '../widgets/preview-board';
 import { flash } from '../runtime/capsule';
 import { store } from '../runtime/store';
@@ -80,7 +80,7 @@ type Say = (msg: string | null, ref?: string, copied?: boolean, file?: string, a
 async function point(n: Hit, previewId: string, say: Say) {
   const g = ++gen;
   try {
-    const r = await post('/viewer/point', { fileName: n.fileName, line: n.lineNumber, node: n.name || null, chain: n.chain || [], userChain: n.uchain || n.chain || [], bounds: n.bounds, previewId, origin: n.origin }).then(r => r.json());
+    const r = await postBody('point', { fileName: n.fileName, line: n.lineNumber, node: n.name || null, chain: n.chain || [], userChain: n.uchain || n.chain || [], bounds: n.bounds, previewId, origin: n.origin });
     if (g !== gen) return;
     if (r.ref) copy(r.ref, say, r.file); else if (!r.needChoice) say(serverText(r.message ?? null) || `${n.fileName}:${n.lineNumber}`);
   } catch (e) { if (g === gen) { const why = (e as Error).message; say(phrase('point.failed', { why })); flash(phrase('point.failed', { why })); } }
@@ -188,10 +188,10 @@ export function watchBlankClicks(signal: AbortSignal) {
 
 export async function choose(path: string) {
   const selected = spot;
-  const r: { ref?: string; file?: string } = await post('/viewer/choose', { path }).then(r => r.json()).catch(() => ({}));
+  const r: { ref?: string; file?: string } = await postBody('choose', { path }).catch(() => ({}));
   if (r.ref && spot === selected) copy(r.ref, lastSay, r.file);
 }
-export function cancelChoice() { post('/viewer/cancel'); }
+export function cancelChoice() { post('cancel', {}); }
 
 const GAP = 8, EDGE = 16;
 function placeChooser(chooser: HTMLElement) {

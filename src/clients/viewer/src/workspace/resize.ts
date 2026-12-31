@@ -38,7 +38,7 @@ function createRequests() {
   const stream = createViewerStream();
   const requestSize = createResizeQueue(async body => {
     const response = await stream.resize(body);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (response.completion === 'failed') throw new Error(`HTTP ${response.status}`);
   }, stream.signal, reason => flash(phrase('resize.failed', { why: (reason as Error).message })));
   return { stream, requestSize };
 }
