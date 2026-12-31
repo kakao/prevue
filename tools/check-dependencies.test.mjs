@@ -52,7 +52,12 @@ for (const folder of ['src/clients/viewer', 'src/clients/sdk']) {
       export * from '@prevue/launcher';
       import '../../agent/src/index.js';
     `);
-    assert.equal(result.violations.length, 3);
+    for (const dependency of ['@prevue/agent', '@prevue/launcher', '../../agent/src/index.js']) {
+      assert.ok(result.violations.some(error => error.endsWith('forbidden dependency ' + dependency)), dependency);
+    }
+    if (folder === 'src/clients/viewer') {
+      assert.ok(result.violations.some(error => error.endsWith('sdk/src/agent/index.ts')));
+    }
   });
 }
 
