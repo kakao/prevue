@@ -55,8 +55,7 @@ class McpDistribution(unittest.TestCase):
         env = dict(os.environ, HOME=str(folder), PREVUE_HOME=str(folder), PREVUE_PORT=str(server.server_port))
         binaries = folder / "only node"
         binaries.mkdir()
-        for name in ("node", "dirname"):
-            (binaries / name).symlink_to(shutil.which(name))
+        (binaries / "node").symlink_to(shutil.which("node"))
         env.update(PATH=str(binaries), HOMEBREW_PREFIX=str(folder / "unused-prefix"))
         fresh = folder / "fresh install"
         clean = self.bake(fresh)

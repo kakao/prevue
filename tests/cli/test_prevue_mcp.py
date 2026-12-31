@@ -477,7 +477,6 @@ class ManifestTest(unittest.TestCase):
             brew = Path(tmp, "home brew")
             for directory in (first, second, brew / "bin"):
                 directory.mkdir(parents=True)
-            (first / "dirname").symlink_to(shutil.which("dirname"))
 
             def launch():
                 return subprocess.run(["/bin/sh", launcher], input=request, capture_output=True, text=True,
