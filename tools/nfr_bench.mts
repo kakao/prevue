@@ -19,6 +19,7 @@ import { repoKey } from '@prevue/launcher';
 import { executionHome } from '../src/launcher/src/common.ts';
 import { argv, root } from './dev_client.mts';
 import { request } from './fixture_http.mts';
+import { measureFixture } from './nfr_fixture.mts';
 import { capture, elapsed, freePort, median, now, p90 } from './measure.mts';
 
 const limits = {
@@ -548,7 +549,6 @@ async function main(a: Settings) {
   }
   for (const kind of ['stream', 'big'] as const) {
     if (a.skip.has(kind)) continue;
-    const { measureFixture } = await import('./nfr_fixture.mts');
     const file = join(fixtureSrc, kind === 'stream' ? 'PearlApp.kt' : 'AdaptivePreviews.kt');
     const b = new Bench({ ...a, repo: fixture, file, dump, resources, resource: '', literal: '' }, await freePort());
     benches.push(b);

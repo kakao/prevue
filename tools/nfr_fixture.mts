@@ -4,7 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { AgentInput } from '@prevue/agent';
 import { stream } from './fixture_http.mts';
 import { delay, signal as abort, capture, elapsed, median, now } from './measure.mts';
-import { type Bench, read } from './nfr_bench.mts';
+import type { Bench } from './nfr_bench.mts';
 
 export function seeded(seed: number) {
   if (!Number.isSafeInteger(seed)) throw new Error('Invalid seed');
@@ -166,7 +166,7 @@ async function operations(b: Bench, file: string, seed: number) {
           }
         }
       } else {
-        const text = read(file);
+        const text = readFileSync(file, 'utf8');
         writeFileSync(
           file,
           kind === 'save-lit'
