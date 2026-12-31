@@ -1,9 +1,9 @@
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { AgentInput } from '@prevue/agent';
 import { stream } from './fixture_http.mts';
-import { capture, elapsed, median, now } from './measure.mts';
+import { delay, signal as abort, capture, elapsed, median, now } from './measure.mts';
 import { type Bench, read } from './nfr_bench.mts';
 
 export function seeded(seed: number) {
@@ -101,13 +101,9 @@ async function saved(b: Bench, path: string) {
   throw new Error(`wait 종료 ${code} ${out.slice(-300)}`);
 }
 
-async function operations(
-  b: Bench,
-  file: string,
-  seed: number,
-  fails: string[],
-  scrolls: { still: number; moved: number }
-) {
+async function operations(b: Bench, file: string, seed: number) {
+  const fails: string[] = [],
+    scrolls = { still: 0, moved: 0 };
   const { random, choice } = seeded(seed);
   let cur = await current(b);
   if (!['list', 'detail'].includes(cur.name)) throw new Error('스트림: 처음 화면이 목록 · 상세가 아니다');
@@ -182,6 +178,7 @@ async function operations(
         valid = (s) => !!s.cards.length && s.cards[0][1] < 400;
       }
     } catch (error) {
+      abort.throwIfAborted();
       fails.push(op + ' — 조작 예외 ' + error);
     }
     if (burst && random() < 0.6 && i < b.a.ops) {
@@ -201,9 +198,19 @@ async function operations(
     cur = stable ? s : await current(b);
     if (i % 50 === 0) console.error(`  스트림 시드 ${seed} #${i} 실패 ${fails.length}`);
   }
+  return { fails, scrolls };
 }
-async function footprint(pid: string) {
-  const { stdout } = await capture('footprint', ['-p', pid], { timeout: 30000 });
+export function serverPid(log: string) {
+  try {
+    return readFileSync(log.replace(/\.log$/, '.pid'), 'utf8').trim() || null;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw e;
+  }
+}
+async function footprint(pid: string | null) {
+  if (!pid) return null;
+  const { stdout } = await capture('footprint', ['-p', pid], { timeout: 30000, signal: abort });
   const m = /Footprint: ([\d.]+) (KB|MB|GB)/.exec(stdout);
   return m ? Math.round(+m[1] * (m[2] === 'KB' ? 1 / 1024 : m[2] === 'GB' ? 1024 : 1)) : null;
 }
@@ -247,14 +254,14 @@ export async function measureFixture(b: Bench, kind: 'big' | 'stream') {
     }
   } else if (!['list', 'detail'].includes((await settle(b, 60000))?.name ?? ''))
     throw new Error('스트림: 인터랙티브 화면이 정착하지 않았다');
-  const pid = () => readFileSync(b.log.replace(/\.log$/, '.pid'), 'utf8').trim();
+  const pid = () => serverPid(b.log);
   const original = pid(),
     off = b.offset();
   const fails: string[] = [],
     samples: Sample[] = [];
   const scrolls = { still: 0, moved: 0 };
   const controller = new AbortController();
-  const { signal } = controller;
+  const signal = AbortSignal.any([abort, controller.signal]);
   let frames = 0;
   async function watch() {
     while (!signal.aborted) {
@@ -268,13 +275,13 @@ export async function measureFixture(b: Bench, kind: 'big' | 'stream') {
           signal
         );
       } catch {
-        if (!signal.aborted) await delay(500);
+        if (!signal.aborted) await sleep(500, null, { signal }).catch(() => {});
       }
     }
   }
   async function sample() {
     while (!signal.aborted && !big) {
-      await delay(a.every * 1000, null, { signal }).catch(() => {});
+      await sleep(a.every * 1000, null, { signal }).catch(() => {});
       if (signal.aborted) return;
       try {
         const { rssMb, heapUsedMb } = (await b.get('/status')).memory;
@@ -285,11 +292,17 @@ export async function measureFixture(b: Bench, kind: 'big' | 'stream') {
     }
   }
   const jobs = [watch(), sample()];
-  if (big) await delay(a.quiet * 1000);
-  const t = now();
+  let t;
   try {
+    if (big) await delay(a.quiet * 1000);
+    t = now();
     if (!big) {
-      for (const seed of a.seeds.split(',')) await operations(b, file, Number(seed), fails, scrolls);
+      for (const seed of a.seeds.split(',')) {
+        const result = await operations(b, file, Number(seed));
+        fails.push(...result.fails);
+        scrolls.still += result.scrolls.still;
+        scrolls.moved += result.scrolls.moved;
+      }
     } else
       for (let round = 1; round <= a.bigRounds; round++) {
         for (const step of sizes) {
@@ -300,6 +313,7 @@ export async function measureFixture(b: Bench, kind: 'big' | 'stream') {
               await saved(b, b.file);
             } else await focus(step.includes('x') ? { size: step } : { device: step });
           } catch (error) {
+            abort.throwIfAborted();
             fails.push(`${round} ${step} — ${error}`);
           }
           await delay(a.quiet * 1000);
@@ -311,7 +325,7 @@ export async function measureFixture(b: Bench, kind: 'big' | 'stream') {
     await Promise.all(jobs);
   }
   const exceptions = b.logs(off).filter((line) => /Exception|Error|at [a-z]+\.[A-Za-z.]+\(/.test(line));
-  const restarted = pid() !== original;
+  const restarted = !original || pid() !== original;
   const seconds = Math.round(elapsed(t) / 1000);
   const foot = samples.flatMap((s) => s.footprintMb || []);
   const tail = samples.flatMap((s) => (s.footprintMb && (!big || s.round! > a.bigRounds - 10) ? [s.footprintMb] : []));

@@ -162,3 +162,88 @@ test('cancelled nap never replies, a concurrent shorter nap still replies', { ti
     ['start', 'cancel', 'start', 'end']
   );
 });
+test('measurement help never starts a run', () => {
+  for (const [tool, cmd, option] of [
+    ['edit_latency', 'agent', '--rounds'],
+    ['android_cli_latency', 'target', '--tools'],
+    ['nfr_bench', '', '--skip'],
+  ]) {
+    const result = spawnSync(
+      process.execPath,
+      [join(import.meta.dirname, tool + '.mts'), ...[cmd].filter(Boolean), '--help'],
+      { encoding: 'utf8' }
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(result.stdout.includes(option));
+  }
+});
+test('board timeout limits the child and leaves the product default intact', async (t) => {
+  const { Check } = await import('./board-check.mts');
+  const b: InstanceType<typeof Check> = Object.assign(Object.create(Check.prototype), {
+    file: 'sample.kt',
+    offset: () => 0,
+    request: async (...args: unknown[]) => {
+      assert.deepEqual(args, ['wait', { files: ['sample.kt'] }, 90]);
+      return { code: 1, out: 'failed' };
+    },
+  });
+  await assert.rejects(b.board(), /wait 실패/);
+  const { serverPid } = await import('./nfr_fixture.mts');
+  const file = join(dir(t), 'server');
+  writeFileSync(file + '.pid', '321\n');
+  assert.equal(serverPid(file + '.log'), '321');
+  rmSync(file + '.pid');
+  assert.equal(serverPid(file + '.log'), null);
+});
+test('cancelling a limit measurement reaps its command and removes its workspace', { timeout: 15000 }, async (t) => {
+  const { existsSync, readdirSync } = await import('node:fs');
+  const { setTimeout: pause } = await import('node:timers/promises');
+  const folder = dir(t),
+    marker = join(folder, 'started');
+  writeFileSync(join(folder, 'codex'), '#!/bin/sh\necho $$ > "$MARKER"\nexec sleep 60\n', { mode: 0o755 });
+  const cmd = spawn(process.execPath, [join(import.meta.dirname, 'mcp_call_limit.mts'), '--agent', 'codex'], {
+    env: { ...process.env, TMPDIR: folder, PATH: folder + ':' + process.env.PATH, MARKER: marker },
+  });
+  t.after(() => {
+    cmd.kill();
+  });
+  const done = once(cmd, 'close');
+  for (let i = 0; i < 200 && !existsSync(marker); i++) await pause(25);
+  const pid = Number(readFileSync(marker, 'utf8'));
+  assert.ok(pid > 0);
+  cmd.kill('SIGINT');
+  assert.equal((await done)[0], 130);
+  assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+  assert.ok(!readdirSync(folder).some((name) => name.startsWith('mcp-call-limit-')));
+});
+test('interrupting an agent request closes its detached process group', { timeout: 15000 }, async (t) => {
+  const { existsSync } = await import('node:fs');
+  const { setTimeout: pause } = await import('node:timers/promises');
+  const folder = dir(t),
+    marker = join(folder, 'started');
+  writeFileSync(join(folder, 'claude'), '#!/bin/sh\nread -r request\necho $$ > "$MARKER"\nexec sleep 60\n', {
+    mode: 0o755,
+  });
+  const source = `
+ import {runMeasurement} from './measure.mts';
+ import {Agent} from './edit-latency/agent.mts';
+ await runMeasurement(async()=>{
+  const agent=new Agent('test','unused',process.env,process.env.TMPDIR);
+  try{await agent.ask('test')}finally{await agent.close()}
+ });
+ `;
+  const child = spawn(process.execPath, ['--input-type=module', '-e', source], {
+    cwd: import.meta.dirname,
+    env: { ...process.env, TMPDIR: folder, PATH: folder + ':' + process.env.PATH, MARKER: marker },
+  });
+  t.after(() => {
+    child.kill();
+  });
+  const done = once(child, 'close');
+  for (let i = 0; i < 200 && !existsSync(marker); i++) await pause(25);
+  const pid = Number(readFileSync(marker, 'utf8'));
+  assert.ok(pid > 0);
+  child.kill('SIGTERM');
+  assert.equal((await done)[0], 143);
+  assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+});

@@ -1,7 +1,11 @@
+import { stopPrevious } from '../stop-worktree.mts';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import {
   appendFileSync,
+  openSync,
+  readSync,
+  closeSync,
   chmodSync,
   copyFileSync,
   cpSync,
@@ -17,11 +21,11 @@ import {
 import { homedir, loadavg } from 'node:os';
 import { basename, join, relative, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
-import { setTimeout as delay } from 'node:timers/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { AgentInput, Command } from '@prevue/agent';
 import { repoKey } from '@prevue/launcher';
 import { argv, baked, root } from '../dev_client.mts';
-import { capture } from '../measure.mts';
+import { capture, delay, signal } from '../measure.mts';
 import { request } from '../fixture_http.mts';
 import {
   type Data,
@@ -36,7 +40,11 @@ import {
   shownAt,
 } from './analysis.mts';
 
-export const work = resolve(process.env.EDIT_LATENCY_HOME || join(homedir(), '.cache/prevue-edit-latency'));
+export function workspace(entry: string, override?: string) {
+  const name = basename(entry) === 'android_cli_latency.mts' ? 'prevue-compare-latency' : 'prevue-edit-latency';
+  return resolve(override || join(homedir(), '.cache', name));
+}
+export const work = workspace(process.argv[1] ?? '', process.env.EDIT_LATENCY_HOME);
 export const repo = join(work, 'pearl');
 export const plugin = join(work, 'plugin');
 const home = join(work, 'home');
@@ -115,7 +123,11 @@ export async function prevue<C extends Command>(
   check = true,
   cwd = repo
 ) {
-  const r = await capture(process.execPath, argv(name, args, { plugin }), { cwd, env: childEnv(watch) });
+  const r = await capture(process.execPath, argv(name, args, { plugin }), {
+    cwd,
+    env: childEnv(watch),
+    signal: name === 'stop' ? undefined : signal,
+  });
   if (check && r.code) throw new Error(`prevue ${name} (${r.code}): ${r.stdout.slice(-800)} ${r.stderr.slice(-400)}`);
   try {
     return JSON.parse(r.stdout.trim().split('\n').at(-1)!);
@@ -161,6 +173,7 @@ export class Watch {
     });
   }
   static async open(keep?: string) {
+    signal.throwIfAborted();
     const w = new Watch(keep);
     const ready = Promise.withResolvers<void>();
     const child = w.chrome;
@@ -168,6 +181,8 @@ export class Watch {
       w.failure = e;
       ready.reject(e);
     };
+    const cancel = () => fail(signal.reason);
+    signal.addEventListener('abort', cancel, { once: true });
     child.on('error', fail);
     child.on('close', () => fail(new Error('Chrome 을 띄우지 못했다')));
     createInterface({ input: child.stdout }).on('line', (line) => {
@@ -183,7 +198,11 @@ export class Watch {
       }
     });
     try {
-      await ready.promise;
+      try {
+        await ready.promise;
+      } finally {
+        signal.removeEventListener('abort', cancel);
+      }
       w.scan(true);
       w.timer = setInterval(() => {
         try {
@@ -241,7 +260,14 @@ export class Watch {
       this.offset = 0;
     }
     if (stat.size === this.offset) return;
-    const data = readFileSync(path).subarray(this.offset);
+    const file = openSync(path, 'r');
+    const bytes = Buffer.allocUnsafe(stat.size - this.offset);
+    let data;
+    try {
+      data = bytes.subarray(0, readSync(file, bytes, 0, bytes.length, this.offset));
+    } finally {
+      closeSync(file);
+    }
     const end = data.lastIndexOf(10) + 1;
     this.offset += end;
     const at = Date.now();
@@ -263,7 +289,7 @@ export class Watch {
     };
   }
   get(path: string) {
-    return request(this.port, path, undefined, 5, home);
+    return request(this.port, path, undefined, 5, home, signal);
   }
   async settled(want?: string): Promise<Card[]> {
     let quiet = 0,
@@ -303,7 +329,7 @@ export class Watch {
     await prevue('stop', { project: repo }, undefined, false);
     rmSync(join(projects, key, 'server'), { recursive: true, force: true });
     this.go('about:blank');
-    await delay(500);
+    await sleep(500);
   }
   async close() {
     clearInterval(this.timer);
@@ -422,8 +448,13 @@ export async function prepare(runs: number) {
     throw new Error('build/plugin 이 없다 — node tools/setup-offline.mts 를 먼저 돌린다');
   mkdirSync(work, { recursive: true });
   checkWorkspace(work, prepared, [repo, plugin]);
-  if (existsSync(repo) && existsSync(join(plugin, 'runtime/launcher/index.js')))
-    await prevue('stop', { project: repo }, undefined, false);
+  if (existsSync(join(plugin, 'runtime/launcher/index.js'))) {
+    await prevue('stop', { mine: true }, undefined, true, work);
+  } else if (['runtime', 'cli'].some((dir) => existsSync(join(plugin, dir, 'launcher/locations.py')))) {
+    const [data, code] = await stopPrevious(real(plugin), home, portBase);
+    if (code) throw Error('이전 설치본 종료 실패 ' + JSON.stringify(data));
+  }
+  signal.throwIfAborted();
   for (const old of [repo, plugin]) rmSync(old, { recursive: true, force: true });
   cpSync(baked, plugin, { recursive: true, verbatimSymlinks: true });
   for (const dir of ['.claude-plugin', 'devices'])

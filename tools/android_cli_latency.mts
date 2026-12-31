@@ -14,7 +14,7 @@ import {
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, join, relative, resolve } from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { AgentInput } from '@prevue/agent';
 import { argumentsOf, lap } from './edit_latency.mts';
 import { Agent } from './edit-latency/agent.mts';
@@ -43,7 +43,7 @@ import {
   Watch,
   withPreview,
 } from './edit-latency/runtime.mts';
-import { capture } from './measure.mts';
+import { capture, delay, signal, runMeasurement } from './measure.mts';
 
 const place = resolve(process.env.ANDROID_LATENCY_HOME || join(homedir(), '.cache/android-cli-latency'));
 const home = join(place, 'home'),
@@ -126,7 +126,11 @@ async function android(args: string[], cwd: string) {
     .join(':');
   const before = renderers(),
     at = Date.now();
-  const done = await capture('android', args, { cwd, env: { ...env(), PATH: path } });
+  const done = await capture('android', args, {
+    cwd,
+    env: { ...env(), PATH: path },
+    signal: args[1] === 'release' ? undefined : signal,
+  });
   const finished = Date.now(),
     after = renderers();
   const said = done.stdout + '\n' + done.stderr;
@@ -165,7 +169,7 @@ async function render(cwd = copy, module = moduleName, names = [fqn], daemon = t
 }
 async function release(cwd = copy) {
   await android(['preview', 'release'], cwd);
-  for (const end = Date.now() + 10000; renderers().length && Date.now() < end; ) await delay(100);
+  for (const end = Date.now() + 10000; renderers().length && Date.now() < end; ) await sleep(100);
   if (renderers().length) throw new Error('Android CLI 렌더러가 내려가지 않았다');
 }
 async function reference(cwd = copy, module = moduleName, names = [fqn]): Promise<Reference> {
@@ -561,14 +565,8 @@ async function target(args: Data) {
   console.error('원본', file.backup);
   const draw = () => render(cwd, spec.module, [spec.fqn]);
   const stop = () => prevue('stop', { project: cwd }, undefined, false, cwd);
-  let interrupted = false;
-  const interrupt = () => {
-    interrupted = true;
-  };
-  process.on('SIGTERM', interrupt);
-  process.on('SIGINT', interrupt);
   const put = (text: Buffer) => {
-    if (interrupted) throw new Error('측정 취소');
+    signal.throwIfAborted();
     return file.put(text);
   };
   try {
@@ -631,8 +629,6 @@ async function target(args: Data) {
     try {
       file.restore();
     } finally {
-      process.off('SIGTERM', interrupt);
-      process.off('SIGINT', interrupt);
       if (list.includes('prevue')) await stop();
       if (list.includes('android')) await release(cwd);
       androidReport([record.path]);
@@ -663,10 +659,16 @@ async function main(args: Data) {
     }
   } finally {
     try {
-      await w.stop();
-      pristine();
-      resetCopy();
-      await release();
+      try {
+        await w.stop();
+      } finally {
+        try {
+          pristine();
+          resetCopy();
+        } finally {
+          await release();
+        }
+      }
     } finally {
       await w.close();
     }
@@ -680,5 +682,5 @@ if (import.meta.main) {
     process.stderr.write(done.stderr);
     appendFileSync(log, JSON.stringify(call) + '\n');
     process.exitCode = done.code;
-  } else await main(argumentsOf(process.argv.slice(2), true));
+  } else await runMeasurement(() => main(argumentsOf(process.argv.slice(2), true)));
 }

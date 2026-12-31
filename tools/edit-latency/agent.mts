@@ -1,3 +1,5 @@
+import { signal } from '../measure.mts';
+import { terminateGroup } from '../../src/launcher/src/process.ts';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { appendFileSync } from 'node:fs';
@@ -41,6 +43,7 @@ export class Agent {
     options = ['--plugin-dir', plugin],
     extra: string[] = []
   ) {
+    signal.throwIfAborted();
     this.child = spawn(
       'claude',
       [
@@ -101,13 +104,18 @@ export class Agent {
     const start = Date.now();
     const done = Promise.withResolvers<void>();
     this.ready = done.resolve;
+    signal.throwIfAborted();
+    const cancel = () => done.resolve();
+    signal.addEventListener('abort', cancel, { once: true });
     const timer = setTimeout(done.resolve, timeout * 1000);
     try {
       this.child.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content } }) + '\n');
       await done.promise;
+      signal.throwIfAborted();
       if (this.failure) throw this.failure;
       return { start, events: this.events.slice(first) };
     } finally {
+      signal.removeEventListener('abort', cancel);
       clearTimeout(timer);
       this.ready = undefined;
     }
@@ -122,13 +130,21 @@ export class Agent {
         process.kill(-child.pid!, signal);
       } catch {}
     };
+    let stopping: Promise<void> | undefined;
+    const cancel = () => {
+      stopping ??= terminateGroup(child.pid!, 1500);
+    };
+    if (signal.aborted) cancel();
+    else signal.addEventListener('abort', cancel, { once: true });
     const term = setTimeout(kill, 10000, 'SIGTERM');
     const hard = setTimeout(kill, 13000, 'SIGKILL');
     try {
       await closed;
     } finally {
+      signal.removeEventListener('abort', cancel);
       clearTimeout(term);
       clearTimeout(hard);
+      await stopping;
     }
   }
 }

@@ -1220,3 +1220,9 @@ test('Prevue agent is judged on result freshness, sleep and render errors', () =
     ['렌더 실패']
   );
 });
+test('Android comparison defaults to a separate Prevue copy and respects overrides', async () => {
+  const { workspace } = await import('./edit-latency/runtime.mts');
+  assert.equal(workspace('tools/edit_latency.mts'), join(homedir(), '.cache/prevue-edit-latency'));
+  assert.equal(workspace('tools/android_cli_latency.mts'), join(homedir(), '.cache/prevue-compare-latency'));
+  assert.equal(workspace('tools/android_cli_latency.mts', '/tmp/run'), '/tmp/run');
+});

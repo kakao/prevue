@@ -1,3 +1,4 @@
+import { runMeasurement, signal } from './measure.mts';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import {
@@ -174,7 +175,7 @@ async function run(name: string, seconds: number, folder: string) {
   let last = '',
     errors = '';
   const timer = setTimeout(stop, (seconds + 180) * 1000);
-  process.once('exit', stop);
+  signal.addEventListener('abort', stop, { once: true });
   try {
     child.stderr.on('data', (data) => {
       errors = (errors + data).slice(-600);
@@ -186,9 +187,10 @@ async function run(name: string, seconds: number, folder: string) {
     await once(child, 'close');
   } finally {
     clearTimeout(timer);
-    process.off('exit', stop);
+    signal.removeEventListener('abort', stop);
     stop();
   }
+  signal.throwIfAborted();
   const events = existsSync(log)
     ? readFileSync(log, 'utf8')
         .trim()
@@ -224,21 +226,22 @@ async function main() {
     throw Error('--seconds 또는 --agent 확인');
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'mcp-call-limit-')));
   console.log('| 에이전트 | 판 | 호출 하나 | 취소 알림 |\n|---|---|---|---|');
-  process.once('SIGINT', () => process.exit(130));
-  process.once('SIGTERM', () => process.exit(143));
-  try {
-    await Promise.all(
-      [...names].map(async (name) => {
-        try {
-          console.log(await run(name, seconds, folder));
-        } catch (e) {
-          process.exitCode = 1;
-          console.error('측정 실패', name, '—', String(e));
-        }
-      })
-    );
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
+  await runMeasurement(async () => {
+    try {
+      await Promise.all(
+        [...names].map(async (name) => {
+          try {
+            console.log(await run(name, seconds, folder));
+          } catch (e) {
+            if (signal.aborted) return;
+            process.exitCode = 1;
+            console.error('측정 실패', name, '—', String(e));
+          }
+        })
+      );
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
 }
 if (import.meta.main) await main();

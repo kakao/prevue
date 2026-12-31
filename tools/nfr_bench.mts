@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join, relative, resolve } from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
+import { delay, signal, runMeasurement } from './measure.mts';
 import { parseArgs } from 'node:util';
 import type { AgentInput, Command } from '@prevue/agent';
 import { repoKey } from '@prevue/launcher';
@@ -78,6 +78,14 @@ export function options(args: string[]) {
     'big-quiet',
     'skip',
   ];
+  if (args.includes('--help') || args.includes('-h')) {
+    console.log(
+      'node tools/nfr_bench.mts ' +
+        names.map((key) => '[--' + key + ' 값]').join(' ') +
+        '\n--skip cold,hot,switch,memory,tabswitch,tabs,idle,timeout,stream,big'
+    );
+    process.exit(0);
+  }
   const { values: v } = parseArgs({
     args,
     options: Object.fromEntries(names.map((key) => [key, { type: 'string' as const }])),
@@ -133,7 +141,7 @@ export class Bench {
   text: string;
   original?: string;
   lastWrite?: string;
-  private interrupted = false;
+
   rows: Row[] = [];
   raw: Record<string, unknown> = {};
   description: string[];
@@ -181,9 +189,9 @@ export class Bench {
     this.rows.push([key, title, limit, value, value <= limit, note]);
   }
   async request<C extends Command>(name: C, input: AgentInput<NoInfer<C>>, timeout = 120) {
-    if (this.interrupted && name !== 'stop') throw Error('측정 취소');
     const { code, stdout, stderr, ms } = await capture(process.execPath, argv(name, input, { port: this.port }), {
       timeout: timeout * 1000,
+      signal: name === 'stop' ? undefined : signal,
     });
     return { code, out: stdout || stderr, ms };
   }
@@ -193,14 +201,14 @@ export class Bench {
     return r.ms;
   }
   get(path: string) {
-    return request(this.port, path, undefined, 5);
+    return request(this.port, path, undefined, 5, undefined, signal);
   }
   post(path: string, body: object) {
-    return request(this.port, path, body, 120);
+    return request(this.port, path, body, 120, undefined, signal);
   }
   async start() {
     const { a } = this;
-    if (this.interrupted) throw Error('측정 취소');
+    signal.throwIfAborted();
     const args = argv(
       'start',
       {
@@ -213,16 +221,22 @@ export class Bench {
       { port: this.port }
     );
     const t = now();
-    const run = capture(process.execPath, args, { timeout: 120000 });
+    const run = capture(process.execPath, args, { timeout: 120000, signal });
     let first;
     const done = run.then(
       (r) => ({ ...r, error: null }),
       (error) => ({ error, code: 1, stdout: '', stderr: '' })
     );
-    while (run.child.exitCode === null && !run.child.signalCode && first === undefined && elapsed(t) < 120000) {
+    while (
+      !signal.aborted &&
+      run.child.exitCode === null &&
+      !run.child.signalCode &&
+      first === undefined &&
+      elapsed(t) < 120000
+    ) {
       const board = await this.get('/board').catch(() => null);
       if (board?.cards?.some((c: Card) => c.rendered)) first = elapsed(t);
-      await delay(50);
+      await delay(50).catch(() => {});
     }
     const r = await done;
     if (r.error) throw r.error;
@@ -233,7 +247,7 @@ export class Bench {
     await this.checked('stop', {});
   }
   writeValues(text: string) {
-    if (this.interrupted && text !== this.original) throw Error('측정 취소');
+    if (text !== this.original) signal.throwIfAborted();
     if (read(this.a.values) !== (this.lastWrite ?? this.original))
       throw new Error('다른 편집이 있어 덮어쓰지 않는다: ' + this.a.values);
     writeFileSync(this.a.values, text);
@@ -476,17 +490,11 @@ export class Bench {
     );
   }
   async run(steps: () => Promise<void>) {
-    const interrupt = () => {
-      this.interrupted = true;
-    };
-    process.on('SIGINT', interrupt);
-    process.on('SIGTERM', interrupt);
     try {
+      signal.throwIfAborted();
       await steps();
-      if (this.interrupted) throw Error('측정 취소');
+      signal.throwIfAborted();
     } finally {
-      process.off('SIGINT', interrupt);
-      process.off('SIGTERM', interrupt);
       try {
         await this.stop();
       } finally {
@@ -547,9 +555,15 @@ async function main(a: Settings) {
     try {
       await b.run(() => measureFixture(b, kind));
     } catch (error) {
+      signal.throwIfAborted();
       b.row(kind === 'stream' ? 'NFR-6 스트림' : 'NFR-6 큰 기기', Infinity, '멈춤: ' + error);
     }
   }
   return benches.length && report(benches, sha);
 }
-if (import.meta.main) process.exitCode = (await main(options(process.argv.slice(2)))) ? 0 : 1;
+if (import.meta.main)
+  await runMeasurement(async () => {
+    const ok = await main(options(process.argv.slice(2)));
+    signal.throwIfAborted();
+    process.exitCode = ok ? 0 : 1;
+  });

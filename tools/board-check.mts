@@ -10,7 +10,7 @@ export class Check extends Bench {
   results: boolean[] = [];
   async board(target = this.file) {
     const off = this.offset();
-    const { code, out } = await this.request('wait', { files: [target], timeout: 90 });
+    const { code, out } = await this.request('wait', { files: [target] }, 90);
     const cards = new Map<number, string>();
     if (!code) for (const c of (JSON.parse(out).cards as Card[]) ?? []) if (c.image) cards.set(c.index, sha(c.image));
     if (!cards.size) throw Error(`wait 실패(${code}): ${out.slice(0, 600)}`);

@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
+import { delay, runMeasurement } from './measure.mts';
 import { parseArgs } from 'node:util';
 import { Agent } from './edit-latency/agent.mts';
 import {
@@ -319,6 +319,24 @@ export function argumentsOf(args: string[], android = false) {
           'build-report': ['labels'],
         }),
   };
+  if (args.includes('--help') || args.includes('-h')) {
+    const usage = Object.entries(allowed)
+      .filter(([k]) => !Object.hasOwn(allowed, command) || k === command)
+      .map(([name, opts]) => {
+        const params = name === 'target' ? ' <spec.json>' : name.endsWith('report') ? ' <기록.jsonl>…' : '';
+        return (
+          name + params + ' ' + opts.map((key) => '[--' + key + (key === 'progressive' ? '' : ' 값') + ']').join(' ')
+        );
+      });
+    console.log(
+      'node tools/' +
+        (android ? 'android_cli_latency' : 'edit_latency') +
+        '.mts <명령>\n' +
+        usage.join('\n') +
+        '\nagent와 build는 실제 모델을 호출합니다.'
+    );
+    process.exit(0);
+  }
   if (!Object.hasOwn(allowed, command)) throw new Error('명령: ' + Object.keys(allowed).join(', '));
   const { values, positionals } = parseArgs({
     args: rest,
@@ -413,4 +431,4 @@ async function main(args: Data) {
   }
   if (!build) report([record.path]);
 }
-if (import.meta.main) await main(argumentsOf(process.argv.slice(2)));
+if (import.meta.main) await runMeasurement(() => main(argumentsOf(process.argv.slice(2))));
