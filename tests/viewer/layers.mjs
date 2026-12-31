@@ -48,8 +48,11 @@ const server = createServer(async (request, response) => {
     response.write(`data: ${JSON.stringify({ type: 'state', state })}\n\n`);
     streams.add(response); request.on('close', () => streams.delete(response));
   } else if (path === '/preview-files.json') {
-    if (++lists === 1) firstList = json;
-    else json(previewFiles);
+    if (++lists === 1) {
+      response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      response.flushHeaders();
+      firstList = value => response.end(JSON.stringify(value));
+    } else json(previewFiles);
   } else if (path === '/project-files.json') json({ files: projectFiles });
   else if (path === '/tree.json') json(tree);
   else if (path === '/shot.jpg') { response.setHeader('Content-Type', 'image/jpeg'); response.end(await readFile(join(root, 'tests/viewer/img/PearlListPreview.jpg'))); }
