@@ -135,7 +135,10 @@ class KmpRenderIntegrationTest {
 
     @Test @Order(8) fun `Android 타깃이 없는 모듈은 warmup이 이유를 말하고 멈춘다`() {
         val json = PearlFixture.warmupJson(PearlKmpFixture.noAndroid, env = noKonan)
-        assertTrue("\"ok\": false" in json && "no Android target" in json, json)
+        val response = Json.parse(json) as Map<*, *>
+        assertEquals(false, response["ok"], json)
+        val error = response["error"]
+        assertTrue(error is String && "no Android target" in error, json)
         assertEquals(emptyList<String>(), konan.list().orEmpty().toList(), "Android 타깃 없는 모듈 덤프가 Kotlin/Native 자리에 받았다")
     }
 
