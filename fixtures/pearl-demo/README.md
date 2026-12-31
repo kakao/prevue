@@ -11,7 +11,7 @@ README 상단 영상을 찍는 출발점이다. 에이전트가 프롬프트 한
 ## 판마다
 
 ```sh
-python3 tools/setup-offline.py                                     # 저장소에서 — 영상은 개발판으로 찍는다
+node tools/setup-offline.mts                                     # 저장소에서 — 영상은 개발판으로 찍는다
 VIEWER_SURFACE=<cmux 브라우저 판> sh fixtures/pearl-demo/stage.sh   # 기본 ~/Desktop/pearl
 ```
 
@@ -38,4 +38,4 @@ VIEWER_SURFACE=<cmux 브라우저 판> sh fixtures/pearl-demo/stage.sh   # 기�
    When it's done, check it on Galaxy S26, then iPhone Duo unfolded, folded and unfolded again, then Pixel Tablet — stay on each for about 3 seconds so it can be seen.
    ```
 3. 에이전트가 기기를 바꿔 확인하고 Pixel Tablet에서 끝나면 멈춘다. 매끈하지 않은 판은 프롬프트를 바꾸지 않고 `stage.sh`부터 다시 찍는다.
-4. 편집 — `python3 fixtures/pearl-demo/edit.py <녹화.mp4> <그 판의 세션 로그.jsonl> assets/demo.webp`. 판마다 스크립트 위쪽 표(프롬프트 시각 · 컷 · 단계가 끝난 시각)를 다시 잡는다. 창 전체 한 프레임, 맨 앞에 완성 화면의 기기 셋, 그림이 뜨는 순간은 1배속, 나머지는 빨리 감기, 아래 팝업(마스코트 · 단계 n/5 · 목표 문장 · 에이전트의 핵심 한마디), 오른쪽 위 실제 경과 시계. 9MB 안에 드는 품질로 굽는다.
+4. 편집 — `node fixtures/pearl-demo/edit.mts <녹화.mp4> <그 판의 세션 로그.jsonl> assets/demo.webp`. 판마다 스크립트 위쪽 표(프롬프트 시각 · 컷 · 단계가 끝난 시각)를 다시 잡는다. 창 전체 한 프레임, 맨 앞에 완성 화면의 기기 셋, 그림이 뜨는 순간은 1배속, 나머지는 빨리 감기, 아래 팝업(마스코트 · 단계 n/5 · 목표 문장 · 에이전트의 핵심 한마디), 오른쪽 위 실제 경과 시계. 9MB 안에 드는 품질로 굽는다.

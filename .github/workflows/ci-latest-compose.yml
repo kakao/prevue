@@ -52,6 +52,16 @@ jobs:
           PY
           cat "$GITHUB_OUTPUT"
 
+      - name: Set up Node for development
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install workspace dependencies
+        run: npm ci --no-audit --no-fund
+
       - name: Set up the JDK
         uses: actions/setup-java@v4
         with:

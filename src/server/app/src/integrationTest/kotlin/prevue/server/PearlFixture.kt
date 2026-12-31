@@ -97,7 +97,7 @@ object PearlFixture {
         val log = File.createTempFile("prevue-warmup", ".json")
         try {
             val arguments = mapOf("file" to file.absolutePath, "variant" to variant, "resourcesFrom" to resourcesFrom).filterValues { it != null }
-            val p = ProcessBuilder("python3", File(ROOT, "../tools/fixture-warmup.py").path)
+            val p = ProcessBuilder("node", File(ROOT, "../tools/fixture-warmup.mts").path)
                 .redirectError(ProcessBuilder.Redirect.INHERIT)
                 .redirectOutput(log)
                 .apply {

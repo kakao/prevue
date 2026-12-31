@@ -392,7 +392,7 @@ def changed_lines(base):
     return diff_lines(base, ROOTS + OLD_ROOTS, in_scope)
 
 
-DEV_SCRIPTS = ("tools/dev_client.py", "tools/setup-offline.py", "tools/fixture-warmup.py", "tools/stop-worktree.py")
+DEV_SCRIPTS = ("tools/dev_client.mts", "tools/setup-offline.mts", "tools/fixture-warmup.mts", "tools/stop-worktree.mts", "tools/stop-worktree.py")
 SCRIPT_PATHS = DEV_SCRIPTS + ("src/mcp", "src/clients/agent", "src/launcher", "plugin/bin", "plugin/runtime")
 BAKED_SCRIPT_COPIES = (":(exclude,glob)plugin/runtime/*/**",)
 VIEWER_PATH = "src/clients/viewer"
@@ -430,7 +430,7 @@ def touched_files(base):
 
 def stale_comments(touched, new):
     found = []
-    for path in (p for p in touched if kotlin_file(p) or script_source(p)):
+    for path in (p for p in touched if kotlin_file(p) or script_source(p) and not p.endswith(".mts")):
         with open(path, encoding="utf-8") as f:
             text = f.read()
         skip = {f.line for f in new if f.path == path}
@@ -443,7 +443,7 @@ def stale_comments(touched, new):
                 raise Unrunnable("%s 의 주석을 읽지 못했다 — %s" % (path, error)) from error
         found.extend(Finding(path, line, "comment/stale", advice) for line in lines)
     try:
-        found.extend(Finding(*f) for f in viewer.stale_comments(".", [p for p in touched if viewer_file(p)]))
+        found.extend(Finding(*f) for f in viewer.stale_comments(".", [p for p in touched if viewer_file(p) or p.endswith(".mts")]))
     except RuntimeError as error:
         raise Unrunnable(str(error)) from error
     return found
@@ -454,7 +454,7 @@ def new_script_comments(base):
     pathspecs = SCRIPT_PATHS + BAKED_SCRIPT_COPIES
     moved = renames(git("diff", "-M", "--name-status", "--no-ext-diff", base, "--", *pathspecs))
     for path, lines in sorted(diff_lines(base, pathspecs, script_file).items()):
-        if not os.path.isfile(path):
+        if not os.path.isfile(path) or path.endswith(".mts"):
             continue
         with open(path, encoding="utf-8") as f:
             text = f.read()

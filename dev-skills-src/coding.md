@@ -32,9 +32,9 @@
 
 CI는 서버가 없는 검사(`viewer-check.mjs`의 `SERVERLESS`)만 돌린다. 서버가 필요한 검사(`SERVER`)는 여기서 돌리지 않으면 어디서도 돌지 않는다.
 
-- **뷰어(`src/clients/viewer` · `tests/viewer`)를 바꿨으면 바뀐 화면의 검사만 돌린다** — `python3 tools/viewer-up.py`가 낸 URL로 `node tools/viewer-check.mjs <URL> --only <이름,…>`을 백그라운드로 돌린다. 서버가 없는 검사는 URL 없이 `--only`로 돌린다. `--ref` 전체 대조는 하지 않는다 — 부하가 큰 머신에서 흔들리고 서버가 죽는다.
-- **종료 3(서버가 떠 있지 않다)이면** `viewer-up.py`를 다시 부르고 이어 간다.
-- **`viewer-up.py`가 1로 끝나면 stderr의 원인을 본다** — "오프라인 setup 이 실패했다"(받아 둔 툴체인 없음)면 내려받지 않고, PR "확인하지 못한 것"에 그 이유와 돌리지 못한 검사를 적고 진행한다. 이때만 해당 검사 대신 미확인 사유를 코딩 결과에 포함한다. 다른 viewer-check가 서버를 쥐고 있다면 그것이 끝난 뒤 다시 부르고, 그 밖의 실패(warmup · start · stop · 준비)는 원인을 고친 뒤 다시 부른다.
+- **뷰어(`src/clients/viewer` · `tests/viewer`)를 바꿨으면 바뀐 화면의 검사만 돌린다** — `node tools/viewer-up.mts`가 낸 URL로 `node tools/viewer-check.mjs <URL> --only <이름,…>`을 백그라운드로 돌린다. 서버가 없는 검사는 URL 없이 `--only`로 돌린다. `--ref` 전체 대조는 하지 않는다 — 부하가 큰 머신에서 흔들리고 서버가 죽는다.
+- **종료 3(서버가 떠 있지 않다)이면** `viewer-up.mts`를 다시 부르고 이어 간다.
+- **`viewer-up.mts`가 1로 끝나면 stderr의 원인을 본다** — "오프라인 setup 이 실패했다"(받아 둔 툴체인 없음)면 내려받지 않고, PR "확인하지 못한 것"에 그 이유와 돌리지 못한 검사를 적고 진행한다. 이때만 해당 검사 대신 미확인 사유를 코딩 결과에 포함한다. 다른 viewer-check가 서버를 쥐고 있다면 그것이 끝난 뒤 다시 부르고, 그 밖의 실패(warmup · start · stop · 준비)는 원인을 고친 뒤 다시 부른다.
 - **CI에서 실패한 뷰어 검사는** 같은 명령으로 로컬 재현부터 한다.
 
 ### 수동 계측 도구
@@ -43,13 +43,13 @@ CI는 서버가 없는 검사(`viewer-check.mjs`의 `SERVERLESS`)만 돌린다. 
 
 - 크기 조절 끌기 시차: `node tools/resize-drag-lag.mjs <URL>` (기본 `dpr=2`, `--dpr=`로 조정)
 - 스크롤 프레임 간격: `node tools/scroll-jank.mjs <URL>`
-- 터치 끌기 지연: `python3 tools/drag-lag.py <URL>`
+- 터치 끌기 지연: `node tools/drag-lag.mts <URL>`
 - 접힘 래스터 비용: `node tools/fold-raster.mjs`
-- 프리뷰 만들기 · 연속 수정의 요청 · 저장 → 화면 표시: `python3 tools/edit_latency.py prepare` 뒤 `script`(모델 비용 없음) · `agent`(Claude를 실제로 돌려 비용이 든다)
-- Pearl에 새 화면 · 개선 · 한 줄 수정을 맡겨 첫 변화 · 가장 긴 정체 · 중간 화면까지: `python3 tools/edit_latency.py prepare` 뒤 `build`(비용이 든다) · `build-report <기록> --labels <라벨.json>`. 시안과 참고 이미지는 `tools/edit-latency/`에 있다
-- 같은 편집을 Android CLI와 나란히: `python3 tools/android_cli_latency.py prepare` 뒤 `script`(모델 비용 없음) · `agent`(비용이 든다) · `target <spec.json>`(그 저장소의 Gradle을 돌리므로 먼저 승인받는다)
-- 에이전트가 MCP 호출 하나를 기다리는 한도: `python3 tools/mcp_call_limit.py` (약 32분, Claude Code · Codex · agy의 모델을 한 번씩 불러 비용이 든다. `--agent` · `--seconds`로 줄인다)
-- 서버 모션 N프레임 정착: `python3 tools/motion-probe.py` (`@Tag("manual")` · `-Pmanual` · `--rerun`)
+- 프리뷰 만들기 · 연속 수정의 요청 · 저장 → 화면 표시: `node tools/edit_latency.mts prepare` 뒤 `script`(모델 비용 없음) · `agent`(Claude를 실제로 돌려 비용이 든다)
+- Pearl에 새 화면 · 개선 · 한 줄 수정을 맡겨 첫 변화 · 가장 긴 정체 · 중간 화면까지: `node tools/edit_latency.mts prepare` 뒤 `build`(비용이 든다) · `build-report <기록> --labels <라벨.json>`. 시안과 참고 이미지는 `tools/edit-latency/`에 있다
+- 같은 편집을 Android CLI와 나란히: `node tools/android_cli_latency.mts prepare` 뒤 `script`(모델 비용 없음) · `agent`(비용이 든다) · `target <spec.json>`(그 저장소의 Gradle을 돌리므로 먼저 승인받는다)
+- 에이전트가 MCP 호출 하나를 기다리는 한도: `node tools/mcp_call_limit.mts` (약 32분, Claude Code · Codex · agy의 모델을 한 번씩 불러 비용이 든다. `--agent` · `--seconds`로 줄인다)
+- 서버 모션 N프레임 정착: `node tools/motion-probe.mts` (`@Tag("manual")` · `-Pmanual` · `--rerun`)
 
 ### 린트
 

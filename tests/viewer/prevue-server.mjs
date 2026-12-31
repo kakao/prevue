@@ -2,23 +2,21 @@ import { execFileSync, spawn } from 'node:child_process';
 import { Readable } from 'node:stream';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
-function python(script, ...args) {
-  return execFileSync('python3', ['-c', 'import sys,json;sys.path.insert(0,"src");from launcher import auth;' + script, ...args],
-    { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).trim();
-}
+import { exchange } from '../../tools/fixture_http.mts';
+import { fileURLToPath } from 'node:url';
+
+const helper = fileURLToPath(new URL('../../tools/fixture_http.mts', import.meta.url));
 
 export async function serverFetch(url, options = {}) {
   if (url.hostname !== '127.0.0.1' || !url.port) throw Error('A local fixture server is required');
-  const [text, status, code] = JSON.parse(python(
-    'print(json.dumps(auth.request(auth.servers(),sys.argv[1],sys.argv[2],30,sys.argv[3] or None)))',
-    url.port, url.pathname + url.search, options.body || ''));
+  const [text, status, code] = await exchange(url.port, url.pathname + url.search, 30, options.body || undefined);
   if (code) throw Error('Fixture authentication failed', { cause: { code: code === 7 ? 'ECONNREFUSED' : 'AUTH' } });
   return new Response(text, { status: Number(status) });
 }
 
 export function serverStream(url, signal) {
   if (url.hostname !== '127.0.0.1' || !url.port || url.pathname !== '/stream') throw Error('Expected a local Prevue stream');
-  const child = spawn('python3', ['-u', 'tools/fixture_http.py', url.port, url.pathname + url.search], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const child = spawn(process.execPath, [helper, url.port, url.pathname + url.search], { stdio: ['ignore', 'pipe', 'inherit'] });
   const stop = () => { child.kill(); child.stdout.destroy(new DOMException('Stopped', 'AbortError')); };
   signal.addEventListener('abort', stop, { once: true });
   child.once('close', () => signal.removeEventListener('abort', stop));
@@ -27,7 +25,7 @@ export function serverStream(url, signal) {
 }
 
 export function localViewer(url) {
-  return python('print(auth.viewer_file(sys.argv[1]))', String(url));
+  return execFileSync(process.execPath, [helper, 'viewer', String(url)], { encoding: 'utf8' }).trim();
 }
 
 const moduleUrl = text => 'data:text/javascript;base64,' + Buffer.from(text).toString('base64');

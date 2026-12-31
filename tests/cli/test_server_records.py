@@ -444,10 +444,19 @@ class Cli(unittest.TestCase):
         root = Path(self.home).resolve() / (legacy or "checkout")
         copy_checkout(root)
         (root / "tools").mkdir()
-        for name in ("dev_client.py", "stop-worktree.py"):
+        for name in ("dev_client.mts", "stop-worktree.mts", "stop-worktree.py"):
             shutil.copy2(SRC.parent / "tools" / name, root / "tools")
-        copy_client(root / "build/plugin")
-        if legacy:
+        shutil.copytree(SRC / "clients/sdk", root / "src/clients/sdk")
+        packages = root / "node_modules/@prevue"
+        packages.mkdir(parents=True)
+        for name in ("clients/agent", "clients/sdk", "launcher"):
+            (packages / Path(name).name).symlink_to(root / "src" / name)
+        if not legacy:
+            runtime = root / "build/plugin/runtime"
+            subprocess.run(["node", "tools/bundle-client.mjs", str(runtime)], cwd=SRC.parent, check=True)
+            shutil.copytree(SRC / "contract", runtime / "contract")
+        else:
+            copy_client(root / "build/plugin")
             runtime = root / "build/plugin/runtime"
             sdk = (runtime / "clients/agent").rename(runtime / "clients/sdk")
             for module in sdk.glob("*.py"):
@@ -458,7 +467,7 @@ class Cli(unittest.TestCase):
         _, demo = self.broken_server(root=str(root / "build/plugin"))
         _, other = self.broken_server(root=str(root.parent / "other/plugin"))
         for expected in (1, 0):
-            result = subprocess.run([sys.executable, str(root / "tools/stop-worktree.py")],
+            result = subprocess.run([str(root / "tools/stop-worktree.py")],
                                     cwd=self.home, env=prevue_env(self.home, HOME=self.home),
                                     capture_output=True, text=True, timeout=30, check=True)
             self.assertEqual([json.loads(line)["stopped"] for line in result.stdout.splitlines()], [expected, expected])

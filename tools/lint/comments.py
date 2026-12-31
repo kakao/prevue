@@ -111,7 +111,7 @@ def python_comments(text):
 
 
 def script_comments(path, text):
-    return python_comments(text) if path.endswith(".py") else shell_comments(text)
+    return python_comments(text) if path.endswith(".py") and not text.startswith("#!/bin/sh") else shell_comments(text)
 
 
 def script_violations(said_at):

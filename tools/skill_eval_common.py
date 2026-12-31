@@ -12,9 +12,29 @@ import tempfile
 import traceback
 import zlib
 
-from dev_client import copy_python_client
+from pathlib import Path
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+
+SRC = Path(ROOT) / "src"
+
+
+def copy_python_client(output):
+    output = Path(output)
+    runtime = output / "runtime"
+    (output / "bin").mkdir(parents=True, exist_ok=True)
+    entry = output / "bin/prevue-mcp"
+    entry.write_text('#!/bin/sh\nexec python3 "$(dirname "$0")/../runtime/mcp/prevue_mcp.py"\n')
+    entry.chmod(0o755)
+    for folder in ("clients/agent", "mcp", "launcher"):
+        dest = runtime / folder
+        dest.mkdir(parents=True, exist_ok=True)
+        for script in (SRC / folder).glob("*.py"):
+            shutil.copy2(script, dest / script.name)
+    shutil.copytree(SRC / "mcp/help", runtime / "help", dirs_exist_ok=True)
+    (runtime / "contract").mkdir()
+    shutil.copy2(SRC / "contract/commands.json", runtime / "contract")
+
 
 def install_fake(plugin):
     agent = os.path.join(plugin, "runtime", "clients", "agent")
