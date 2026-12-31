@@ -392,12 +392,25 @@ try {
   await check(`__store.st.focus.size.orientation==='portrait' && document.querySelector('#rlH').value==='678'`, "Duo 펼친 가로(기본)를 접으면 커버 세로");
   {
     await evaluate(`window.__touches=[];(f=>{window.fetch=(u,o)=>{if(JSON.parse(o?.body||'{}').path==='/viewer/touch')__touches.push(JSON.parse(o.body).body.type);return f(u,o)}})(window.fetch.bind(window))`);
-    await choose("s26");
-    await until(`__store.st.focus.size?.device==='s26' && document.querySelector('#stage').classList.contains('resize-hidden') && !document.querySelector('#resizeScene').classList.contains('await-live')`);
-    const at = await evaluate(`(()=>{const r=document.querySelector('#stage').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height*0.9}})()`);
-    for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
-    await until(`__touches.join()==='press,release'`);
-    await check(`!document.querySelector('#stage').classList.contains('resize-hidden')`, "새 기기 그림이 온 뒤 모프 중에 누르면 모프를 끝내고 그 누름이 앱에 간다");
+    await evaluate(`{
+      const frame = window.requestAnimationFrame;
+      let first;
+      window.requestAnimationFrame = callback => frame.call(window, time => {
+        if (__store.st.focus?.size?.device === 's26') first ??= time;
+        callback(first === undefined ? time : Math.min(time, first + 100));
+      });
+      window.__resumeDeviceMotion = () => { window.requestAnimationFrame = frame; };
+    }`);
+    try {
+      await choose("s26");
+      await until(`__store.st.focus.size?.device==='s26' && document.querySelector('#stage').classList.contains('resize-hidden') && !document.querySelector('#resizeScene').classList.contains('await-live') && document.querySelector('#stage').classList.contains('resize-pressable')`);
+      const at = await evaluate(`(()=>{const r=document.querySelector('#stage').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height*0.9}})()`);
+      for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
+      await until(`__touches.join()==='press,release'`);
+      await check(`!document.querySelector('#stage').classList.contains('resize-hidden')`, "새 기기 그림이 온 뒤 모프 중에 누르면 모프를 끝내고 그 누름이 앱에 간다");
+    } finally {
+      await evaluate('window.__resumeDeviceMotion(); delete window.__resumeDeviceMotion');
+    }
     await settledRuler();
   }
   await check(`__store.st.focus.deviceInsets.posture.startsWith('s26') && __store.st.focus.deviceInsets.values.statusBars.top>0`, "기기 · 접기 · 원본과 dp 크기를 거쳐 돌아와도 인셋 전달");
