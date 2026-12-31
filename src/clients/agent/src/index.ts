@@ -1,13 +1,13 @@
 import { stat } from 'node:fs/promises';
 import { agentCommands, validateAgentInput, type AgentInput, type Command, type ServerCommand } from '@prevue/sdk/agent';
-import { answered, error, type Answer } from './answer.js';
-import type { AgentLauncher, Call, Reply, Target } from './launcher.js';
-import { open, request, unavailable, viewer } from './server.js';
-import { show } from './show.js';
+import { answered, error, type Answer } from './answer.ts';
+import type { AgentLauncher, Call, Reply, Target } from './launcher.ts';
+import { open, request, viewer } from './server.ts';
+import { show } from './show.ts';
 
 export { validateAgentInput };
-export { bindLauncher } from './launcher.js';
-export type { AgentLauncher, Call, Reply, Target, LauncherCommand, Start, Startup } from './launcher.js';
+export { bindLauncher } from './launcher.ts';
+export type { AgentLauncher, Call, Reply, Target, LauncherCommand, Start, Startup } from './launcher.ts';
 export type { AgentInput, Answer, Command };
 
 export type Options = {
@@ -30,14 +30,10 @@ async function execute(
 ): Promise<Reply> {
   if (command === 'open') return open(launcher, target, call.lang, disabled);
   if (!serverCommand(command)) return launcher.run(command, given, target);
-  const reply = await request(launcher, call, target, command, given);
-  if (!reply) {
-    const missing = unavailable(launcher, target);
-    if (command === 'previews' && 'of' in given && given.of && missing.data?.server === false) {
-      return { code: 3, data: { ...missing.data, error: 'No server — the composable index lives in it. Find the file that defines or previews ' +
-        given.of + ' and call show with the absolute file path as target to start one' } };
-    }
-    return missing;
+  const { kind, reply } = await request(launcher, call, target, command, given);
+  if (kind === 'unreachable' && command === 'previews' && 'of' in given && given.of && reply.data?.server === false) {
+    return { code: 3, data: { ...reply.data, error: 'No server — the composable index lives in it. Find the file that defines or previews ' +
+      given.of + ' and call show with the absolute file path as target to start one' } };
   }
   if (reply.code !== 0) return reply;
   if (command === 'selection' && 'ref' in given && given.ref) {

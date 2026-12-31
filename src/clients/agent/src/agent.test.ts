@@ -1,8 +1,9 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import contract from '../../../contract/commands.json' with { type: 'json' };
-import { bindLauncher, runAgent, type AgentLauncher, type AgentInput, type Command, type Options } from './index.js';
+import { bindLauncher, runAgent, type AgentLauncher, type AgentInput, type Command, type Options } from './index.ts';
 
 const root = join(import.meta.dirname, '../../../..');
 const examples = join(root, 'src/server/app/src/test/contract');
@@ -40,6 +41,17 @@ function launcher() {
     openViewer: vi.fn<AgentLauncher['openViewer']>().mockResolvedValue(true),
   } satisfies AgentLauncher;
 }
+
+it('runs the workspace entry point in Node without a bundle or a TypeScript loader', () => {
+  const program = `
+    import { runAgent } from '@prevue/agent';
+    const launcher = () => ({ sandboxResponse: async () => ({ ok: false, needsEscalation: true }) });
+    const answer = await runAgent('setup', {}, launcher, { cwd: process.cwd(), env: {} });
+    process.stdout.write(answer.data.outcome);
+  `;
+  expect(execFileSync(process.execPath, ['--input-type=module', '-e', program], { cwd: root, encoding: 'utf8' }))
+    .toBe('NeedsEscalation');
+});
 
 it('dispatches every declared command with its defaults, body and timeout', async () => {
   expect(Object.keys(inputs)).toEqual(contract.commands.map(spec => spec.name));
@@ -125,6 +137,7 @@ it('uses the launcher outcome table for local replies without inventing image re
 it('refuses invalid input before discovery or any server operation', async () => {
   const create = vi.fn(launcher);
   const invalid: [Command, unknown][] = [
+    ['touch', { x: 1e-7, y: 2 }], ['scroll', { amount: -0.00001 }],
     ['show', {}], ['focus', { index: 1, folded: true }], ['card', { index: 2147483648 }], ['touch', { x: 1 }],
     ['wait', { timeout: 111 }], ['board', { by: 'viewer' }], ['stop', { project: join(root, 'package.json') }],
     ['stop', { project: join(root, 'package.json/missing') }], ['previews', {}], ['wait', { files: ['relative'] }],
@@ -133,6 +146,15 @@ it('refuses invalid input before discovery or any server operation', async () =>
     await expect(runAgent(command, input as never, create, options)).rejects.toThrow(TypeError);
   }
   expect(create).not.toHaveBeenCalled();
+});
+
+it('keeps zero and both signs at the plain decimal boundary', async () => {
+  const runtime = launcher();
+  await runAgent('touch', { x: 0, y: 0.0001 }, () => runtime, options);
+  await runAgent('scroll', { amount: -0.0001 }, () => runtime, options);
+  expect(runtime.checkedRequest.mock.calls.map(args => JSON.parse(args[3]!))).toEqual([
+    { x: 0, y: 0.0001, by: 'agent' }, { amount: -0.0001, by: 'agent' },
+  ]);
 });
 
 it('keeps context and explicit ports local to each invocation', async () => {
@@ -302,7 +324,7 @@ it('connects launcher results, server records and startup through one call-scope
   const runtime = launcher();
   const drawn = fixture('show.file');
   const startFor = vi.fn<() => Promise<[Record<string, unknown>, number, string]>>()
-    .mockResolvedValueOnce([drawn.body, 0, '9002']).mockResolvedValue([{}, 0, '9002']);
+    .mockResolvedValueOnce([drawn.body, 0, '9002']);
   const run = vi.fn<() => Promise<[string, number]>>().mockResolvedValue(['progress\n{"ok":true}', 0]);
   class Launcher {
     seats = {
@@ -324,13 +346,21 @@ it('connects launcher results, server records and startup through one call-scope
   const answer = await runAgent('show', { target: file }, create, options);
   expect(answer.data).toEqual({ ...drawn.body, started: true });
   expect(startFor).toHaveBeenCalledWith(expect.objectContaining({ file, timeout: 50 }), '9001');
-  expect(await runAgent('show', { target: file }, create, options)).toMatchObject({ code: 1, data: { outcome: 'Failed' } });
+  const incomplete = [{}, { ok: false, error: 'missing verdict' }, { ok: false, error: 'exit code alone', exitCode: 3 }];
+  for (const body of incomplete) {
+    startFor.mockResolvedValueOnce([body, body.exitCode ?? 0, '9002']);
+    expect(await runAgent('show', { target: file }, create, options)).toMatchObject({ code: 1, data: { outcome: 'Failed' } });
+  }
+  const failure = { ok: false, error: 'Could not start', rendered: null, fresh: null, exitCode: 3, log: '/startup.log',
+    preparationViewer: 'http://127.0.0.1:9003/' };
+  startFor.mockResolvedValueOnce([failure, 3, '9002']);
+  expect(await runAgent('show', { target: file }, create, options)).toMatchObject({ code: 3, data: failure });
   expect(runtime.checkedRequest).not.toHaveBeenCalled();
   expect(await runAgent('doctor', { file }, create, options)).toMatchObject({ text: 'progress', data: { ok: true, exitCode: 0 } });
   expect(await runAgent('log', {}, create, options)).toMatchObject({ text: 'progress\n{"ok":true}', data: null });
   const named = await runAgent('show', { target: 'Card' }, create, options);
   expect(named.data?.candidates).toEqual(['a.Card', 'b.Card']);
-  expect(startFor).toHaveBeenCalledTimes(2);
+  expect(startFor).toHaveBeenCalledTimes(2 + incomplete.length);
   runtime.checkedRequest.mockResolvedValue(wire(fixture('status')));
   expect((await runAgent('status', {}, create, options)).data?.servers).toHaveLength(2);
 });

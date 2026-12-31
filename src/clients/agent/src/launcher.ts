@@ -1,5 +1,5 @@
 import { stat } from 'node:fs/promises';
-import { error } from './answer.js';
+import { error } from './answer.ts';
 import type { HttpResponse } from '@prevue/sdk';
 import type { AgentInput, Command, ServerCommand } from '@prevue/sdk/agent';
 
@@ -109,12 +109,12 @@ export function bindLauncher<L extends Runtime>(api: LauncherModule<L>) {
       async startFor({ explicitPort, ...request }) {
         const [value, code, port] = await runtime.startFor(request, explicitPort);
         const reply = localReply(value, code);
-        if (!port || reply.data?.authenticationFailed || reply.data?.networkBlocked) return { kind: 'reply', reply };
         const data = reply.data;
-        if (!data || !Object.keys(data).length || ['outcome', 'exitCode', 'rendered', 'fresh', 'tab', 'cards'].some(key => Object.hasOwn(data, key))) {
-          return { kind: 'drawn', response: { status: 200, body: reply.data } };
-        }
-        return { kind: 'started', port, reply };
+        if (!port || data?.authenticationFailed || data?.networkBlocked) return { kind: 'reply', reply };
+        const localFailure = code !== 0 && data?.ok === false && !('outcome' in data) &&
+          (!('exitCode' in data) || data.preparationViewer || data.reattached);
+        if (localFailure) return { kind: 'reply', reply };
+        return { kind: 'drawn', response: { status: 200, body: data } };
       },
       async findPreview(directory, name) {
         const repo = api.repoRoot(directory);

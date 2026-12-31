@@ -1,7 +1,7 @@
 import type { HttpResponse } from '@prevue/sdk';
 import { agentRequest, agentResult, type AgentInput, type AgentRequest, type ServerCommand } from '@prevue/sdk/agent';
-import { error } from './answer.js';
-import type { AgentLauncher, Call, Reply, Target } from './launcher.js';
+import { error } from './answer.ts';
+import type { AgentLauncher, Call, Reply, Target } from './launcher.ts';
 
 export function verdict(command: ServerCommand, response: HttpResponse): Reply {
   if (response.status === 401) return { code: 3, data: {
@@ -23,34 +23,31 @@ export function viewer(port: number | string, lang: string) {
   return 'http://127.0.0.1:' + port + '/' + (lang ? '?lang=' + lang : '');
 }
 
-async function send(launcher: AgentLauncher, port: string, request: AgentRequest, timeout: number) {
+type Delivery = { kind: 'unreachable'; reply: Reply } | { kind: 'answered'; reply: Reply };
+
+async function send(
+  launcher: AgentLauncher, port: string, command: ServerCommand, request: AgentRequest, timeout: number,
+): Promise<Delivery> {
   const payload = request.method === 'POST' ? JSON.stringify(request.body) : undefined;
   const [raw, status, failure] = await launcher.checkedRequest(port, request.path, timeout, payload);
-  if (failure && status !== '401') return null;
+  if (failure && status !== '401') return { kind: 'unreachable', reply: { code: 3, data: launcher.unreachable(port) } };
   let body: unknown;
   try { body = JSON.parse(raw); } catch { body = raw; }
-  return { status: Number(status), body };
+  return { kind: 'answered', reply: verdict(command, { status: Number(status), body }) };
 }
 
 export async function request(
   launcher: AgentLauncher, call: Call, target: Target, command: ServerCommand, input: AgentInput<ServerCommand>,
-): Promise<Reply | null> {
+): Promise<Delivery> {
   const request = agentRequest(command, input, call);
   const timeout = request.method === 'POST' ? 120 + ('timeout' in input ? input.timeout ?? 0 : 0) : 5;
-  const response = await send(launcher, target.port, request, timeout);
-  return response && verdict(command, response);
-}
-
-export function unavailable(launcher: AgentLauncher, target: Target): Reply {
-  return { code: 3, data: launcher.unreachable(target.port) };
+  return send(launcher, target.port, command, request, timeout);
 }
 
 export async function open(
   launcher: AgentLauncher, target: Target, lang: string, disabled: boolean,
 ): Promise<Reply> {
-  const response = await send(launcher, target.port, agentRequest('status', {}), 2);
-  if (!response) return unavailable(launcher, target);
-  const status = verdict('status', response);
+  const { reply: status } = await send(launcher, target.port, 'status', agentRequest('status', {}), 2);
   if (status.code !== 0) return status;
   const url = viewer(target.port, lang);
   const opened = await launcher.openViewer(url, disabled);

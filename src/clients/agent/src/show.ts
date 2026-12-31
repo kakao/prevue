@@ -1,8 +1,8 @@
 import { stat } from 'node:fs/promises';
 import type { AgentInput } from '@prevue/sdk/agent';
-import { answered, type Answer, type NamedPreview } from './answer.js';
-import type { AgentLauncher, Call, Data, Reply, Target } from './launcher.js';
-import { request, unavailable, verdict, viewer } from './server.js';
+import { answered, type Answer, type NamedPreview } from './answer.ts';
+import type { AgentLauncher, Call, Data, Reply, Target } from './launcher.ts';
+import { request, verdict, viewer } from './server.ts';
 
 type Show = AgentInput<'show'>;
 
@@ -38,16 +38,16 @@ async function startAndShow(
   const started = { ...target, port: startup.port };
   if (await launcher.needsStart(started, given.target)) return reply;
   const result = await request(launcher, call, started, 'show', given);
-  return result ? shown(launcher, started, call.lang, result, reply) : reply;
+  return result.kind === 'answered' ? shown(launcher, started, call.lang, result.reply, reply) : reply;
 }
 
 export async function show(launcher: AgentLauncher, call: Call, target: Target, given: Show): Promise<Answer> {
   const name = given.target;
   const finish = (reply: Reply, preview?: NamedPreview) => answered('show', reply, call.lang, preview);
   if (await launcher.needsStart(target, name)) return finish(await startAndShow(launcher, call, target, given));
-  const reply = await request(launcher, call, target, 'show', given);
-  if (reply) return finish(await shown(launcher, target, call.lang, reply));
-  const missing = unavailable(launcher, target);
+  const result = await request(launcher, call, target, 'show', given);
+  if (result.kind === 'answered') return finish(await shown(launcher, target, call.lang, result.reply));
+  const missing = result.reply;
   if (missing.data?.server !== false || missing.data.authenticationFailed) return finish(missing);
   if (name.startsWith('/')) {
     const file = await stat(name).catch(() => null);

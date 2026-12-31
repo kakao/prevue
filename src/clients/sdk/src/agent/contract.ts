@@ -1,5 +1,5 @@
 // 생성물이다. npm run generate -w @prevue/sdk 로 만든다.
-import { common } from '../common.js';
+import { common } from '../common.ts';
 
 export const commands = {
   show: {

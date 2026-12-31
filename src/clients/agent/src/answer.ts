@@ -1,5 +1,5 @@
 import { agentCommands, type AgentInput, type Command } from '@prevue/sdk/agent';
-import type { Data, Reply } from './launcher.js';
+import type { Data, Reply } from './launcher.ts';
 
 export type Answer = Required<Reply>;
 export type NamedPreview = Pick<AgentInput<'show'>, 'index' | 'params'> & {

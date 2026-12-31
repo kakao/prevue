@@ -1,6 +1,6 @@
-import { object, request, type Data, type HttpResponse } from '../input.js';
-import { commands, localKeys, outcomes } from './contract.js';
-import { validateAgentInput, type AgentInput, type Command } from './validate.js';
+import { object, request, type Data, type HttpResponse } from '../input.ts';
+import { commands, localKeys, outcomes } from './contract.ts';
+import { validateAgentInput, type AgentInput, type Command } from './validate.ts';
 
 export { commands as agentCommands, validateAgentInput, type AgentInput, type Command };
 type Commands = typeof commands;
