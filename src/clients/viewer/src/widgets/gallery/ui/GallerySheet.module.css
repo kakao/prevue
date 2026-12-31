@@ -16,19 +16,18 @@
 .flyer > * { flex: 1 1 auto; min-width: 0; max-width: none; margin: 0; }
 .flyerFrame { overflow: hidden; background: var(--surface); box-shadow: var(--elevation-2); }
 .flyerFrame > .shot { display: block; width: 100%; max-width: none; border-radius: 0; box-shadow: none; }
-.flyers .shot img { width: 100%; height: 100%; max-width: none; max-height: none; }
 .flyer[data-stale] .shot img { opacity: var(--gallery-stale); }
 .panel[data-cap] { --cap-h: calc(var(--space-16) + var(--space-6)); }
 .shell { position: absolute; inset: 0; border-radius: var(--corner-large); background: var(--surface); box-shadow: var(--elevation-4); }
 .media, .failed { position: absolute; top: 0; left: 0; right: 0; height: calc(var(--stage-h) + var(--space-20) * 2); border-radius: var(--corner-large) var(--corner-large) 0 0; }
 .media { background: var(--surface-container-high); }
-.stage { position: relative; display: flex; align-items: center; justify-content: center; gap: var(--space-12); height: calc(var(--stage-h) + var(--space-20) * 2); padding: var(--space-20); }
-.stage[data-flow="col"] { flex-direction: column; }
+.stage { --shot-max-h: calc(var(--stage-h) - var(--cap-h)); position: relative; display: flex; align-items: center; justify-content: center; gap: var(--space-12); height: calc(var(--stage-h) + var(--space-20) * 2); padding: var(--space-20); }
+.stage[data-flow="col"] { --shot-max-h: calc((var(--stage-h) - var(--space-12) * (var(--k) - 1)) / var(--k) - var(--cap-h)); flex-direction: column; }
 .figure { position: relative; flex: 0 1 auto; display: flex; flex-direction: column; align-items: center; gap: var(--space-6); min-width: 0; max-width: calc((100% - var(--space-12) * (var(--k) - 1)) / var(--k)); }
 .stage[data-flow="col"] .figure { max-width: 100%; }
 .shot { position: relative; max-width: 100%; overflow: hidden; border-radius: var(--corner-medium); background: var(--surface); box-shadow: var(--elevation-2); }
-.shot img { display: block; max-width: 100%; width: auto; height: auto; max-height: calc(var(--stage-h) - var(--cap-h)); }
-.stage[data-flow="col"] .shot img { max-height: calc((var(--stage-h) - var(--space-12) * (var(--k) - 1)) / var(--k) - var(--cap-h)); }
+.stage .shot { width: min(var(--shot-w), var(--shot-max-h) * var(--shot-ratio)); aspect-ratio: var(--shot-ratio); }
+.shot img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .failed { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-4); padding: var(--space-20); text-align: center; }
 .failed svg { flex: 0 0 auto; width: var(--icon-large); height: var(--icon-large); margin-bottom: var(--space-4); color: var(--error); }
 .failedTitle { color: var(--on-surface); font: var(--type-label-large); }

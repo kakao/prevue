@@ -26,6 +26,7 @@ const asked = [], opened = [], sheetAsked = [];
 const WIDE = files[4].path;
 let inFlight = 0, delay = 120, brokenImage = null, slowImage = null, serverDown = true, filesReady = true, filesAsked = 0;
 const { promise: firstCards, resolve: answerCards } = Promise.withResolvers();
+const lastImage = Promise.withResolvers();
 const filesReply = () => previewFilesReply('gallery', { ready: filesReady, files: filesReady ? files : [], composables: [] });
 filesReply();
 const streams = new Set();
@@ -72,6 +73,7 @@ const server = createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json');
     response.end(JSON.stringify({ ok: true }));
   } else {
+    if (url.searchParams.has('lastImage')) await lastImage.promise;
     if (path === '/slow.svg') await new Promise(r => setTimeout(r, 900));
     const file = resolve(root, 'build/plugin/viewer', '.' + (path === '/' ? '/index.html' : path === '/slow.svg' ? '/prevue.svg' : path));
     if (!file.startsWith(join(root, 'build/plugin/viewer') + '/')) { response.writeHead(404).end(); return; }
@@ -741,6 +743,25 @@ try {
   await key('Escape');
   await until(sheetGone);
   ok((await evaluate('__out')).length === 0, `캐시 장 셋으로 닫는 동안 카드와 시트가 함께 보이는 프레임이 없다 ${(await evaluate('__out')).slice(0, 3)}`);
+  fresh.shots.front[2].image.url = '/prevue.svg?lastImage';
+  notifyShots();
+  await until(`document.querySelector('${slot(fresh)} [data-g=l] img')?.getAttribute('src')==='/prevue.svg?lastImage'`);
+  await click(`${slot(fresh)} [data-gallery=open]`);
+  const movingImages = `[...document.querySelectorAll('[data-sheet=flyers] img')].filter(i=>i.naturalWidth && i.offsetWidth && i.offsetHeight)`;
+  await until(`${movingImages}.length===2`);
+  const animations = `document.querySelector('[data-sheet=layer]').getAnimations({subtree:true})`;
+  await evaluate(`${animations}.forEach(a=>{a.pause();a.currentTime=a.effect.getComputedTiming().endTime*.45})`);
+  const positions = `[...document.querySelectorAll('[data-kind=shot],[data-kind=cap]')].map(el=>{const r=el.getBoundingClientRect();return [r.x,r.y]})`;
+  const beforeLast = await evaluate(positions);
+  lastImage.resolve();
+  await until(`${movingImages}.length===3`);
+  assert.deepEqual(await evaluate(positions), beforeLast, '뒤늦게 온 그림이 앞 그림과 이름표를 밀어내지 않는다');
+  await check(`${movingImages}[0].currentSrc.endsWith('?lastImage') && document.querySelector('[data-kind=cap]').textContent==='Long'`, '뒤늦게 온 세 번째 그림도 전환 중에 자기 이름표와 함께 보인다');
+  await evaluate(`${animations}.forEach(a=>a.play())`);
+  await until(sheetReady);
+  await key('Escape');
+  await until(sheetGone);
+
   await evaluate(`document.querySelector('${slot(old)}').scrollIntoView({block:'center'})`);
   await click(`${slot(old)} [data-gallery=open]`);
   await until(sheetReady);
@@ -814,6 +835,7 @@ try {
   await check(`__errors.length===0`, '다시 띄운 뷰어에서도 브라우저 오류 없음');
   console.log(`완료: ${checked}개 검사`);
 } finally {
+  lastImage.resolve();
   answerCards();
   await browser?.close();
   for (const r of streams) r.end();

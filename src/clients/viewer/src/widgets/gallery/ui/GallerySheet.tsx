@@ -80,7 +80,9 @@ export function GallerySheet({ gallery, file, text, view, byKey = false, attach,
       {view.status === 'error' && <span className={styles.failed} data-sheet="failed"><Alert /><span className={styles.failedTitle} data-sheet="failedTitle">{phrase('gallery.failed')}</span>
         {why && <span className={styles.failedWhy} data-sheet="failedWhy">{why}</span>}</span>}
       <div className={styles.stage} data-sheet="stage" data-flow={flow} style={{ ['--k' as string]: slots.length }}>
-        {slots.map((s, i) => { const old = stale(file, s.shot); return <span key={i} className={styles.figure} data-sheet="figure" data-stale={old || undefined} style={{ zIndex: slots.length - i }}>
+        {slots.map((s, i) => { const old = stale(file, s.shot); return <span key={i} className={styles.figure} data-sheet="figure" data-stale={old || undefined} style={{
+            zIndex: slots.length - i, ['--shot-w' as string]: `${s.shot.w}px`, ['--shot-ratio' as string]: s.shot.w / s.shot.h,
+          }}>
           <span className={styles.shot} data-sheet="shot">
             {old && <span className={styles.old} data-sheet="old" data-tip={phrase('gallery.stale.why')}>{phrase('gallery.stale')}</span>}
             <GalleryImage attach={attach} src={s.shot.url} width={s.shot.w} height={s.shot.h} alt="" onLoad={i ? undefined : () => setDrawn(true)} onError={i ? undefined : () => setDrawn(true)} /></span>
