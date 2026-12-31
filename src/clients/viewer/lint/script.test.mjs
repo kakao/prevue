@@ -54,6 +54,8 @@ describe('뷰어 구조', () => {
       [[1, 'viewer/preparation-css-import', '../../../static/preparation.css']]);
     assert.deepEqual(await findings("export { phrase } from '../runtime/strings.js';\nconst dict = import('../runtime/strings');", 'src/widgets/dock/ui/Dock.tsx'),
       [[1, 'viewer/strings-import', '../runtime/strings.js'], [2, 'viewer/strings-import', '../runtime/strings']]);
+    assert.deepEqual(await findings("import '../../../static/preparation.css';\nimport { phrase } from '../runtime/strings';", 'src/app/preparation/scene.tsx'),
+      [[1, 'viewer/preparation-css-import', '../../../static/preparation.css'], [2, 'viewer/strings-import', '../runtime/strings']]);
     assert.deepEqual(await findings("import '../static/preparation.css';", 'stories/preparation.tsx'), []);
     assert.deepEqual(await findings("import { phrase } from './runtime/strings';", 'src/app/main.tsx'), []);
   });

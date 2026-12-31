@@ -37,6 +37,8 @@ const push = patch => {
 const calls = { point: [], cancel: 0, choose: 0, exit: 0, open: [] };
 const delays = new Map();          // 줄 → 응답을 늦출 ms
 let failPoint = false;
+let firstList;
+let lists = 0;
 const body = request => new Promise(ok => { let s = ''; request.on('data', d => s += d); request.on('end', () => ok(s ? JSON.parse(s) : {})); });
 const server = createServer(async (request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
@@ -45,8 +47,10 @@ const server = createServer(async (request, response) => {
     response.writeHead(200, { 'Content-Type': 'text/event-stream' });
     response.write(`data: ${JSON.stringify({ type: 'state', state })}\n\n`);
     streams.add(response); request.on('close', () => streams.delete(response));
-  } else if (path === '/preview-files.json') json(previewFiles);
-  else if (path === '/project-files.json') json({ files: projectFiles });
+  } else if (path === '/preview-files.json') {
+    if (++lists === 1) firstList = json;
+    else json(previewFiles);
+  } else if (path === '/project-files.json') json({ files: projectFiles });
   else if (path === '/tree.json') json(tree);
   else if (path === '/shot.jpg') { response.setHeader('Content-Type', 'image/jpeg'); response.end(await readFile(join(root, 'tests/viewer/img/PearlListPreview.jpg'))); }
   else if (path === '/viewer/point') {
@@ -134,6 +138,11 @@ try {
   await sample();
   await pointAt(0, 12);
   await until(`${head}==='Text' && __copied.length>0`);
+  assert.equal(lists, 1);
+  await check(`!${card}.querySelector('.pc-jump')`, '목록을 기다리는 동안 가리키기 카드는 링크 없이 열린다');
+  for (const response of streams) response.write(`data: ${JSON.stringify({ type: 'ui', event: { kind: 'previewFiles' } })}\n\n`);
+  await until(`!!${card}?.querySelector('.pc-jump')`);
+  firstList(previewFilesReply('layers', { ...previewFiles, ready: false, files: [] }));
   let fl = (await frames()).filter(Boolean);
   assert(fl.some(f => f.o > 0 && f.o < 1 && scaled(f.t)) && fl.at(-1).o === 1 && still(fl.at(-1).t), `카드 등장 ${JSON.stringify(fl)}`);
   console.log(`통과 ${++checked}: 카드는 옅고 작게 시작해 제자리 · 불투명으로 나타난다`);

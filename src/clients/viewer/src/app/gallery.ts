@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { access } from './runtime/access';
 import { fetchGalleryCard, post } from './runtime/api';
-import { forgetPreviewIndex } from './workspace/point';
 import { previewFiles } from './preview-files';
 import { flash } from './runtime/capsule';
 import { picture, retainGallery } from './runtime/pictures';
@@ -15,7 +14,6 @@ export const gallery = createGallery({ loadFiles: previewFiles.load, askCard: fe
 
 export function refreshFiles() {
   previewFiles.invalidate();
-  forgetPreviewIndex();
   void gallery.load();
 }
 

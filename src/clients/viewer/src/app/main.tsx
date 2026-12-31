@@ -24,7 +24,7 @@ import { boardMarks, moveCursor, setCursor } from '../widgets/preview-board';
 import { closeDirPop } from '../widgets/project-header';
 import { menus } from '../widgets/workspace';
 import { createWorkspace, enterFocus, exitFocus, findWorkspaceParts, pickSystemUi } from './workspace/focus';
-import { cancelChoice, choose, clearPick, closeCard, followChooser, forgetPreviewIndex, jump, peekRow, pickRow, pointCard, watchBlankClicks } from './workspace/point';
+import { cancelChoice, choose, clearPick, closeCard, followChooser, jump, peekRow, pickRow, pointCard, watchBlankClicks } from './workspace/point';
 
 type Bindings = Pick<ComponentProps<typeof ViewerRoot>, 'app' | 'onReady' | 'onDraw' | 'shortcuts' | 'board' | 'workspace' | 'dock' | 'point'>;
 
@@ -97,7 +97,6 @@ function bindViewer(container: HTMLElement, signal: AbortSignal, render: (bindin
     closeWhenLost();
     quickOpen.reset();
     clearPick();
-    forgetPreviewIndex();
     previewFiles.reset();
     resetCapsule();
     gallery.reset();

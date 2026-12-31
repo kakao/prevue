@@ -6,7 +6,7 @@ import { store } from '../runtime/store';
 import { serverText, phrase } from '../runtime/strings';
 import { containScale, imagePoint } from '../../shared/lib/image-point';
 import { findCard, type ViewerState } from '../../entities/session';
-import { boxOf, indexOf, originOf, previewsOf, treeOf, type PreviewFiles, type PreviewIndex, type TreeHit,
+import { boxOf, indexOf, originOf, previewsOf, treeOf, type PreviewIndex, type TreeHit,
   pointView, type CardModifier, type CardPreview, type CardRow, type PointAnchor, type PointCardData, type PointNode, type PointSay } from '../../widgets/point';
 import type { OpenRequest } from './open';
 import { outlived, type Shown } from './pick-life';
@@ -98,23 +98,11 @@ function copy(ref: string, say: Say, file?: string) {
 const noticeSay: Say = m => { if (m) flash(m); };
 let lastSay: Say = noticeSay;
 
-let previewIndex: PreviewIndex | null = null, asked: Promise<PreviewIndex | null> | null = null, indexGen = 0;
-export function forgetPreviewIndex() { previewIndex = null; asked = null; indexGen++; }
-function loadPreviewIndex() {
-  if (previewIndex) return Promise.resolve(previewIndex);
-  const g = indexGen;
-  return asked ??= previewFiles.read().then((d: PreviewFiles) => {
-    if (g !== indexGen) return null;
-    asked = null;
-    return d.ready ? (previewIndex = indexOf(d)) : null;
-  }, () => { if (g === indexGen) asked = null; return null; });
-}
-
 export type PointSpot = {
   list: Hit[]; img: HTMLImageElement; picture: string | null; state: ViewerState; hover: HTMLElement; pick: HTMLElement; marks: HTMLElement; host: HTMLElement;
   scale(): number; previewId: string; dpPerPx: number | null; seen: { file: string | null; fn: string | null };
 };
-let spot: (PointSpot & { anchor: PointAnchor }) | null = null;
+let spot: (PointSpot & { anchor: PointAnchor; stopFiles?: () => void }) | null = null;
 const anchors = new WeakMap<HTMLImageElement, PointAnchor & { picture: string | null; previewId: string }>();
 let nextAnchor = 0;
 function anchorOf({ img, picture, previewId }: PointSpot): PointAnchor {
@@ -131,6 +119,7 @@ export function pointAt(s: PointSpot, n: Hit) {
   if (spot && spot.hover !== s.hover) hover(spot.hover, null, 1);
   drawBox(s.pick, n, s.scale());
   s.pick.style.animation = 'none'; void s.pick.offsetWidth; s.pick.style.animation = '';
+  spot?.stopFiles?.();
   spot = { ...s, anchor: anchorOf(s) };
   const say = showCard(n);
   lastSay = say;
@@ -139,6 +128,7 @@ export function pointAt(s: PointSpot, n: Hit) {
 
 function showCard(n: Hit): Say {
   const s = spot!;
+  let previewIndex: PreviewIndex | null = null;
   const tree = store.projectFiles.size ? treeOf(s.list, n) : null;
   let said: PointSay = { msg: null, ref: `${n.fileName}:${n.lineNumber}` };
   const card = (): PointCardData => ({
@@ -146,8 +136,10 @@ function showCard(n: Hit): Say {
     previews: previewsOf(n.name, previewIndex, s.seen), origin: originOf(n, previewIndex),
   });
   const draw = () => { if (spot === s) pointView.set({ shown: { host: s.host, anchor: s.anchor, card: card() } }); };
-  draw();
-  if (!previewIndex) loadPreviewIndex().then(i => { if (i) draw(); });
+  s.stopFiles = previewFiles.watchReady(list => {
+    previewIndex = list ? indexOf(list) : null;
+    draw();
+  });
   return (msg, ref, copied, file, again) => { said = { msg, ref, copied, file, again }; draw(); };
 }
 
@@ -171,6 +163,7 @@ export function jump(p: CardPreview, open: (request: OpenRequest, fn: string) =>
 export function clearPick() {
   for (const b of document.querySelectorAll<HTMLElement>('.box.pick')) b.hidden = true;
   if (spot) { hover(spot.hover, null, 1); spot.marks.classList.remove('peek'); }
+  spot?.stopFiles?.();
   spot = null;
   pointView.set({ shown: null });
   lastSay = noticeSay; gen++;

@@ -18,7 +18,7 @@ const SPACING = /^(padding|margin|gap|row-gap|column-gap|border.*radius)/;
 const SCENE_DIR = 'src/app/scene';
 const SCENE_ENTRY = 'src/app/runtime/resize-scene.ts';
 const BOARD = 'src/widgets/preview-board/ui/PreviewCard.tsx';
-const COMPONENT = /^src\/(?:.*\/ui\/|(?:pages|widgets|features|shared)\/.*\.[jt]sx$|app\/(?:ViewerRoot|GalleryDetail)\.tsx$)/;
+const COMPONENT = /^src\/(?:.*\/ui\/|(?:pages|widgets|features|shared)\/.*\.[jt]sx$|app\/(?:ViewerRoot|GalleryDetail|preparation\/scene)\.tsx$)/;
 
 export function scriptsOnly(html) {
   let out = '', last = 0;

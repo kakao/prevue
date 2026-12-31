@@ -37,7 +37,12 @@ export function createPreviewFiles<T>(request: () => Promise<Listing<T>>) {
       pending = current = undefined;
       void load();
     },
-    read: () => pending ?? (current ? Promise.resolve(current) : load()),
+    watchReady(show: (listing: Listing<T> | undefined) => void) {
+      show(current);
+      const stop = store.subscribe(() => show(current));
+      if (!current) void load();
+      return stop;
+    },
     invalidate() { pending = current = undefined; },
     reset() {
       pending = current = undefined;
