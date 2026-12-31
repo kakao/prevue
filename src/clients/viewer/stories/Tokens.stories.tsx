@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { type ReactNode, useCallback, useState } from 'react';
-import { Button, IconButton, Input, Pill } from '../src/components/Primitives';
-import { createMessages } from '../src/messages';
+import { Button, IconButton, Input, Pill } from '../src/shared/ui/Primitives';
+import { createMessages } from '../src/shared/i18n/messages';
 import en from '../assets/strings/en.json';
 import ko from '../assets/strings/ko.json';
 import pairs from '../../../../tests/viewer/contrast-pairs.json';

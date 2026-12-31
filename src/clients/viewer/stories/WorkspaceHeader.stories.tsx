@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import '../static/style.css';
-import { workspaceView } from '../src/app/workspace-view';
+import { workspaceView } from '../src/pages/viewer';
 import { WorkspaceBack, WorkspaceTitle } from '../src/widgets/workspace';
 import { focusExample } from './workspace';
 

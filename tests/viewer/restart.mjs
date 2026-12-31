@@ -35,7 +35,7 @@ try {
   browser = await openChrome({ timeout: 15_000, wait: 60_000, poll: 100, diagnostics: null, retryEvaluation: true });
   const { send, evaluate, until } = browser;
   const check = async (expression, label) => { assert(await evaluate(expression), label); console.log(`통과 ${++checked}: ${label}`); };
-  const rendered = `(()=>{const c=[...document.querySelectorAll('#boardView .card')];return !document.querySelector('#boardView').hidden&&c.length>0&&c.every(e=>e.querySelector('img')?.complete)})()`;
+  const rendered = `(()=>{const c=[...document.querySelectorAll('#boardView [data-part=card]')];return !document.querySelector('#boardView').hidden&&c.length>0&&c.every(e=>e.querySelector('img')?.complete)})()`;
   const pill = `(document.querySelector('#status').dataset.state+'|'+document.querySelector('#statusText').textContent+'|'+document.querySelector('#strip').hasAttribute('data-open'))`;
 
   await send('Page.enable'); await send('Runtime.enable');
@@ -51,7 +51,7 @@ try {
   const warm = await warmup();
   assert(warm.ok, `warmup: ${JSON.stringify(warm)}`);
   await until(`window.__before && ${pill}.startsWith('busy|')`, 10000);
-  await check(`!document.querySelector('#boardView').hidden && document.querySelectorAll('#boardView .card img').length > 0`, '서버가 내려가도 보드가 남는다');
+  await check(`!document.querySelector('#boardView').hidden && document.querySelectorAll('#boardView [data-part=card] img').length > 0`, '서버가 내려가도 보드가 남는다');
   const started = await restart(warm);
   assert.equal(started.reattached, true, `start 가 보던 탭에 맡긴다: ${JSON.stringify(started)}`);
   assert.equal(started.preparationViewer, undefined, '새 준비 화면 주소를 내지 않는다');

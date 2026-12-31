@@ -1,15 +1,16 @@
 import { useSyncExternalStore } from 'react';
-import { access } from '../runtime/access';
-import { fetchGalleryCard, fetchPreviewFiles, post } from '../runtime/api';
-import { flash } from '../runtime/capsule';
-import { picture, retainGallery } from '../runtime/pictures';
-import { store } from '../runtime/store';
-import type { Connection } from '../session';
+import { access } from './runtime/access';
+import { fetchGalleryCard, post } from './runtime/api';
+import { previewFiles } from './preview-files';
+import { flash } from './runtime/capsule';
+import { picture, retainGallery } from './runtime/pictures';
+import { store } from './runtime/store';
+import type { Connection } from './session';
 import type { Messages } from '../shared/i18n/context';
-import { activeKey, type ViewerState } from '../state';
+import { activeKey, type ViewerState } from '../entities/session';
 import { coversBoard, createGallery, type AttachImage } from '../widgets/gallery';
 
-export const gallery = createGallery({ loadFiles: fetchPreviewFiles, askCard: fetchGalleryCard });
+export const gallery = createGallery({ loadFiles: previewFiles.load, askCard: fetchGalleryCard });
 
 export const openGallery = () => gallery.open(activeKey(store.st), scrollY);
 export const closeGallery = gallery.close;
@@ -18,6 +19,7 @@ export function watchGallery(signal: AbortSignal) {
   addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') gallery.filesChanged(); }, { signal });
 }
 
+export const usePreviewFiles = () => useSyncExternalStore(previewFiles.subscribe, previewFiles.getState, previewFiles.getState);
 export const useGallery = () => useSyncExternalStore(gallery.subscribe, gallery.getState, gallery.getState);
 
 export function useGalleryShown(state: ViewerState | null, connection: Connection | null) {

@@ -40,10 +40,10 @@ function describeScreen() {
     status: document.querySelector('#status').dataset.state,
     notices: { strip: text('#strip[data-open]'), build: text('#buildNotice'), vacant: text('#vacantMsg') },
     board: shown(document.querySelector('#boardView')) ? {
-      cards: document.querySelectorAll('#cards .card').length,
-      images: [...document.querySelectorAll('#cards .cstage img:not(.ghost)')].filter(image => !image.hidden && image.naturalWidth).length,
-      cursor: document.querySelector('#cards .card.cursor')?.dataset.i ?? null,
-      first: text('#cards .card'),
+      cards: document.querySelectorAll('#cards [data-part=card]').length,
+      images: [...document.querySelectorAll('#cards [data-part=stage] img:not(.ghost)')].filter(image => !image.hidden && image.naturalWidth).length,
+      cursor: document.querySelector('#cards [data-part=card][data-cursor]')?.dataset.i ?? null,
+      first: text('#cards [data-part=card]'),
     } : null,
     gallery: shown(document.querySelector('#galleryView')) ? {
       cards: document.querySelectorAll('[data-gallery=card]').length,
@@ -54,7 +54,7 @@ function describeScreen() {
       query: document.querySelector('#q').value, rows: document.querySelectorAll('#qoIn [role=option]').length, selected: text('#qoIn [aria-selected=true] > :nth-child(2)'), note: document.querySelector('#qoIn [role=option]') ? null : text('#qoIn'),
     } : null,
     workspace: shown(document.querySelector('#focusView')) ? { name: text('#wsName'), preparing: document.querySelector('#resizeScene').classList.contains('preparing') } : null,
-    boxes: Object.fromEntries(['#rail', '#bar', 'main', '#cards .card', '[data-gallery=card]', '[data-sheet=panel]', '#qoSheet > div', '#panel', '#stage'].map(selector => [selector, box(selector)])),
+    boxes: Object.fromEntries(['#rail', '#bar', 'main', '#cards [data-part=card]', '[data-gallery=card]', '[data-sheet=panel]', '#qoSheet > div', '#panel', '#stage'].map(selector => [selector, box(selector)])),
     scroll: Math.round(scrollY),
     moving: document.getAnimations().filter(animation => animation.playState === 'running' && animation.effect?.getTiming().iterations !== Infinity).length,
   };
@@ -144,7 +144,7 @@ try {
     await attachStore(evaluate);
     await until('!!__store.st');
   };
-  const boardOf = name => until(`!document.querySelector('#boardView').hidden && __store.st.board?.file.endsWith('/${name}') && !__store.st.busy && [...document.querySelectorAll('#cards .cstage img:not(.ghost)')].every(image=>image.naturalWidth)`);
+  const boardOf = name => until(`!document.querySelector('#boardView').hidden && __store.st.board?.file.endsWith('/${name}') && !__store.st.busy && [...document.querySelectorAll('#cards [data-part=stage] img:not(.ghost)')].every(image=>image.naturalWidth)`);
   const visibleGallery = condition => until(`(cards=>cards.length>0 && cards.every(card=>${condition}))([...document.querySelectorAll('[data-gallery=card]')].filter(card=>{const r=card.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight}))`);
   const chooseTab = async name => {
     if (await evaluate(`getComputedStyle(document.querySelector('#railToggle')).display!=='none'`)) {
@@ -303,6 +303,18 @@ try {
 
 if (options.compare) {
   const before = JSON.parse(await readFile(join(resolve(options.compare), 'scenes.json'), 'utf8')).scenes;
+  const selectors = new Map([
+    ['#cards .card', '#cards [data-part=card]'],
+    ['.gcard', '[data-gallery=card]'],
+    ['.gsheet', '[data-sheet=panel]'],
+    ['#qoSheet .qo-col', '#qoSheet > div'],
+  ]);
+  for (const { screen, inputs } of before) {
+    screen.boxes = Object.fromEntries(Object.entries(screen.boxes).map(([name, rect]) => [selectors.get(name) ?? name, rect]));
+    for (const input of inputs) {
+      if (input.click) input.click = input.click.replace('#railList .rt[', '#railList [role=tab][').replace('.gcard-hit', '[data-gallery=open]');
+    }
+  }
   assert.deepEqual(scenes, before);
   console.log(`이전 기록과 같음: ${scenes.length}장면`);
 }

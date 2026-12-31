@@ -25,7 +25,7 @@ try {
 
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await send("Page.navigate", { url: viewerFile(viewer) });
-  await until(`!!document.querySelector('[data-tip-bubble]') && !!document.querySelector('#helpBtn')?.dataset.tip && !!document.querySelector('.card .go')`);
+  await until(`!!document.querySelector('[data-tip-bubble]') && !!document.querySelector('#helpBtn')?.dataset.tip && !!document.querySelector('[data-part=card] [data-part=open]')`);
   const ms = await evaluate(`(()=>{const s=getComputedStyle(document.documentElement);const v=n=>parseFloat(s.getPropertyValue(n));return {delay:v('--tooltip-delay'),warm:v('--duration-medium2'),grace:v('--duration-short3')}})()`);
   check(ms.delay > 0 && ms.warm > 0 && ms.grace > 0, "지연 · 즉시 창 · 카드 유예가 시간 토큰에서 온다", ms);
 
@@ -85,7 +85,7 @@ try {
   await rest();
 
   await send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 800, deviceScaleFactor: 1, mobile: false }); await pause(200);
-  await evaluate(`document.querySelector('.card .go').click()`);
+  await evaluate(`document.querySelector('[data-part=card] [data-part=open]').click()`);
   await untilOperable(until, `!document.querySelector('#focusView').hidden && !document.querySelector('#zoomInBtn')?.disabled`);
   const zoom = await at("#zoomInBtn");
   await move(zoom.x, zoom.y);

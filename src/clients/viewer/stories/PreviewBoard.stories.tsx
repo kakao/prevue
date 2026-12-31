@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import '../static/style.css';
 import { PreviewBoard } from '../src/widgets/preview-board';
-import { swapImage } from '../src/runtime/motion';
+import { swapImage } from '../src/app/runtime/motion';
 import { exampleArgs, examples } from './examples';
 import { mixedBoard } from './mixed';
 import { pearlBoard } from './pearl';

@@ -14,7 +14,9 @@ export function QuickOpenPalette({ open = true, children, sheet, onCurtain }: { 
 const inside = (element: Element) => !!element.closest('#qoSheet, #qoCurtain, [aria-controls="qoSheet"]');
 
 export function QuickOpen({ quickOpen }: { quickOpen: QuickOpenModel }) {
-  const { open, asked, files, ready, recent } = useSyncExternalStore(quickOpen.subscribe, quickOpen.getState, quickOpen.getState);
+  const { source } = quickOpen;
+  const { files, ready } = useSyncExternalStore(source.subscribe, source.getState, source.getState);
+  const { open, asked, recent } = useSyncExternalStore(quickOpen.subscribe, quickOpen.getState, quickOpen.getState);
   const escape = useCallback(() => quickOpen.close(true), [quickOpen]);
   const leave = useCallback((to: Element | null) => { if (to && !inside(to)) quickOpen.close(); }, [quickOpen]);
   const watchOutside = useCallback((sheet: HTMLDivElement | null) => {

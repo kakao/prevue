@@ -83,12 +83,6 @@ class Check(unittest.TestCase):
             ("a.ts", 1, "architecture/no-effect"),
         ])
 
-    def test_이전_예외는_줄일_수만_있다(self):
-        old = {"src/a.ts": ["hook", "call"], "src/b.ts": []}
-        self.assertEqual(viewer.added_exceptions(old, {"src/a.ts": ["call"]}), [])
-        additions = viewer.added_exceptions(old, {"src/a.ts": ["call", "call"], "src/new.ts": []})
-        self.assertEqual(additions, ["src/a.ts", "src/new.ts"])
-
     def test_린트가_돌지_못하면_검사를_못_한_것이다(self):
         with self.assertRaises(RuntimeError) as caught:
             viewer.check(tree({"src/clients/viewer/static/a.css": ".a { padding: 12px"}))

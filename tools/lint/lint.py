@@ -347,14 +347,9 @@ def apply_baseline(findings, baseline, baseline_path=BASELINE, rules=None):
     return out
 
 
-def viewer_findings(base):
-    previous = None
-    if git("ls-tree", base, "--", viewer.MIGRATION):
-        previous = git("show", "%s:%s" % (base, viewer.MIGRATION))
-    elif git("ls-tree", base, "--", viewer.SOURCES + "/lint/fsd.mjs"):
-        previous = "{}"
+def viewer_findings():
     try:
-        return [Finding(*f) for f in viewer.check(".", previous=previous)]
+        return [Finding(*f) for f in viewer.check(".")]
     except RuntimeError as error:
         raise Unrunnable(str(error)) from error
 
@@ -538,7 +533,7 @@ def main(argv):
     base = git("merge-base", args.base, "HEAD").strip()
 
     srcs = {p: Source(p) for p in sources()}
-    findings = viewer_findings(base) + stray_readmes(repo_files())
+    findings = viewer_findings() + stray_readmes(repo_files())
     findings.extend(Finding(*f) for f in io_dependencies.python_violations())
     ci = bool(os.environ.get("CI"))
     with open(DETEKT_CONFIG, encoding="utf-8") as f:

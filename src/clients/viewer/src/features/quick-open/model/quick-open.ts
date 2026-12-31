@@ -1,4 +1,5 @@
 import { createStore } from 'zustand/vanilla';
+import type { FileListSource } from '../../../entities/preview-files';
 import type { SearchFile } from './match';
 
 const REOPEN_WAIT_MS = 1500, RECENT = 20;
@@ -7,18 +8,18 @@ export type Opener = { isConnected: boolean; focus(options?: { preventScroll?: b
 export type Choice = { path: string; fn: string | null };
 export type OpenSteps = { revealing(): void; leaving(): void; failed(): void };
 export type RecentFiles = { read(): string[]; write(paths: string[]): void };
-type State = { open: boolean; asked: number; files: SearchFile[] | null; ready: boolean; recent: string[] };
+type State = { open: boolean; asked: number; recent: string[] };
 
 export type QuickOpenModel = ReturnType<typeof createQuickOpen>;
 
-export function createQuickOpen({ loadFiles, openPreview, recent }: {
-  loadFiles(): Promise<{ ready: boolean; files: SearchFile[] }>;
+export function createQuickOpen({ source, openPreview, recent }: {
+  source: FileListSource<SearchFile>;
   openPreview(choice: Choice, steps: OpenSteps): void;
   recent: RecentFiles;
 }) {
-  const store = createStore<State>(() => ({ open: false, asked: 0, files: null, ready: false, recent: [] }));
+  const store = createStore<State>(() => ({ open: false, asked: 0, recent: [] }));
   let returnTo: Opener | null = null, activeFile: string | null = null;
-  let loads = 0, attempt = 0, waiting = false;
+  let attempt = 0, waiting = false;
   let closeTimer: ReturnType<typeof setTimeout> | undefined;
 
   function disarm() {
@@ -30,17 +31,12 @@ export function createQuickOpen({ loadFiles, openPreview, recent }: {
     recent.write(paths);
     return paths;
   }
-  async function load() {
-    const n = ++loads;
-    const next = await loadFiles().then(({ ready, files }) => ({ ready, files }), () => ({ ready: true, files: [] }));
-    if (n === loads) store.setState(next);
-  }
   function open(opener: Opener | null = null) {
     const { open, asked } = store.getState();
     if (open) { store.setState({ asked: asked + 1 }); return; }
     returnTo = opener;
     store.setState({ open: true, asked: asked + 1, recent: recent.read() });
-    load();
+    void source.load().catch(() => {});
   }
   function close(back = false) {
     disarm();
@@ -58,7 +54,7 @@ export function createQuickOpen({ loadFiles, openPreview, recent }: {
     open,
     close,
     toggle(opener: Opener | null) { if (store.getState().open) close(true); else open(opener); },
-    filesChanged() { if (store.getState().open) load(); },
+    source,
     pick(choice: Choice) {
       if (waiting) return;
       const mine = ++attempt;
@@ -87,7 +83,6 @@ export function createQuickOpen({ loadFiles, openPreview, recent }: {
     },
     reset() {
       close();
-      loads++;
       activeFile = null;
       store.setState(store.getInitialState(), true);
     },

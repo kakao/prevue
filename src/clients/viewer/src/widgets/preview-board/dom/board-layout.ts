@@ -12,15 +12,15 @@ const gapOf = (el: Element | null | undefined, fallback: number) => (el && parse
 
 function place(section: HTMLElement, name: string, group: GroupLayout, phrase: Phrase) {
   section.style.width = group.wraps ? '100%' : group.width + 'px';
-  section.querySelector('.board')!.toggleAttribute('data-wraps', group.wraps);
-  section.querySelector<HTMLElement>('.gn')!.dataset.tip = `${name}\n${group.guessed ? '≈' : ''}${Math.round(group.scale * 100)}% — ${phrase('zoom.tip.real')}`
+  section.querySelector('[data-part=cards]')!.toggleAttribute('data-wraps', group.wraps);
+  section.querySelector<HTMLElement>('[data-part=group-name]')!.dataset.tip = `${name}\n${group.guessed ? '≈' : ''}${Math.round(group.scale * 100)}% — ${phrase('zoom.tip.real')}`
     + (group.guessed ? '\n' + phrase('board.scale.guess') : '');
   for (const card of group.cards) {
-    const el = section.querySelector<HTMLElement>(`.card[data-i="${card.index}"]`);
+    const el = section.querySelector<HTMLElement>(`[data-part=card][data-i="${card.index}"]`);
     if (!el) continue;
     el.style.width = card.column + 'px';
-    el.querySelector('.cstage')!.toggleAttribute('data-clipped', card.clipped);
-    const image = el.querySelector<HTMLElement>('.cstage img')!, blank = el.querySelector<HTMLElement>('.ph')!;
+    el.querySelector('[data-part=stage]')!.toggleAttribute('data-clipped', card.clipped);
+    const image = el.querySelector<HTMLElement>('[data-part=stage] img')!, blank = el.querySelector<HTMLElement>('[data-part=placeholder]')!;
     image.style.width = card.width + 'px';
     image.style.aspectRatio = `auto ${card.size[0]} / ${card.size[1]}`;
     blank.style.width = card.column + 'px';
@@ -36,8 +36,8 @@ export function createBoardLayout() {
     const width = cards && widthOf(cards);
     if (!cards || !latest || !width) return;
     const { board, phrase } = latest;
-    const sections = cards.querySelectorAll<HTMLElement>(':scope > .group');
-    const room = { width, rowGap: gapOf(cards, 40), cardGap: gapOf(sections[0]?.querySelector('.board'), 24) };
+    const sections = cards.querySelectorAll<HTMLElement>(':scope > [data-part=group]');
+    const room = { width, rowGap: gapOf(cards, 40), cardGap: gapOf(sections[0]?.querySelector('[data-part=cards]'), 24) };
     layoutBoard(board, room, seen).forEach((group, i) => { if (sections[i]) place(sections[i], board.groups[i].name, group, phrase); });
     laid = width;
   }

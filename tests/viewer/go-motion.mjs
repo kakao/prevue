@@ -14,26 +14,26 @@ try {
   const move = (x, y) => send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
   // 호버를 보낸 뒤 첫 프레임에서 잰다 — 전환이 돌면 이 순간의 값은 끝값에 못 미친다.
   const measure = `(() => {
-    const go = document.querySelector('#cards .card .go'), t = go.querySelector('.go-t'), gs = getComputedStyle(go), ts = getComputedStyle(t);
-    return { hovered: go.closest('.card').matches(':hover'), padLeft: parseFloat(gs.paddingLeft), marginLeft: parseFloat(ts.marginLeft),
+    const go = document.querySelector('#cards [data-part=card] [data-part=open]'), t = go.querySelector('[data-part=open-label]'), gs = getComputedStyle(go), ts = getComputedStyle(t);
+    return { hovered: go.closest('[data-part=card]').matches(':hover'), padLeft: parseFloat(gs.paddingLeft), marginLeft: parseFloat(ts.marginLeft),
       textW: t.getBoundingClientRect().width, opacity: parseFloat(ts.opacity) };
   })()`;
-  const idle = `document.querySelector('#cards .card .go').getAnimations({ subtree: true }).length === 0`;
+  const idle = `document.querySelector('#cards [data-part=card] [data-part=open]').getAnimations({ subtree: true }).length === 0`;
   // 첫 프레임 값과, 전환이 다 끝난 뒤 다시 잰 끝값을 함께 돌려준다.
   const hover = async () => {
-    const at = await evaluate(`(() => { const r = document.querySelector('#cards .card .cstage').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    const at = await evaluate(`(() => { const r = document.querySelector('#cards [data-part=card] [data-part=stage]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
     await move(at.x, at.y);
     const first = await evaluate(`new Promise(done => requestAnimationFrame(() => done(${measure})))`);
     await until(idle);
     return { first, end: await evaluate(measure) };
   };
-  const settled = `!document.querySelector('#cards .card .go').closest('.card').matches(':hover') && ${idle}`;
+  const settled = `!document.querySelector('#cards [data-part=card] [data-part=open]').closest('[data-part=card]').matches(':hover') && ${idle}`;
 
   await send("Page.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await send("Page.navigate", { url: viewerFile(viewer) });
-  await until(`!!document.querySelector('#cards .card .cstage img')?.style.width && !!document.querySelector('#cards .card .go .go-t')`, 30_000);
+  await until(`!!document.querySelector('#cards [data-part=card] [data-part=stage] img')?.style.width && !!document.querySelector('#cards [data-part=card] [data-part=open] [data-part=open-label]')`, 30_000);
   await move(1, 1);
   await until(settled);
 
@@ -58,7 +58,7 @@ try {
       const layers = [s.bg, ...(s.shadow.includes("inset") ? first(s.shadow) : [])];
       return { hover: s.hover, bg: s.bg, a: 1 - layers.reduce((k, c) => k * (1 - alpha(c)), 1) };
     };
-    const goSel = "#cards .card .go";
+    const goSel = "#cards [data-part=card] [data-part=open]";
     const cardHover = await shadeOf(goSel);
     const goAt = await evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(goSel)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
     await move(goAt.x, goAt.y);
@@ -82,11 +82,11 @@ try {
   await move(1, 1);
   await until(settled);
   for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
-  await evaluate(`document.querySelector('#cards .card .go').focus()`);
-  await until(`document.querySelector('#cards .card .go').matches(':focus-visible')`);
+  await evaluate(`document.querySelector('#cards [data-part=card] [data-part=open]').focus()`);
+  await until(`document.querySelector('#cards [data-part=card] [data-part=open]').matches(':focus-visible')`);
   const focused = await evaluate(`new Promise(done => requestAnimationFrame(() => done(${measure})))`);
   check(focused.textW > 0 && focused.opacity === 1, "키보드 포커스로 펼칠 때는 전환 0ms로 즉시 보인다", focused);
-  await evaluate(`document.querySelector('#cards .card .go').blur()`);
+  await evaluate(`document.querySelector('#cards [data-part=card] [data-part=open]').blur()`);
   console.log(`▶ 펼침 움직임 검사 ${checked}개 통과`);
 } finally {
   await browser?.close();

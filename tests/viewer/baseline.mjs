@@ -51,11 +51,11 @@ function instrument() {
     if (tab?.dataset.key !== state.tabs.find(tab => tab.active)?.key) return false;
     if (state.screen === 'board') {
       const cards = state.board.groups.flatMap(group => group.cards);
-      if (!board || board.hidden || !focus?.hidden || document.querySelectorAll('#cards .card').length !== cards.length) return false;
+      if (!board || board.hidden || !focus?.hidden || document.querySelectorAll('#cards [data-part=card]').length !== cards.length) return false;
       return cards.every(card => {
-        const node = document.querySelector('#cards .card[data-i="' + card.index + '"]');
-        return node && (node.querySelector('.fn')?.textContent ?? '') === card.label &&
-          (!card.ok || node.querySelector('.cstage img')?.dataset.url === card.imageUrl);
+        const node = document.querySelector('#cards [data-part=card][data-i="' + card.index + '"]');
+        return node && (node.querySelector('[data-part=name]')?.textContent ?? '') === card.label &&
+          (!card.ok || node.querySelector('[data-part=stage] img')?.dataset.url === card.imageUrl);
       });
     }
     return state.screen === 'focus' && focus && !focus.hidden && board?.hidden &&

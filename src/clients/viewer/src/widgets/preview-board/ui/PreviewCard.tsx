@@ -56,23 +56,23 @@ export const PreviewCard = memo(function PreviewCard({ card, fn, specs = card.sp
   }, [actions, index]);
 
   return <article data-i={index} data-fn={fn} data-cursor={cursor || undefined} data-stale={card.stale || undefined} data-returned={returned || undefined}
-    className={`card ${css.card}${cursor ? ' cursor' : ''}${returned ? ' returned' : ''}`}>
-    <div className={`cstage ${css.stage}`} ref={attachStage}>
+    data-part="card" className={css.card}>
+    <div data-part="stage" className={css.stage} ref={attachStage}>
       <img alt="" hidden={!url} ref={attachImage} className={css.image} data-arrived={arrived || undefined} onLoad={() => setArrived(!!url)} />
       <div className="marks" aria-hidden="true" ref={marks} /><div className="box" ref={box} /><div className="box pick" hidden ref={pick} />
-      <div className={`ph ${reason === null ? css.waiting : css.failed}`} hidden={!!url} data-tip={reason ?? ''}>
+      <div data-part="placeholder" className={reason === null ? css.waiting : css.failed} hidden={!!url} data-tip={reason ?? ''}>
         {reason === null ? <span>{phrase('card.waiting')}</span>
           : <><Alert /><span className={css.failure}>{phrase('gallery.failed')}</span><span className={css.reason}>{reason}</span><CopyButton text={reason} /></>}
       </div>
     </div>
-    <div className={`cap ${css.caption}`}>
+    <div data-part="caption" className={css.caption}>
       <div className={css.title}>
         {card.isFocus && !cursor && <i className={css.dot} />}
         {card.label
-          ? <span className={`fn ${css.name}`} data-tip={card.label + '\n' + card.title}>{card.label}</span>
+          ? <span data-part="name" className={css.name} data-tip={card.label + '\n' + card.title}>{card.label}</span>
           : <span className={`${css.specs} ${css.lead}`} data-tip={card.title}><Specs specs={specs} dim={common} /></span>}
         {card.stale && <span className={css.old} data-tip={phrase('gallery.stale.why')}>{phrase('gallery.stale')}</span>}
-        <button className={`go ${css.go}`} type="button" data-tip={phrase('card.go.tip')} onClick={() => actions?.open(index)}>{GO}<span className={`go-t ${css.goLabel}`}>{phrase('card.go')}</span></button>
+        <button data-part="open" className={css.go} type="button" data-tip={phrase('card.go.tip')} onClick={() => actions?.open(index)}>{GO}<span data-part="open-label" className={css.goLabel}>{phrase('card.go')}</span></button>
       </div>
       {card.label && specs.length > 0 && <span className={css.specs} data-tip={card.args}><Specs specs={specs} dim={common} /></span>}
     </div>

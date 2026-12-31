@@ -61,21 +61,21 @@ try {
     const base=window.fetch;window.fetch=async(u,...a)=>{const envelope=JSON.parse(a[0]?.body||"{}");const path=envelope.path||String(u);if(/\\/(touch|wheel|resize)$/.test(path))__requests.push(path);if(path.endsWith('/stream/viewport'))window.__vp=envelope.body.width;const r=await base(u,...a);if(path.endsWith("/exit"))__exits++;return r};
   ` });
   await send("Page.navigate", { url: viewerFile(viewer) });
-  await until(`!!document.querySelector('.card .go')`);
+  await until(`!!document.querySelector('[data-part=card] [data-part=open]')`);
   await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);
-  await until(`__store.st?.screen==='board' && document.querySelector('.card img').naturalWidth>0`);
+  await until(`__store.st?.screen==='board' && document.querySelector('[data-part=card] img').naturalWidth>0`);
   await pause(400);
   // 프레임마다 실제 캔버스 · 패널 · 모프 틀을 잰다. 패널은 장식이 다 들어온 뒤(불투명 · 제자리)만 센다.
-  await evaluate(`document.querySelector(".card .go").scrollIntoView({block:"nearest"});window.__boardScroll=scrollY;window.__frames=[];window.__morphs=[];window.__record=true;
+  await evaluate(`document.querySelector("[data-part=card] [data-part=open]").scrollIntoView({block:"nearest"});window.__boardScroll=scrollY;window.__frames=[];window.__morphs=[];window.__record=true;
     const R=r=>[r.x,r.y,r.width,r.height];
     function sample(){if(!__record)return;const stage=document.querySelector('#stage'),bar=document.querySelector('#panel'),m=document.querySelector('.morph');
       if(m){const i=m.querySelector('img');__morphs.push({r:R(m.getBoundingClientRect()),fit:getComputedStyle(i).objectFit,ratio:i.naturalWidth/i.naturalHeight,src:i.getAttribute('src'),stage:R(stage.getBoundingClientRect()),deco:getComputedStyle(document.querySelector('#zoomCtl')).opacity,plate:getComputedStyle(bar).opacity+'/'+getComputedStyle(document.querySelector('#pnFold')).opacity,head:getComputedStyle(document.querySelector('#back')).opacity,title:getComputedStyle(document.querySelector('#wsTitle')).opacity});}
       if(!document.querySelector('#focusView').hidden&&stage.offsetWidth&&getComputedStyle(document.querySelector('#zoomCtl')).opacity==='1'&&getComputedStyle(bar).translate==='none')__frames.push([...R(stage.getBoundingClientRect()),...R(bar.getBoundingClientRect()).slice(0,2)]);
       requestAnimationFrame(sample)}requestAnimationFrame(sample)`);
-  const cardRect = await evaluate(`(()=>{const c=document.querySelector('.card[data-i="0"] .cstage'),r=c.getBoundingClientRect(),i=c.querySelector('img');return {r:[r.x,r.y,r.width,r.height],src:i.src,ratio:i.naturalWidth/i.naturalHeight}})()`);
+  const cardRect = await evaluate(`(()=>{const c=document.querySelector('[data-part=card][data-i="0"] [data-part=stage]'),r=c.getBoundingClientRect(),i=c.querySelector('img');return {r:[r.x,r.y,r.width,r.height],src:i.src,ratio:i.naturalWidth/i.naturalHeight}})()`);
   await send("Fetch.enable", { patterns: [{ urlPattern: "*/viewer/request", requestStage: "Response" }] });
   hold = true;
-  await click(".card .go");
+  await click("[data-part=card] [data-part=open]");
   await until(`!document.querySelector('#focusView').hidden && document.querySelector('#stage').offsetWidth>0`);
   await pending(); await pause(1100);
   const near = (a, b, e = .5) => a.every((v, i) => Math.abs(v - b[i]) < e);
@@ -123,34 +123,34 @@ try {
   await evaluate(`window.__out=[];window.__outRec=true;window.__stageAt=(r=>[r.x,r.y,r.width,r.height])(document.querySelector('#stage').getBoundingClientRect());requestAnimationFrame(function f(){if(!__outRec)return;const m=document.querySelector('.morph'),b=document.querySelector('#panel');__out.push({m:m&&(r=>[r.x,r.y,r.width,r.height])(m.getBoundingClientRect()),st:(r=>[r.x,r.y,r.width,r.height])(document.querySelector('#stage').getBoundingClientRect()),deco:getComputedStyle(document.querySelector('#zoomCtl')).opacity,plate:getComputedStyle(b).opacity+'/'+getComputedStyle(document.querySelector('#pnFold')).opacity,head:getComputedStyle(document.querySelector('#back')).opacity,ws:!document.querySelector('#focusView').hidden});requestAnimationFrame(f)})`);
   await exit(); await pause(1000);
   await evaluate(`__outRec=false`);
-  const out = await evaluate(`({out:__out,stage:__stageAt,card:(r=>[r.x,r.y,r.width,r.height])(document.querySelector('.card[data-i="0"] .cstage').getBoundingClientRect())})`);
+  const out = await evaluate(`({out:__out,stage:__stageAt,card:(r=>[r.x,r.y,r.width,r.height])(document.querySelector('[data-part=card][data-i="0"] [data-part=stage]').getBoundingClientRect())})`);
   const flying = out.out.filter(f => f.m);
   const firstFly = out.out.findIndex(f => f.m);
   assert(out.out.slice(0, firstFly).some(f => f.ws && Number(f.deco) < .2), "장식이 틀보다 먼저 물러남");
   assert(flying.length > 5 && near(flying[0].m, out.out[firstFly - 1].st, 1.5) && near(flying.at(-1).m, out.card), `캔버스 틀이 카드 틀로 줄어듦 ${flying.length} ${flying[0]?.m} ${out.out[firstFly - 1]?.st} ${flying.at(-1)?.m} ${out.card}`);
   console.log(`통과 ${++checked}: 장식이 먼저 물러나고 틀이 카드로 줄어듦`);
   assert(out.out.filter(f => f.ws).every(f => f.plate === "1/1"), "넓은 창 왼쪽 판은 나갈 때도 보인다"); console.log(`통과 ${++checked}: 넓은 창 왼쪽 판은 나갈 때 꺼지지 않음`);
-  await check(`!document.querySelector('.card[data-i="0"].returned') && !document.querySelector('.morph') && getComputedStyle(document.querySelector('.card[data-i="0"] .cstage')).visibility==='visible' && Math.abs(scrollY-__boardScroll)<2 && __store.st.focus===null`, "화면 안 카드로는 링 없이 모프만 하고 보드·스크롤 유지");
+  await check(`!document.querySelector('[data-part=card][data-i="0"][data-returned]') && !document.querySelector('.morph') && getComputedStyle(document.querySelector('[data-part=card][data-i="0"] [data-part=stage]')).visibility==='visible' && Math.abs(scrollY-__boardScroll)<2 && __store.st.focus===null`, "화면 안 카드로는 링 없이 모프만 하고 보드·스크롤 유지");
   await check(`__transitions.every(t=>!t.hero && t.duration===${JSON.stringify(fade)}) && !document.querySelector('#shot').hasAttribute('src')`, "복귀에도 Hero와 숨은 스트림 없음");
-  const far = await evaluate(`(()=>{const cs=[...document.querySelectorAll('.card')];const off=c=>{const r=c.querySelector('.cstage').getBoundingClientRect();return r.bottom<0||r.top>innerHeight};
+  const far = await evaluate(`(()=>{const cs=[...document.querySelectorAll('[data-part=card]')];const off=c=>{const r=c.querySelector('[data-part=stage]').getBoundingClientRect();return r.bottom<0||r.top>innerHeight};
     let c=cs.find(off);if(!c){const sp=document.createElement('div');sp.id='__spacer';sp.style.height='2000px';document.querySelector('#boardView').prepend(sp);scrollTo(0,0);c=cs.find(off)}window.__farScroll=scrollY;return c?Number(c.dataset.i):-1})()`);
   assert(far >= 0, "화면 밖 카드를 만들 수 있다");
   await post("/focus", { index: far, on: true }); await ready(); await pause(300);
   await exit(); await pause(300);
-  await check(`!!document.querySelector('.card[data-i="${far}"].returned') && !document.querySelector('.morph') && Math.abs(scrollY-__farScroll)<2`, "화면 밖 카드는 페이드와 링, 보드 스크롤 그대로");
+  await check(`!!document.querySelector('[data-part=card][data-i="${far}"][data-returned]') && !document.querySelector('.morph') && Math.abs(scrollY-__farScroll)<2`, "화면 밖 카드는 페이드와 링, 보드 스크롤 그대로");
   await evaluate(`document.querySelector('#__spacer')?.remove();scrollTo(0,__boardScroll)`);
   // 카드 윗부분이 붙은 묶음 머리 밑에 든 채 돌아오면 줄어드는 틀도 머리 밑으로 들어간다 — 머리 바탕이 흐려지는 띠에서만 비친다
   const tuckRun = async () => {
-    await evaluate(`window.__tuck=[];window.__ring=false;window.__tuckRec=true;requestAnimationFrame(function f(){if(!__tuckRec)return;__ring||=!!document.querySelector('.card[data-i="0"].returned');const m=document.querySelector('.morph'),g=document.querySelector('.card[data-i="0"]').closest('.group').querySelector('.ghead'),h=g.getBoundingClientRect();
+    await evaluate(`window.__tuck=[];window.__ring=false;window.__tuckRec=true;requestAnimationFrame(function f(){if(!__tuckRec)return;__ring||=!!document.querySelector('[data-part=card][data-i="0"][data-returned]');const m=document.querySelector('.morph'),g=document.querySelector('[data-part=card][data-i="0"]').closest('[data-part=group]').querySelector('[data-part=heading]'),h=g.getBoundingClientRect();
       if(m){const r=m.getBoundingClientRect(),k=/transparent (-?[\\d.]+)px, rgb\\(0, 0, 0\\) (-?[\\d.]+)px/.exec(m.style.maskImage);__tuck.push({hide:r.y+(k?Number(k[1]):0),clear:r.y+(k?Number(k[2]):0),masked:!!m.style.maskImage,fade:h.top+h.height*parseFloat(getComputedStyle(g).getPropertyValue('--fade'))/100,head:h.bottom,
-        stuck:h.top<=parseFloat(getComputedStyle(document.body).getPropertyValue('--chrome-top'))+.5&&g.closest('.group').getBoundingClientRect().top<h.top-.5,r:[r.x,r.y,r.width,r.height]})}requestAnimationFrame(f)})`);
+        stuck:h.top<=parseFloat(getComputedStyle(document.body).getPropertyValue('--chrome-top'))+.5&&g.closest('[data-part=group]').getBoundingClientRect().top<h.top-.5,r:[r.x,r.y,r.width,r.height]})}requestAnimationFrame(f)})`);
     await exit(); await pause(1000);
     await evaluate(`__tuckRec=false`);
-    return evaluate(`({f:__tuck,card:(r=>[r.x,r.y,r.width,r.height])(document.querySelector('.card[data-i="0"] .cstage').getBoundingClientRect()),ring:__ring})`);
+    return evaluate(`({f:__tuck,card:(r=>[r.x,r.y,r.width,r.height])(document.querySelector('[data-part=card][data-i="0"] [data-part=stage]').getBoundingClientRect()),ring:__ring})`);
   };
   const enter0 = async () => { await post("/focus", { index: 0, on: true }); await ready(); await pause(600); };
   const barH = await evaluate(`parseFloat(getComputedStyle(document.body).getPropertyValue('--chrome-top'))`);
-  await evaluate(`scrollBy(0,document.querySelector('.card[data-i="0"] .cstage').getBoundingClientRect().top-${barH}+120)`); await pause(200);
+  await evaluate(`scrollBy(0,document.querySelector('[data-part=card][data-i="0"] [data-part=stage]').getBoundingClientRect().top-${barH}+120)`); await pause(200);
   await enter0();
   const tuck = await tuckRun();
   assert(tuck.f.length > 5 && tuck.f.every(f => f.stuck) && (!tuck.f[0].masked || tuck.f[0].r[1] < tuck.f[0].head) && tuck.f.some(f => f.masked) && tuck.f.every(f => f.hide >= f.fade - .5 && f.clear >= f.head - .5) && near(tuck.f.at(-1).r, tuck.card),
@@ -158,16 +158,16 @@ try {
   console.log(`통과 ${++checked}: 머리 밑 카드로 돌아오는 틀은 묶음 머리 밑으로 들어감(${tuck.f.length}프레임)`);
   // 머리가 붙지 않았으면 틀을 가리지 않는다
   await evaluate(`scrollTo(0,0)`); await pause(200);
-  assert(!(await evaluate(`(g=>{const h=g.querySelector('.ghead').getBoundingClientRect();return h.top<=${barH}+.5&&g.getBoundingClientRect().top<h.top-.5})(document.querySelector('.card[data-i="0"]').closest('.group'))`)), "맨 위에서는 묶음 머리가 붙지 않는다");
+  assert(!(await evaluate(`(g=>{const h=g.querySelector('[data-part=heading]').getBoundingClientRect();return h.top<=${barH}+.5&&g.getBoundingClientRect().top<h.top-.5})(document.querySelector('[data-part=card][data-i="0"]').closest('[data-part=group]'))`)), "맨 위에서는 묶음 머리가 붙지 않는다");
   await enter0();
   const free = await tuckRun();
   assert(free.f.length > 5 && free.f.every(f => !f.masked) && !free.ring, `머리가 붙지 않은 복귀는 가리지 않음 ${free.f.length}`);
   console.log(`통과 ${++checked}: 묶음 머리가 붙지 않은 복귀는 틀을 가리지 않음`);
   // 붙은 머리 밑에만 걸친 카드는 화면 밖과 같다 — 틀이 머리 밑으로 다 사라지지 않게 페이드와 링
   // 여백은 묶음 안에 둔다 — 이름표가 그림 위라(D-151) 한 장짜리 묶음은 그림 아래끝에서 끝나 머리도 함께 밀려 올라간다
-  await evaluate(`(()=>{const sp=document.createElement('div');sp.id='__spacer';sp.style.height='2000px';document.querySelector('.card[data-i="0"]').closest('.group').querySelector('.gbody').append(sp);
-    const s=document.querySelector('.card[data-i="0"] .cstage');scrollBy(0,s.getBoundingClientRect().bottom-${barH}-20)})()`); await pause(200);
-  await check(`(()=>{const r=document.querySelector('.card[data-i="0"] .cstage').getBoundingClientRect(),h=document.querySelector('.card[data-i="0"]').closest('.group').querySelector('.ghead').getBoundingClientRect();return r.bottom>${barH}&&r.bottom<h.bottom})()`, "카드가 붙은 머리 밑에만 걸침");
+  await evaluate(`(()=>{const sp=document.createElement('div');sp.id='__spacer';sp.style.height='2000px';document.querySelector('[data-part=card][data-i="0"]').closest('[data-part=group]').querySelector('[data-part=body]').append(sp);
+    const s=document.querySelector('[data-part=card][data-i="0"] [data-part=stage]');scrollBy(0,s.getBoundingClientRect().bottom-${barH}-20)})()`); await pause(200);
+  await check(`(()=>{const r=document.querySelector('[data-part=card][data-i="0"] [data-part=stage]').getBoundingClientRect(),h=document.querySelector('[data-part=card][data-i="0"]').closest('[data-part=group]').querySelector('[data-part=heading]').getBoundingClientRect();return r.bottom>${barH}&&r.bottom<h.bottom})()`, "카드가 붙은 머리 밑에만 걸침");
   await evaluate(`window.__under=scrollY`);
   await enter0();
   const under = await tuckRun();
@@ -176,12 +176,12 @@ try {
   await evaluate(`document.querySelector('#__spacer')?.remove()`);
   await evaluate(`scrollTo(0,__boardScroll)`);
   hold = true;
-  await click(".card .go"); await pending();
+  await click("[data-part=card] [data-part=open]"); await pending();
   await until(`!document.querySelector('#workspaceLoading').hidden`);
   await exit(); await resume(); await pause(300);
   await check(`document.querySelector('#focusView').hidden && !document.querySelector('#shot').hasAttribute('src') && document.querySelector('#workspaceLoading').hidden`, "준비 중 나가도 늦은 첫 프레임이 작업 공간을 되살리지 않음");
   hold = true;
-  await click(".card .go"); await pending();
+  await click("[data-part=card] [data-part=open]"); await pending();
   const { targetId } = await send("Target.createTarget", { url: "about:blank" });
   await until(`document.hidden`); await resume(); await pause(200);
   await check(`!document.querySelector('#shot').dataset.url?.startsWith('/stream')`, "준비 중 숨겨진 탭은 늦은 프레임으로 스트림을 열지 않음");
@@ -189,7 +189,7 @@ try {
   await check(`!document.querySelector('#rlW').disabled && document.querySelector('#workspaceLoading').hidden`, "탭 복귀 시 준비를 마치고 조작 재개");
   await exit();
   await until(`!document.querySelector('.morph')`);
-  await click(".card .go");
+  await click("[data-part=card] [data-part=open]");
   await until(`(() => {
     const fade = document.querySelector('.morph')?.getAnimations().find(a => a.effect.getKeyframes().some(k => k.opacity==='0'));
     if (!fade) return false;
@@ -201,7 +201,7 @@ try {
   await check(`!document.querySelector('.morph')`, "첫 그림을 넘기는 도중 탭을 떠나도 자리 표시가 남지 않음");
   await send("Page.bringToFront"); await ready(); await send("Target.closeTarget", { targetId: cover.targetId });
   await exit(); hold = true;
-  await click(".card .go"); await pending();
+  await click("[data-part=card] [data-part=open]"); await pending();
   hold = false;
   await Promise.all(held.splice(0).map(requestId => send("Fetch.failRequest", { requestId, errorReason: "Failed" })));
   // 기본 언어는 영어이고 ?lang= 으로 바뀐다(D-110) — 문장을 박지 않고 페이지의 phrase 로 읽는다.
@@ -214,7 +214,7 @@ try {
   // 창이 짧아 CDP 왕복으로 겨누지 않고 페이지 안에서 기다렸다 바로 누르며, 누른 순간 헤더가 숨어 있었는지 적는다.
   for (const [name, leave] of [["esc", `dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true}))`], ["브라우저 뒤로 가기", `history.back()`]]) {
     const before = await evaluate(`__exits`);
-    const hidden = await evaluate(`new Promise(done=>{document.querySelector('.card .go').click();const t0=performance.now();
+    const hidden = await evaluate(`new Promise(done=>{document.querySelector('[data-part=card] [data-part=open]').click();const t0=performance.now();
       requestAnimationFrame(function f(){const b=document.querySelector('#back');
         if(!document.querySelector('#focusView').hidden&&b.classList.contains('deco-off')&&history.state?.prevueWs){${leave};done(b.classList.contains('deco-off'))}
         else if(performance.now()-t0>3000)done(false);else requestAnimationFrame(f)})})`);
@@ -226,7 +226,7 @@ try {
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await evaluate(`window.__arrivalCount=__arrivals.length;document.startViewTransition=undefined;__frames=[];__record=true;requestAnimationFrame(function sample(){if(!__record)return;if(!document.querySelector('#focusView').hidden){const r=document.querySelector('#stage').getBoundingClientRect();__frames.push([r.x,r.y,r.width,r.height]);if(document.querySelector('#back').classList.contains('deco-off'))window.__lateHead=true}requestAnimationFrame(sample)})`);
   hold = true;
-  await click(".card .go"); await pending(); await pause(200); await resume(); await ready(); await pause(200);
+  await click("[data-part=card] [data-part=open]"); await pending(); await pause(200); await resume(); await ready(); await pause(200);
   await evaluate(`__record=false`);
   await check(`__arrivals.length===__arrivalCount && __frames.length>5 && __frames.every(r=>r.every((v,i)=>Math.abs(v-__frames[0][i])<.5)) && !document.documentElement.classList.contains('vt-workspace') && !document.querySelector('.morph') && !window.__lateHead`, "움직임 줄이기·View Transitions 미지원에서는 모프 없이 배치 고정, 헤더도 늦추지 않음");
   await exit();
@@ -328,7 +328,7 @@ try {
   await key("Escape");
   await until(`!document.querySelector('#boardView').hidden && __exits>${beforeEsc} && __store.st.screen==='board' && __store.st.board.file.endsWith('/FilterScreen.kt')`);
   await until(`!document.documentElement.classList.contains('vt-workspace') && !document.querySelector('.morph')`);
-  await check(`__store.st.board.focus===${linked} && !!document.querySelector('.card[data-i="${linked}"]')`, "FQN 딥링크에서 esc — 그 파일 보드의 그 카드 자리로");
+  await check(`__store.st.board.focus===${linked} && !!document.querySelector('[data-part=card][data-i="${linked}"]')`, "FQN 딥링크에서 esc — 그 파일 보드의 그 카드 자리로");
   // I 는 보드에서 카드를 열고 한 장에서 닫는다 — 보기 · 조작을 바꾸는 뜻은 없다(D-155 ②).
   await post("/show", { target: "com.example.pearl.feature.pearl.FilterScreenKt.DrinkFilterPreview", index: null, params: {}, by: "test" });
   await until(`__store.st.screen==='focus' && __store.st.focus.interactive`);
@@ -355,14 +355,14 @@ try {
     }
     await until(`__store.st.screen==='board' && __exits>${before} && !document.querySelector('#boardView').hidden`);
     await until(`!document.documentElement.classList.contains('vt-workspace') && !document.querySelector('.morph')`);
-    await check(`__store.st.board.file.endsWith('/FilterScreen.kt') && __store.st.board.focus===${linked} && !!document.querySelector('.card[data-i="${linked}"]') && !document.querySelector('#q')?.checkVisibility()`, `FQN 딥링크에서 ${name} — 같은 파일 보드의 그 카드로`);
+    await check(`__store.st.board.file.endsWith('/FilterScreen.kt') && __store.st.board.focus===${linked} && !!document.querySelector('[data-part=card][data-i="${linked}"]') && !document.querySelector('#q')?.checkVisibility()`, `FQN 딥링크에서 ${name} — 같은 파일 보드의 그 카드로`);
   }
   await post("/show", { target: boardFile, index: null, params: {}, by: "test" });
   await until(`__store.st.screen==='board'`);
   // 모서리가 고르지 않은 화면(Flip8 커버 5.05 · 5.05 · 40.84 · 40.84dp)도 틀이 네 모서리를 따로 옮긴다 — 넘겨받는 순간 아래 모서리가 튀지 않는다
-  await until(`!document.documentElement.classList.contains('vt-workspace') && !document.querySelector('.morph') && !!document.querySelector('.card[data-i="0"] .go')`);
-  await evaluate(`document.querySelector('.card[data-i="0"] .go').scrollIntoView({block:"nearest"})`); await pause(300);
-  await click('.card[data-i="0"] .go'); await ready();
+  await until(`!document.documentElement.classList.contains('vt-workspace') && !document.querySelector('.morph') && !!document.querySelector('[data-part=card][data-i="0"] [data-part=open]')`);
+  await evaluate(`document.querySelector('[data-part=card][data-i="0"] [data-part=open]').scrollIntoView({block:"nearest"})`); await pause(300);
+  await click('[data-part=card][data-i="0"] [data-part=open]'); await ready();
   await post("/viewer/resize", { device: "flip8", folded: true, orientation: "portrait" }); await ready(); await pause(400);
   const radii = `(e=>{const c=getComputedStyle(e);return [c.borderTopLeftRadius,c.borderTopRightRadius,c.borderBottomRightRadius,c.borderBottomLeftRadius].map(v=>parseFloat(v)||0)})`;
   const corners = async run => {
@@ -372,7 +372,7 @@ try {
     await evaluate(`__radRec=false`);
     return evaluate(`__rad`);
   };
-  const coverRadii = await evaluate(`${radii}(document.querySelector('#stage'))`), cardRadii = await evaluate(`${radii}(document.querySelector('.card[data-i="0"] .cstage'))`);
+  const coverRadii = await evaluate(`${radii}(document.querySelector('#stage'))`), cardRadii = await evaluate(`${radii}(document.querySelector('[data-part=card][data-i="0"] [data-part=stage]'))`);
   assert(coverRadii[2] > coverRadii[0] * 3 && cardRadii.every(v => v === 0), `Flip8 커버 캔버스는 아래 모서리가 더 둥글다 ${coverRadii} · 카드 ${cardRadii}`);
   // 각 모서리가 출발값에서 도착값까지 한 방향으로만 움직이고 끝 프레임이 도착값이다
   const along = (fs, from, to) => fs.length > 5 && fs[0].every((v, i) => Math.abs(v - from[i]) < 1) && fs.at(-1).every((v, i) => Math.abs(v - to[i]) < .5)

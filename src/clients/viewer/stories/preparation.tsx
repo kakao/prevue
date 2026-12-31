@@ -1,12 +1,12 @@
 import { useCallback, useState } from 'react';
 import '../static/preparation.css';
 import { PreviewBoard } from '../src/widgets/preview-board';
-import { useMessages } from '../src/messages';
-import type { Form as Kind } from '../src/preparation/form';
-import { land, type Landing } from '../src/preparation/landing';
-import { motionMs, swapImage } from '../src/runtime/motion';
-import { mountScene } from '../src/preparation/scene';
-import type { Card } from '../src/state';
+import { useMessages } from '../src/shared/i18n/context';
+import type { Form as Kind } from '../src/app/preparation/form';
+import { land, type Landing } from '../src/app/preparation/landing';
+import { motionMs, swapImage } from '../src/app/runtime/motion';
+import { mountScene } from '../src/app/preparation/scene';
+import type { Card } from '../src/entities/session';
 import { pearlBoard } from './pearl';
 
 export type Phase = 'project' | 'environment' | 'render' | 'drawn';
@@ -38,7 +38,7 @@ export function SceneStory({ phase = 'environment', form = 'phone', failure, fil
         if (scene !== shown) return;
         const fast = tempo === 'fast', still = reduced ?? shown.reduced.matches;
         const ms = shown.reveal(fast, still);
-        const stage = landed && parent.parentElement?.querySelector<HTMLElement>(`.card[data-i="${card.index}"] .cstage`);
+        const stage = landed && parent.parentElement?.querySelector<HTMLElement>(`[data-part=card][data-i="${card.index}"] [data-part=stage]`);
         if (!stage) return;
         timers.push(window.setTimeout(() => {
           if (scene !== shown) return;

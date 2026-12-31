@@ -14,10 +14,12 @@ const destination = outAt > 0 ? resolve(process.argv[outAt + 1]) : resolve(sourc
 const check = process.argv.includes('--check');
 const temporary = await mkdtemp(join(tmpdir(), 'prevue-viewer-'));
 const server = await mkdtemp(join(tmpdir(), 'prevue-prerender-'));
-const runtimeDir = join(source, 'src/runtime/');
+const runtimeDir = join(source, 'src/app/runtime/');
 const runtime = ['access', 'pictures', 'api', 'store', 'strings', 'messages', 'capsule', 'motion', 'resize-scene', 'devices', 'input'];
-const separate = id => id.startsWith(runtimeDir);
-const separatePath = id => './js/' + id.slice(runtimeDir.length).replace(/\.ts$/, '.js');
+const messages = join(source, 'src/shared/i18n/messages.ts');
+const entryOf = name => name === 'messages' ? messages : join(runtimeDir, `${name}.ts`);
+const separate = id => id.startsWith(runtimeDir) || id === messages;
+const separatePath = id => id === messages ? './js/messages.js' : './js/' + id.slice(runtimeDir.length).replace(/\.ts$/, '.js');
 
 async function files(directory, prefix = '') {
   return (await Promise.all((await readdir(directory, { withFileTypes: true })).map(async entry => {
@@ -39,7 +41,7 @@ try {
       target: 'es2022',
       minify: true,
       lib: {
-        entry: { viewer: join(source, 'src/main.tsx'), 'preparation-start': join(source, 'src/preparation/entry-start.ts'), 'preparation-scene': join(source, 'src/preparation/entry-scene.ts') },
+        entry: { viewer: join(source, 'src/app/main.tsx'), 'preparation-start': join(source, 'src/app/preparation/entry-start.ts'), 'preparation-scene': join(source, 'src/app/preparation/entry-scene.ts') },
         formats: ['es'],
         fileName: (_, name) => `js/${name}.js`,
         cssFileName: moduleStyles,
@@ -70,9 +72,9 @@ try {
       emptyOutDir: false,
       target: 'es2022',
       minify: true,
-      lib: { entry: join(runtimeDir, `${name}.ts`), formats: ['es'], fileName: () => `js/${name}.js` },
+      lib: { entry: entryOf(name), formats: ['es'], fileName: () => `js/${name}.js` },
       rolldownOptions: {
-        external: id => id.startsWith(runtimeDir) && id !== join(runtimeDir, `${name}.ts`),
+        external: id => separate(id) && id !== entryOf(name),
         output: { minify: true, paths: id => separate(id) ? separatePath(id) : id },
       },
     },
@@ -83,7 +85,7 @@ try {
     publicDir: false,
     logLevel: 'warn',
     ssr: { noExternal: true },
-    build: { ssr: join(source, 'src/prerender.tsx'), outDir: server, emptyOutDir: true, target: 'node22', minify: false,
+    build: { ssr: join(source, 'src/app/prerender.tsx'), outDir: server, emptyOutDir: true, target: 'node22', minify: false,
       rolldownOptions: { output: { entryFileNames: 'prerender.mjs' } } },
     define: { 'process.env.NODE_ENV': JSON.stringify('production') },
   });
@@ -99,7 +101,7 @@ try {
       emptyOutDir: false,
       target: 'es2022',
       minify: true,
-      lib: { entry: join(source, 'src/preparation/bootstrap.ts'), formats: ['iife'], name: 'PrevuePrepBoot', fileName: () => 'prep-boot.js' },
+      lib: { entry: join(source, 'src/app/preparation/bootstrap.ts'), formats: ['iife'], name: 'PrevuePrepBoot', fileName: () => 'prep-boot.js' },
     },
     define: { __PREP_HTML__: JSON.stringify(prepHtml) },
   });

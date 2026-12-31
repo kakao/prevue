@@ -1,11 +1,11 @@
-import { closeGallery } from '../gallery/layer';
-import { post } from '../runtime/api';
-import { hideOnce, showOnce } from '../runtime/capsule';
-import { lastInputWasKey } from '../runtime/input';
-import { motionMs, motionToken, reduced } from '../runtime/motion';
-import { store } from '../runtime/store';
-import { phrase } from '../runtime/strings';
-import type { ViewerState } from '../state';
+import { closeGallery } from './gallery';
+import { post } from './runtime/api';
+import { hideOnce, showOnce } from './runtime/capsule';
+import { lastInputWasKey } from './runtime/input';
+import { motionMs, motionToken, reduced } from './runtime/motion';
+import { store } from './runtime/store';
+import { phrase } from './runtime/strings';
+import type { ViewerState } from '../entities/session';
 import { followActiveTab, isShared, type RailView } from '../widgets/file-rail';
 
 const SHARED_ONCE = 'prevue.sharedOnce';

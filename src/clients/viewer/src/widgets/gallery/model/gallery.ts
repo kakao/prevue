@@ -6,7 +6,6 @@ export type Sheet = { path: string; closing: boolean; byKey: boolean };
 export type GalleryState = {
   open: boolean;
   over: { tab: string | null; scroll: number } | null;
-  files: PreviewFile[] | null;
   sections: Section[] | null;
   ready: boolean;
   sheet: Sheet | null;
@@ -18,7 +17,7 @@ export function createGallery({ loadFiles, askCard }: {
   askCard(path: string): Promise<CardAnswer | null>;
 }) {
   const cards = createCardRequests(askCard);
-  const { getState, setState, getInitialState, subscribe } = createStore<GalleryState>(() => ({ open: false, over: null, files: null, sections: null, ready: false, sheet: null }));
+  const { getState, setState, getInitialState, subscribe } = createStore<GalleryState>(() => ({ open: false, over: null, sections: null, ready: false, sheet: null }));
   let visible = false, entering = false, loads = 0;
 
   function setSheet(sheet: Sheet | null) {
@@ -36,7 +35,7 @@ export function createGallery({ loadFiles, askCard }: {
       cards.update(sections.flatMap(s => s.cards.map(c => c.file)), entering);
       if (ready) entering = false;
     }
-    setState({ ready, files, sections });
+    setState({ ready, sections });
     const { sheet } = getState();
     if (!sheet) return;
     if (files.some(f => f.path === sheet.path)) cards.first(sheet.path);
