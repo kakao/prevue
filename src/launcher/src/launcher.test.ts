@@ -75,7 +75,7 @@ it('does not start during a pending warmup or use the result for a different fil
   expect(doctor).toHaveBeenCalledTimes(2);
   rmSync(record);
   doctor.mockResolvedValue([{ missing: ['dump', 'server'] }, 1]);
-  put(classpath, '{}');
+  put(classpath, '{"schema":3}');
   const done = { outcome: 'Done', command: 'warmup', file, background: true, start: { classpath } };
   put(runs, JSON.stringify({ ...done, file: 'different' }));
   expect(await launcher.startFor(request)).toMatchObject([{}, 3, null]);
@@ -364,6 +364,35 @@ function installation(source = false) {
 function fill(local: Installation) {
   for (const name of ['compiler', 'layoutlib', 'lib-a']) mkdirSync(join(local.dist, name), { recursive: true });
 }
+
+it('checks both running dumps and ignores an unused module dump', async () => {
+  const local = installation();
+  fill(local);
+  const key = repoKey(project);
+  const directory = local.seats.directory;
+  const port = '24001';
+  const primary = join(home, 'lib.json'), provider = join(home, 'provider.json');
+  const folder = session(directory, port, JSON.stringify([local.root, primary, provider, key]));
+  write(join(directory, 'auth', port), folder.split('/').at(-1)!);
+  vi.spyOn(local.seats, 'choose').mockResolvedValue(port);
+  const state = { overlay: join(local.projects, key, 'overlay'), module: ':lib', modules: [':lib', ':app'] };
+  vi.mocked(local.seats.status).mockResolvedValue(JSON.stringify(state));
+  const jar = join(home, 'dependency.jar');
+  put(join(local.projects, key, 'app-debug.json'), JSON.stringify({ schema: 3, classPath: [join(home, 'unused.jar')] }));
+  put(primary, JSON.stringify({ project: ':lib', variant: 'demoDebug' }));
+  put(provider, JSON.stringify({ project: ':provider', compileClassPath: [jar] }));
+  const inspect = async () => (await local.doctor(file))[0];
+  expect(await inspect()).toMatchObject({
+    missing: ['dump'], dumpOutdated: provider, why: expect.stringContaining(jar), ask: expect.any(String),
+    nextCall: { tool: 'warmup', arguments: { file, module: ':lib', variant: 'demoDebug', resourcesFrom: ':provider' } },
+  });
+  put(jar);
+  expect(await inspect()).toMatchObject({ missing: [], nextCall: { tool: 'show' } });
+  put(primary, JSON.stringify({ project: ':lib', classPath: [jar] }));
+  rmSync(jar);
+  vi.mocked(local.seats.status).mockResolvedValue(JSON.stringify({ ...state, stale: { resources: {} } }));
+  expect(await inspect()).toMatchObject({ missing: ['dump'], dumpOutdated: primary, ask: expect.any(String) });
+});
 
 it('stops before invoking Gradle or launching Java when dependencies or the SDK are missing', async () => {
   const local = installation();

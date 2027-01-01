@@ -3,7 +3,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { call, type Data, objectOf, read, repoKey, say } from './common.ts';
 import {
-  dumpHosts, dumpPath, dumpWhy, files, moduleDir, pick, pickFresh, pickProvider, resourceApks, resourceVariant,
+  dumpHosts, dumpPath, dumpWhy, files, missingJar, moduleDir, pick, pickFresh, pickProvider, resourceApks, resourceVariant,
   settingsModules, variantsObserved,
 } from './project.ts';
 
@@ -66,7 +66,8 @@ export function plan(repo: string, module: string, file: string, toolchain: bool
     const [app, reason, left] = pickProvider(rows, module, folder);
     if (app) {
       const appDump = dumpPath(projects, repo, app, resourceVariant(repo, app, chosen));
-      const usable = !dumpWhy(appDump);
+      const appWhy = dumpWhy(appDump);
+      const usable = !appWhy;
       if (!out.classpath && usable && dumpHosts(appDump, repo, module)) {
         Object.assign(out, { classpath: appDump, host: app, hostChosenBy: reason });
         delete out.variantChanged;
@@ -74,6 +75,10 @@ export function plan(repo: string, module: string, file: string, toolchain: bool
         why = '';
       } else {
         provider = app;
+        if (!why && appWhy && existsSync(appDump)) {
+          why = appWhy;
+          out.dumpOutdated = appDump;
+        }
         Object.assign(out, { resourcesFrom: app, resourcesFromBy: reason, resourcesClasspath: usable ? appDump : null });
       }
     } else {
@@ -201,12 +206,22 @@ function codexSandbox(env: NodeJS.ProcessEnv) {
 
 export function doctor(input: Data, rc: number, alive: boolean, viewer: string, file: string, dmod: string,
   blocked: boolean, blockedMsg: string, env: NodeJS.ProcessEnv, modules: string[] = [], stale: string[] = [],
-  noJdk = '', jdkVer = '', noSdk = '', jdkFrom = '', preparing: Data[] = [], lastRuns: Data[] = []): [Data, number] {
+  noJdk = '', jdkVer = '', noSdk = '', jdkFrom = '', preparing: Data[] = [], lastRuns: Data[] = [],
+  activeDumps: string[] = []): [Data, number] {
   const out = { ...input };
   const hosted = alive && out.module && (modules.length ? modules : [dmod]).includes(out.module);
   if (hosted) {
     rc = 0;
     for (const key of ['need', 'choose', 'hint', 'why', 'dumpOutdated', 'variantChanged']) delete out[key];
+    const dumps = activeDumps.map(path => objectOf(read(path)));
+    for (const [index, data] of dumps.entries()) {
+      const jar = missingJar(data);
+      if (!jar) continue;
+      out.dumpOutdated = activeDumps[index];
+      out.why = 'missing JAR: ' + jar;
+      out.nextCall = call('warmup', { file, module: dumps[0].project, variant: dumps[0].variant, resourcesFrom: dumps[1]?.project });
+      break;
+    }
   } else if (alive && dmod && out.module && dmod !== out.module) alive = false;
   let missing: string[] = [];
   const sandbox = codexSandbox(env);
@@ -221,7 +236,7 @@ export function doctor(input: Data, rc: number, alive: boolean, viewer: string, 
   }
   const runtime = missing.includes('jdk') || missing.includes('sdk');
   if (out.toolchain === false) missing.push('toolchain');
-  if (!hosted && !('error' in out) && (rc === 2 || !out.classpath || (out.resourcesFrom && !out.resourcesClasspath))) {
+  if (hosted ? out.dumpOutdated : !('error' in out) && (rc === 2 || !out.classpath || (out.resourcesFrom && !out.resourcesClasspath))) {
     missing.push('dump');
   }
   if (!alive || blocked) stale = [];

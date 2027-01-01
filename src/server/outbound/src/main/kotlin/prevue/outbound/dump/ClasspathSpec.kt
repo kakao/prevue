@@ -22,9 +22,11 @@ internal class DumpPaths(
 internal class KmpPaths(
     val sourceRoots: Map<String, List<String>> = emptyMap(),
     val moduleCompileClassPaths: Map<String, List<String>> = emptyMap(),
+    val includedBuildFiles: List<String> = emptyList(),
 ) {
     operator fun plus(other: KmpPaths) =
-        KmpPaths(other.sourceRoots + sourceRoots, other.moduleCompileClassPaths + moduleCompileClassPaths)
+        KmpPaths(other.sourceRoots + sourceRoots, other.moduleCompileClassPaths + moduleCompileClassPaths,
+            (includedBuildFiles + other.includedBuildFiles).distinct())
 
     companion object {
         val NONE = KmpPaths()
@@ -170,7 +172,7 @@ internal class ClasspathSpec(
             File(repoRoot, "settings.gradle.kts"), File(repoRoot, "settings.gradle"),
             File(repoRoot, "gradle.properties"), File(repoRoot, "gradle/libs.versions.toml"),
             file,
-        ).filter { it.isFile }
+        ).filter { it.isFile } + kmp.includedBuildFiles.map(::File)
 
     val isKmp: Boolean get() = project in kmpSourceRoots
 
@@ -250,7 +252,7 @@ internal class ClasspathSpec(
                 classPath = m.strings("classPath"), projectClassPath = m.strings("projectClassPath"),
                 compileClassPath = m.strings("compileClassPath"), rClassJars = m.strings("rClassJars"), resourceDirs = m.strings("resourceDirs"),
                 assetsDirs = m.strings("assetsDirs"),
-                kmp = KmpPaths(m.pathLists("kmpSourceRoots"), m.pathLists("moduleCompileClassPaths")),
+                kmp = KmpPaths(m.pathLists("kmpSourceRoots"), m.pathLists("moduleCompileClassPaths"), m.strings("includedBuildFiles")),
                 layout = RepoLayout(
                     m.string("repoRoot"),
                     (m["moduleDirs"] as? Map<*, *>).orEmpty().map { (k, v) -> k.toString() to v.toString() }.toMap(),

@@ -40,6 +40,20 @@ class ClasspathSpecTest {
         listOf(appR, appClasses, libJar, dsJar), listOf(dsJar, "/m2/compose-beta.jar"), listOf(appR), apk = "app.ap_")
     private val overlay = File(root, "overlay")
 
+    @Test fun `앱에서 리소스를 빌려도 포함된 빌드의 설정과 모듈 빌드 파일을 감시한다`() {
+        val settings = File(root, "components/settings.gradle.kts")
+        val build = File(root, "components/ui/build.gradle.kts")
+        val file = File(root, "app.json").apply {
+            writeText("""{"project":":app","resourceApkPath":"app.ap_","projectClassPath":["$appClasses"],
+                "compileClassPath":["$dsJar"],"includedBuildFiles":["$settings","$build"]}""")
+        }
+        val loaded = ClasspathSpec.load(file)
+        for (spec in listOf(loaded, home.withResourcesFrom(loaded))) {
+            assertTrue(spec.buildFiles.containsAll(listOf(settings, build)))
+        }
+        assertFalse(settings in home.buildFiles)
+    }
+
     @Test fun `Kotlin 컴파일의 표지는 kotlin_module과 jar이고 자기 R jar와 표지 없는 디렉터리는 보지 않는다`() {
         val javac = File(root, "feature/foryou/build/javac").apply { mkdirs() }.path
         val s = spec(":feature:foryou", listOf(libR, libClasses, javac), listOf(libR, libClasses, javac), emptyList(), listOf(libR))

@@ -161,7 +161,10 @@ class KmpRenderIntegrationTest {
         assertEquals((1280 - 48) / 220, cards.count { it.top == cards.first().top }, "1280dp 첫 줄의 카드 수")
     }
 
-    @Test @Order(11) fun `included build 안 KMP 모듈도 commonMain을 감시 루트로 싣는다`() {
+    @Test @Order(11) fun `included build 안 KMP 모듈의 설정과 빌드 파일과 commonMain을 감시한다`() {
+        val files = app.buildFiles.map { it.canonicalFile }
+        assertTrue(File(PearlKmpFixture.dir, "components/settings.gradle.kts").canonicalFile in files)
+        assertTrue(File(PearlKmpFixture.dir, "components/ui/swatch/build.gradle.kts").canonicalFile in files)
         val roots = app.dependency(PearlKmpFixture.INCLUDED).sourceRoots
         assertTrue(PearlKmpFixture.includedCommon.canonicalFile in roots.map { it.canonicalFile }, "${PearlKmpFixture.INCLUDED} 감시 루트 — $roots")
     }

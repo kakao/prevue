@@ -159,9 +159,11 @@ export function dumpPath(projects: string, repo: string, module: string, variant
   return join(projects, repoKey(repo), modulePath(module).replaceAll('/', '_') + '-' + variant + '.json');
 }
 
-function buildFiles(repo: string, module: string) {
+function buildFiles(repo: string, data: Data) {
+  const module = data.project || '';
   const mod = modulePath(module) ? relative(repo, moduleDir(repo, module)) : '';
-  return [...(mod ? [mod + '/build.gradle.kts', mod + '/build.gradle'] : []), ...rootBuildFiles];
+  const included = (data.includedBuildFiles || []).map((path: string) => relative(data.repoRoot || repo, path));
+  return [...(mod ? [mod + '/build.gradle.kts', mod + '/build.gradle'] : []), ...rootBuildFiles, ...included];
 }
 
 function digest(path: string) {
@@ -171,7 +173,7 @@ function digest(path: string) {
 export function stampBuildFiles(dump: string, repo: string, since = Infinity) {
   const data = JSON.parse(readFileSync(dump, 'utf8'));
   data.repo = repo;
-  data.buildFiles = Object.fromEntries(buildFiles(repo, data.project || '').map(name => {
+  data.buildFiles = Object.fromEntries(buildFiles(repo, data).map(name => {
     const path = join(repo, name);
     const stat = statSync(path, { throwIfNoEntry: false });
     return [name, stat?.isFile() && stat.mtimeMs > since ? 'changed-during-warmup' : digest(path)];
@@ -184,14 +186,14 @@ export function stampBuildFiles(dump: string, repo: string, since = Infinity) {
 function changedFiles(path: string, data: Data) {
   const module = data.project || '';
   if (data.buildFiles && data.repo) {
-    return buildFiles(data.repo, module).filter(name => digest(join(data.repo, name)) !== (data.buildFiles[name] ?? null));
+    return buildFiles(data.repo, data).filter(name => digest(join(data.repo, name)) !== (data.buildFiles[name] ?? null));
   }
   const mark = '/' + modulePath(module) + '/build/';
   const output: string | undefined = data.projectClassPath?.find((entry: string) => entry.includes(mark));
   if (!output) return [];
   const repo = output.slice(0, output.indexOf(mark));
   const time = statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? 0;
-  return buildFiles(repo, module).filter(name => {
+  return buildFiles(repo, data).filter(name => {
     const file = statSync(join(repo, name), { throwIfNoEntry: false });
     return file?.isFile() && file.mtimeMs > time;
   });
@@ -203,6 +205,14 @@ function moduleOutputs(data: Data, module: string): string[] {
   return (data.projectClassPath || []).filter((entry: string) => at ? entry.startsWith(at + '/build/') : entry.includes(marker));
 }
 
+export function missingJar(data: Data): string | undefined {
+  const entries = new Set([...data.classPath ?? [], ...data.compileClassPath ?? [],
+    ...Object.values(data.moduleCompileClassPaths ?? {}).flat()]);
+  for (const path of entries) {
+    if (typeof path === 'string' && path.endsWith('.jar') && !statSync(path, { throwIfNoEntry: false })?.isFile()) return path;
+  }
+}
+
 export function dumpWhy(path: string) {
   if (!path || !existsSync(path)) return 'missing';
   let data: Data;
@@ -211,6 +221,12 @@ export function dumpWhy(path: string) {
   const own = moduleOutputs(data, data.project || '');
   const outputs = own.length ? own : data.projectClassPath || [];
   if (outputs.length && !outputs.some(existsSync)) return 'the outputs it points to are gone — if you cleaned, run setup again';
+  const jar = missingJar(data);
+  if (jar) return 'missing JAR: ' + jar;
+  if (!data.includedBuildFiles && Object.keys(data.kmpSourceRoots ?? {}).some(key => !data.moduleDirs?.[key])) {
+    return 'missing included build file fingerprints — take it again';
+  }
+  if (data.includedBuildFiles?.length && (!data.buildFiles || !data.repo)) return 'missing build file fingerprints — take it again';
   const changed = changedFiles(path, data);
   return changed.length ? 'build files changed after the dump (' + changed.join(', ') + ') — take it again' : '';
 }

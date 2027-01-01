@@ -7,6 +7,7 @@ import { dirname, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { objectOf, read, workerArgs, type Data, type Result } from './common.ts';
 import { commandOf, signal0 } from './records.ts';
+import { dumpWhy } from './project.ts';
 
 const kept = ['error', 'ask', 'options', 'choose', 'need', 'missing', 'nextCall'];
 
@@ -196,8 +197,8 @@ export function handoff(runs: string, file: string): Data | null {
   const args = line?.start;
   if (!file || line?.file !== file || line.outcome !== 'Done' || !args?.classpath) return null;
   try {
-    if (Date.now() - statSync(runs).mtimeMs > 600_000 || !statSync(args.classpath).isFile()) return null;
-    if (args.resourcesFrom && !statSync(args.resourcesFrom).isFile()) return null;
+    if (Date.now() - statSync(runs).mtimeMs > 600_000 || dumpWhy(args.classpath)) return null;
+    if (args.resourcesFrom && dumpWhy(args.resourcesFrom)) return null;
   } catch {
     return null;
   }

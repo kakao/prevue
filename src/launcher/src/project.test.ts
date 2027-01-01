@@ -258,6 +258,57 @@ it('invalidates unreadable, obsolete and cleaned dumps and checks new, deleted a
   });
 });
 
+it('requires new fingerprints only for dumps covering included KMP modules', () => {
+  const settings = write(join(repo, 'components/settings.gradle.kts'));
+  const build = write(join(repo, 'custom/widget/build.gradle.kts'));
+  const moduleDirs = { ':widgets': join(repo, 'local/widgets') };
+  const local = { moduleDirs, kmpSourceRoots: { ':widgets': [] } };
+  const included = { moduleDirs, kmpSourceRoots: { ':custom:widget': [] } };
+  expect(dumpWhy(saveDump(':library', 'debug', local))).toBe('');
+  const old = saveDump(':app', 'debug', included);
+  stampBuildFiles(old, repo);
+  expect(dumpWhy(old)).toContain('included build');
+  const path = saveDump(':app', 'debug', { ...included, includedBuildFiles: [settings, build] });
+  expect(dumpWhy(path)).toContain('fingerprints');
+  for (const changed of [settings, build]) {
+    stampBuildFiles(path, repo);
+    expect(dumpWhy(path)).toBe('');
+    write(changed, 'updated');
+    utimesSync(changed, 1, 1);
+    expect(dumpWhy(path)).toContain(changed.slice(repo.length + 1));
+  }
+  stampBuildFiles(path, repo);
+  rmSync(settings);
+  expect(dumpWhy(path)).toContain('components/settings.gradle.kts');
+});
+
+it.each(['classPath', 'compileClassPath', 'moduleCompileClassPaths'])('rejects one missing JAR in %s', key => {
+  const jar = write(join(home, '.gradle/cache/first.jar'));
+  const jars = [jar, write(join(home, '.gradle/cache/second.jar'))];
+  const dump = saveDump(':library', 'debug', {
+    projectClassPath: [file], [key]: key === 'moduleCompileClassPaths' ? { ':shared': jars } : jars,
+  });
+  expect(dumpWhy(dump)).toBe('');
+  rmSync(jar);
+  const [input, code] = plan(repo, ':library', file, true, '', projects);
+  const [result] = doctor(input, code, false, '', file, '', false, '', {});
+  expect(result).toMatchObject({
+    missing: ['dump', 'server'], why: expect.stringContaining(jar), dumpOutdated: dump,
+    nextCall: call('warmup', { file, project: repo }), ask: expect.any(String),
+  });
+  write(jar);
+  expect(dumpWhy(dump)).toBe('');
+});
+
+it('marks the selected resource provider as outdated when its JAR disappears', () => {
+  apk('app');
+  saveDump(':library');
+  const app = saveDump(':app', 'debug', { classPath: [join(home, 'gone.jar')] });
+  expect(plan(repo, ':library', file, true, '', projects)[0]).toMatchObject({
+    dumpOutdated: app, resourcesClasspath: null, nextCall: call('warmup', { file, project: repo, resourcesFrom: ':app' }),
+  });
+});
+
 it('narrows available resource apps using positive and unknown evidence and ignores obsolete choices', () => {
   write(join(repo, 'settings.gradle.kts'), 'include(":app", ":watch", ":library", ":empty")');
   apk('app');
