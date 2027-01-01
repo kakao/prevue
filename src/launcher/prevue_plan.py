@@ -13,7 +13,7 @@ from launcher.jdk_rule import ROOT_BUILD_FILES, build_fingerprint, jdk_error
 from launcher import prevue_background as background
 from launcher.locations import HELP
 
-SCHEMA = 3
+SCHEMA = 4
 
 PROJECTS = os.path.join(os.path.expanduser("~"), ".prevue", "projects")
 

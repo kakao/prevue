@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import prevue.common.runCatchingCancellable
 
-internal class MultiPreview(classPath: List<String>) {
+internal class MultiPreview(classPath: List<String>, private val fingerprints: SourceFingerprints? = null) {
     private val dirs = classPath.map(::File).filter { it.isDirectory }
     private val jars = classPath.map(::File).filter { it.isFile && (it.name.endsWith(".jar") || it.name.endsWith(".zip")) }
 
@@ -24,10 +24,11 @@ internal class MultiPreview(classPath: List<String>) {
         return out
     }
 
-    fun direct(classFqn: String, method: String, notOlderThan: Long): List<Map<String, String>>? {
+    fun direct(classFqn: String, method: String, source: File, hash: () -> String): List<Map<String, String>>? {
         val c = parsed(classFqn)
         val f = c.file ?: return null
-        if (f.lastModified() < notOlderThan) return null
+        val current = fingerprints?.matches(source.canonicalPath, f, hash) ?: (f.lastModified() >= source.lastModified())
+        if (!current) return null
         return c.methodAnns[method].orEmpty().flatMap { previews(it).orEmpty() }
     }
 

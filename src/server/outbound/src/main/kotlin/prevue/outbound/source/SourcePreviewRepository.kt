@@ -6,8 +6,8 @@ import prevue.domain.model.SourceOutline
 import prevue.domain.model.SourceId
 import prevue.application.port.PreviewRepository
 
-internal class SourcePreviewRepository(classPath: List<String>) : PreviewRepository {
-    private val multiPreview = MultiPreview(classPath)
+internal class SourcePreviewRepository(classPath: List<String>, fingerprints: SourceFingerprints? = null) : PreviewRepository {
+    private val multiPreview = MultiPreview(classPath, fingerprints)
 
     fun inFile(file: File): List<PreviewSpec> = PreviewLocator.fromFile(file, multiPreview)
 

@@ -39,6 +39,41 @@ class PreviewLocatorTest {
         )
     }
 
+    @Test fun `같은 내용을 다시 쓰면 기기 상수를 유지하고 시각을 되돌린 실제 편집은 소스로 읽는다`() {
+        val source = screensAt("same", System.currentTimeMillis() + 86_400_000)
+        val classes = classPath.map(::File).first { File(it, "prevue/fixture/preview/ScreensKt.class").isFile }
+        val marker = File(workDir.value, "output.jar").apply { writeText("v1") }
+        val stamp = Files.getLastModifiedTime(marker.toPath()).toString()
+        val output = PreparedOutput(classes, marker, stamp, mapOf(source.canonicalPath to source.sourceFingerprint()!!))
+        val fingerprints = SourceFingerprints(File(workDir.value, "overlay"), listOf(output))
+        val multi = MultiPreview(classPath, fingerprints)
+        fun device() = previews(source, multi).getValue("NavRail").first()["device"]
+        assertEquals("id:pixel_c", device())
+        source.writeText(source.readText().replace("Devices.PIXEL_C", "\"new\""))
+        check(source.setLastModified(1_000))
+        assertEquals("new", device())
+        source.writeText(screens.readText())
+        check(source.setLastModified(System.currentTimeMillis() + 86_400_000))
+        check(marker.setLastModified(1_000))
+        assertEquals(null, device())
+    }
+
+    @Test fun `오버레이 지문은 해당 클래스만 증명하며 발행을 거두면 빌드 기록을 다시 본다`() {
+        val file = screensAt("overlay-source", System.currentTimeMillis() + 86_400_000)
+        val overlay = File(workDir.value, "overlay")
+        val path = "prevue/fixture/preview/ScreensKt.class"
+        classPath.map { File(it, path) }.first { it.isFile }.copyTo(File(overlay, path))
+        val hashes = SourceFingerprints(overlay, emptyList())
+        val multi = MultiPreview(listOf(overlay.path) + classPath, hashes)
+        fun device() = previews(file, multi).getValue("NavRail").first()["device"]
+        hashes.publish(mapOf(file.canonicalPath to file.sourceFingerprint()!!))
+        assertEquals("id:pixel_c", device())
+        hashes.publish(mapOf(file.canonicalPath to ""))
+        assertEquals(null, device())
+        hashes.publish(emptyMap())
+        assertEquals(null, device())
+    }
+
     @Test fun `직접 만든 멀티프리뷰를 푼다`() {
         assertEquals(
             listOf(mapOf("name" to "Day", "fontScale" to "1.0"), mapOf("name" to "Night", "uiMode" to "32", "fontScale" to "1.0")),

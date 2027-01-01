@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import prevue.common.runCatchingCancellable
 import prevue.outbound.dump.ClasspathSpec
+import prevue.outbound.source.SourceFingerprints
+import prevue.outbound.source.PreparedOutput
+import prevue.outbound.source.sourceFingerprint
 import prevue.domain.model.CompileResult
 import prevue.application.port.Compiler
 import prevue.common.PrevueDispatchers
@@ -27,7 +30,9 @@ internal class HotCompiler(
     val overlayDir: File,
     private val stagingDir: File,
     dispatchers: PrevueDispatchers,
+    prepared: List<PreparedOutput> = emptyList(),
 ) : Compiler, AutoCloseable {
+    val fingerprints = SourceFingerprints(overlayDir, prepared)
     override val overlayLocation: String get() = overlayDir.absolutePath
     private val declared = ResourceClasses(File(stagingDir, RESOURCE_CLASSES), overlayDir)
     private val loader = URLClassLoader(
@@ -51,7 +56,7 @@ internal class HotCompiler(
 
     private class Module(val project: String, var spec: ClasspathSpec, val dir: File) {
         val members = HashMap<String, Set<String>>()
-        val sources = HashMap<String, Long>()
+        val sources = HashMap<String, String>()
         var at = 0L
         val derived get() = spec.derivedFrom != null
         var liveLiterals: Boolean? = null
@@ -97,7 +102,7 @@ internal class HotCompiler(
         if (u.derived) u.spec = specOf(module).also { if (it.derivedFrom != u.spec.derivedFrom) u.liveLiterals = null }
         val startedAt = clock.nowMs()
         val since = startedAt - 2_000
-        val seen = files.associate { it.canonicalPath to it.lastModified() }
+        val seen = files.associate { it.canonicalPath to it.sourceFingerprint().orEmpty() }
         val first = compile(u, files, u.dir)
         if (!first.ok) return@withContext first
         val r = recompileIfShadowed(u, files, since, first)
@@ -105,7 +110,7 @@ internal class HotCompiler(
         val literals = if (liveLiterals(u)) runCatchingCancellable { LiveLiteralTables.read(u.dir, files, since) }
             .onFailure { System.err.println("[prevue] live literal 표를 읽지 못했다 — 이 저장들은 컴파일로 간다: $it") }.getOrDefault(emptyList()) else emptyList()
         publish(u)
-        u.sources += seen
+        u.sources += seen.mapValues { (path, hash) -> if (File(path).sourceFingerprint() == hash) hash else "" }
         u.at = startedAt
         saveKept()
         r.copy(literals = literals)
@@ -272,9 +277,8 @@ internal class HotCompiler(
         saveKept()
     }
 
-    override suspend fun overlaid(file: SourceId): Long? = withContext(confined) {
-        units.values.firstNotNullOfOrNull { it.sources[file.location] }
-    }
+    override fun matchesSource(file: SourceId): Boolean? =
+        fingerprints.matches(file.location) { File(file.location).sourceFingerprint() }
 
     private val keptFile = File(stagingDir, "kept.json")
 
@@ -293,6 +297,7 @@ internal class HotCompiler(
         withContext(confined) { asked++; declared.add(rJars, file, siblings, ids) }
 
     private fun saveKept() {
+        fingerprints.publish(buildMap { units.values.forEach { putAll(it.sources) } })
         if (declared.compileDir.isDirectory) { keptFile.delete(); return }
         val modules = units.filterValues { it.sources.isNotEmpty() }.mapValues { (_, u) ->
             KeptModule(u.sources.toMap(), u.at, u.nextIndex, u.indexes.entries.associate { (f, srcs) -> f.name to srcs.toList() }, argsKey(u.spec))
@@ -307,7 +312,7 @@ internal class HotCompiler(
     }.getOrNull()
 
     private fun keepFromLastRun() {
-        val verdict = KeptOverlay.read(keptFile)?.judge(toolchain, ::now) { p -> File(p).takeIf { it.isFile }?.lastModified() }
+        val verdict = KeptOverlay.read(keptFile)?.judge(toolchain, ::now) { p -> File(p).sourceFingerprint() }
         if (verdict !is KeptOverlay.Verdict.Keep) {
             overlayDir.deleteRecursively()
             stagingDir.deleteRecursively()

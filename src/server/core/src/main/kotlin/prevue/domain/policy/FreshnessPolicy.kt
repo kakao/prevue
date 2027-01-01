@@ -1,7 +1,8 @@
 package prevue.domain.policy
 
 object FreshnessPolicy {
-    inline fun compileOnOpen(mtime: Long, compiled: Long?, builtAt: Long?, classesBuilt: () -> Boolean = { true }): Boolean {
+    inline fun compileOnOpen(mtime: Long, compiled: Long?, builtAt: Long?, matches: Boolean? = null, classesBuilt: () -> Boolean = { true }): Boolean {
+        if (matches != null) return !matches || !classesBuilt()
         if (compiled == mtime) return false
         return (builtAt != null && mtime > builtAt) || !classesBuilt()
     }

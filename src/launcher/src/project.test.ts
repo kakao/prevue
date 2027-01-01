@@ -99,7 +99,7 @@ it('prefers the stored module mapping and the freshest debug variant, with build
   }
   write(join(folder, 'build/kotlin/compileProdDebugKotlinAndroid/cacheable/last-build.bin'));
   const dump = dumpPath(projects, repo, ':ui', 'prodDebug');
-  write(dump, JSON.stringify({ schema: 3, project: ':ui', moduleDirs: { ':ui': folder }, projectClassPath: [] }));
+  write(dump, JSON.stringify({ schema: 4, project: ':ui', moduleDirs: { ':ui': folder }, projectClassPath: [] }));
   expect(locateModule(repo, file)).toEqual([':ui', null]);
   stampBuildFiles(dump, repo);
   const [out, code] = plan(repo, ':ui', file, true, '/java\thistory', projects);
@@ -116,7 +116,7 @@ it('reuses an app dump only while the library output still exists', () => {
   write(join(repo, 'app/build/intermediates/processed_res/debug/processResources/resources.ap_'));
   const output = write(join(repo, 'library/build/compiled.jar'));
   const app = dumpPath(projects, repo, ':app', 'debug');
-  write(app, JSON.stringify({ schema: 3, project: ':app', classPath: [output] }));
+  write(app, JSON.stringify({ schema: 4, project: ':app', classPath: [output] }));
   const result = () => plan(repo, ':library', file, true, '', projects)[0];
   expect(result()).toMatchObject({ classpath: app, host: ':app', ok: true });
   rmSync(output);
@@ -177,7 +177,7 @@ it('runs a combined dump once, persists the selected Java and records the next s
 });
 
 function saveDump(project: string, variant = 'debug', extra: object = {}) {
-  return write(dumpPath(projects, repo, project, variant), JSON.stringify({ schema: 3, project, variant, ...extra }));
+  return write(dumpPath(projects, repo, project, variant), JSON.stringify({ schema: 4, project, variant, ...extra }));
 }
 
 function apk(module: string, variant = 'debug') {
@@ -238,7 +238,7 @@ it('invalidates unreadable, obsolete and cleaned dumps and checks new, deleted a
   const dump = () => saveDump(':library', 'debug', { projectClassPath: [own, file] });
   const path = dump();
   expect(dumpWhy(write(path, 'not JSON'))).toBe('unreadable');
-  expect(dumpWhy(write(path, '{"schema":2}'))).toContain('schema');
+  expect(dumpWhy(write(path, '{"schema":3}'))).toContain('schema');
   dump();
   utimesSync(path, 10, 10);
   expect(dumpWhy(path)).toContain('library/build.gradle.kts');
@@ -500,7 +500,7 @@ for (const index of [0, 1]) {
   if (mode === 'retry' && variant === 'debug') fail('debug variant candidates: demoDebug');
   if (mode === 'empty') { fs.writeFileSync(values['out.' + index], ''); continue; }
   fs.writeFileSync(values['out.' + index], JSON.stringify({
-    schema: 3, project, variant, classPath: mode === 'incomplete' ? undefined : [],
+    schema: 4, project, variant, classPath: mode === 'incomplete' ? undefined : [],
     resourceApkPath: project === ':app' || mode === 'own' || mode === 'incomplete' ? '/app.apk' : '',
   }));
 }

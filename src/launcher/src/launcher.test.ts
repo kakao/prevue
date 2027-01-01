@@ -365,6 +365,19 @@ function fill(local: Installation) {
   for (const name of ['compiler', 'layoutlib', 'lib-a']) mkdirSync(join(local.dist, name), { recursive: true });
 }
 
+it('requires warmup for old module and app dumps even when starting by path', async () => {
+  const local = installation();
+  fill(local);
+  const classpath = join(home, 'dump.json');
+  const resourcesFrom = join(home, 'app.json');
+  put(classpath, '{"schema":3}');
+  expect(await local.run('start', { classpath }, '24001')).toMatchObject([{ missing: ['dump'] }, 3]);
+  put(classpath, '{"schema":4}');
+  put(resourcesFrom, '{"schema":3}');
+  expect(await local.run('start', { classpath, resourcesFrom }, '24001')).toMatchObject([{ missing: ['dump'] }, 3]);
+  expect(local.begin).not.toHaveBeenCalled();
+});
+
 it('stops before invoking Gradle or launching Java when dependencies or the SDK are missing', async () => {
   const local = installation();
   const missing = [{ missing: ['toolchain'], nextCall: { tool: 'setup', arguments: { background: true } } }, 3];

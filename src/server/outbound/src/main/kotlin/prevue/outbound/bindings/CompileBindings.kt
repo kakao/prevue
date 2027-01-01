@@ -34,6 +34,6 @@ internal class CompilerBoot(
         log("부트스트랩: ${spec.project} ${spec.variant} / kotlin module '${spec.kotlinModuleName}' / android.jar ${toolchain.androidJar.name}")
         val jars = CompilerJars.find(toolchain.compilerDir)
         val classpath = CompilerClasspath(jars.jars + toolchain.bridge, jars.composePlugin, toolchain.androidJar)
-        return HotCompiler(monotonic, clock, { dumps.specOf(it, paths) }, classpath, paths.overlay, paths.overlayModules, dispatchers)
+        return HotCompiler(monotonic, clock, { dumps.specOf(it, paths) }, classpath, paths.overlay, paths.overlayModules, dispatchers, spec.prepared)
     }
 }

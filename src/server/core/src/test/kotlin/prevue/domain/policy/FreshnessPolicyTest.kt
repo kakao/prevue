@@ -6,6 +6,12 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class FreshnessPolicyTest {
+    @Test fun `내용을 확인하면 시각보다 우선하고 클래스가 없을 때는 다시 컴파일한다`() {
+        assertFalse(FreshnessPolicy.compileOnOpen(300, null, 200, matches = true))
+        assertTrue(FreshnessPolicy.compileOnOpen(100, 100, 200, matches = false))
+        assertTrue(FreshnessPolicy.compileOnOpen(100, 100, 200, matches = true) { false })
+    }
+
     @Test fun `Gradle 산출물보다 새롭고 이 서버가 그 내용을 안 읽었을 때만 컴파일한다`() {
         assertTrue(FreshnessPolicy.compileOnOpen(mtime = 300, compiled = null, builtAt = 200))
         assertFalse(FreshnessPolicy.compileOnOpen(mtime = 100, compiled = null, builtAt = 200))

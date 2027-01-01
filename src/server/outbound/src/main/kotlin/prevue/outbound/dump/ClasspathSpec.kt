@@ -3,6 +3,7 @@ package prevue.outbound.dump
 import java.io.File
 import java.util.zip.ZipFile
 import prevue.outbound.source.isUnder
+import prevue.outbound.source.PreparedOutput
 import prevue.common.runCatchingCancellable
 import prevue.json.Json
 import prevue.json.string
@@ -17,6 +18,7 @@ internal class DumpPaths(
     val assetsDirs: List<String> = emptyList(),
     val layout: RepoLayout = RepoLayout.UNKNOWN,
     val kmp: KmpPaths = KmpPaths.NONE,
+    val prepared: List<PreparedOutput> = emptyList(),
 )
 
 internal class KmpPaths(
@@ -72,6 +74,7 @@ internal class ClasspathSpec(
     val compileClassPath: List<String> = paths.compileClassPath
     val rClassJars: List<String> = paths.rClassJars
     val resourceDirs: List<String> = paths.resourceDirs
+    val prepared = paths.prepared
     val kmp: KmpPaths = paths.kmp
     val kmpSourceRoots: Map<String, List<String>> = kmp.sourceRoots
     val assetsDirs: List<String> = paths.assetsDirs
@@ -193,7 +196,7 @@ internal class ClasspathSpec(
             classPath = mine + app.rClassJars + borrowed,
             projectClassPath = projectClassPath.filter { it !in own } + app.rClassJars + inRepo,
             compileClassPath = compileClassPath, rClassJars = app.rClassJars, resourceDirs = resourceDirs,
-            assetsDirs = app.assetsDirs, layout = layout + app.layout, kmp = kmp + app.kmp,
+            assetsDirs = app.assetsDirs, layout = layout + app.layout, kmp = kmp + app.kmp, prepared = prepared + app.prepared,
         )
         val derivation = Derivation.borrowed(ownClassPath, app.project.takeIf { borrowed.isNotEmpty() }, borrowed.size)
         return ClasspathSpec(file, project, variant, namespace, app.resourceApkPath, paths, derivation)
@@ -250,6 +253,7 @@ internal class ClasspathSpec(
                 classPath = m.strings("classPath"), projectClassPath = m.strings("projectClassPath"),
                 compileClassPath = m.strings("compileClassPath"), rClassJars = m.strings("rClassJars"), resourceDirs = m.strings("resourceDirs"),
                 assetsDirs = m.strings("assetsDirs"),
+                prepared = PreparedOutput.read(m["sourceFingerprints"]),
                 kmp = KmpPaths(m.pathLists("kmpSourceRoots"), m.pathLists("moduleCompileClassPaths")),
                 layout = RepoLayout(
                     m.string("repoRoot"),

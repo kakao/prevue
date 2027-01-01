@@ -240,7 +240,42 @@ gradle.settingsEvaluated {
 }
 gradle.projectsEvaluated { stamp("configuredAt") }
 var graph: List<Task> = emptyList()
-gradle.taskGraph.whenReady { graph = allTasks; stamp("graphTasks", allTasks.size.toLong()); stamp("graphAt") }
+val kotlinInputs = sharedMap<java.util.function.Supplier<Map<String, String>>>("prevue.kotlinInputs")
+
+fun fingerprint(file: File): String? = runCatching {
+    java.util.Base64.getEncoder().encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(file.readBytes()))
+}.getOrNull()
+
+gradle.taskGraph.whenReady {
+    graph = allTasks
+    stamp("graphTasks", allTasks.size.toLong())
+    stamp("graphAt")
+    allTasks.filter { it.name.startsWith("compile") && (it.name.contains("Kotlin") || it.name == "compileAndroidMain") }
+        .groupBy { it.project.projectDir.absolutePath }
+        .forEach { (dir, tasks) ->
+            val task = tasks.singleOrNull() ?: return@forEach
+            val inputs = runCatching { (kmpCall(task, "getSources") as FileCollection).files }.getOrNull() ?: return@forEach
+            val before = inputs.filter { it.extension == "kt" && it.isFile }.associate { it.canonicalPath to fingerprint(it).orEmpty() }
+            kotlinInputs[dir] = java.util.function.Supplier {
+                val state = task.state
+                if (state.executed && state.failure == null && (!state.skipped || state.upToDate || state.skipMessage == "FROM-CACHE")) before else emptyMap()
+            }
+        }
+}
+
+fun sourceFingerprints(outputs: List<String>): String {
+    val entries = outputs.mapNotNull { output ->
+        val inputs = kotlinInputs[output.substringBeforeLast("/build/")]?.get() ?: return@mapNotNull null
+        val file = File(output)
+        val marker = if (file.isDirectory) File(file, "META-INF").listFiles()?.firstOrNull { it.extension == "kotlin_module" }
+            else file.takeIf { it.extension == "jar" && it.name != "R.jar" }
+        if (marker == null || !marker.isFile || inputs.isEmpty()) return@mapNotNull null
+        val stamp = java.nio.file.Files.getLastModifiedTime(marker.toPath()).toString()
+        val stable = inputs.mapValues { (path, hash) -> if (fingerprint(File(path)) == hash) hash else "" }
+        """"${esc(output)}": {"marker": "${esc(marker.path)}", "stamp": "$stamp", "sources": ${dict(stable)}}"""
+    }
+    return entries.joinToString(",", "{", "}")
+}
 
 /**
  * 그래프의 태스크를 결과로 센다 — **마지막 덤프 태스크가 끝날 때 한 번.** 덤프 태스크가 나머지 전부에 걸려 있어 그때는 다 끝나 있다.
@@ -533,7 +568,8 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
             File(outPath).apply { parentFile?.mkdirs() }.writeText(
                 """
                 {
-                  "schema": 3,
+                  "schema": 4,
+                  "sourceFingerprints": ${sourceFingerprints(projectClassPath)},
                   "project": "${esc(targetPath)}",
                   "repoRoot": "${esc(repoRoot)}",
                   "moduleDirs": ${dict(moduleDirs)},
