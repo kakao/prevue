@@ -40,10 +40,10 @@ class PreviewCatalogTest {
         graph.workspace.events.filter { it == WorkspaceEvent.PreviewFilesChanged }.test {
             assertSame(failure, runCatching { graph.watchers.indexPreviewFiles() }.exceptionOrNull())
             awaitItem()
-            assertEquals(PreviewCatalog.Listing(null, failed = true), graph.catalog.listing())
+            assertEquals(PreviewCatalog.Listing.Failed, graph.catalog.listing())
             val other = fx.previewFile("Other").apply { writeText("package demo") }
             graph.watchers.indexPreviewFiles(SourceChange(listOf(other.observedSource()), 0, 0, 0))
-            assertEquals(PreviewCatalog.Listing(null, failed = true), graph.catalog.listing())
+            assertEquals(PreviewCatalog.Listing.Failed, graph.catalog.listing())
             expectNoEvents()
         }
     }
@@ -53,7 +53,7 @@ class PreviewCatalogTest {
         val graph = fx.graph(previews = failingOutline(cancellation))
         graph.workspace.events.filter { it == WorkspaceEvent.PreviewFilesChanged }.test {
             assertSame(cancellation, runCatching { graph.watchers.indexPreviewFiles() }.exceptionOrNull())
-            assertEquals(PreviewCatalog.Listing(null, failed = false), graph.catalog.listing())
+            assertEquals(PreviewCatalog.Listing.Building, graph.catalog.listing())
             expectNoEvents()
         }
     }

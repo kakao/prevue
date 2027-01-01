@@ -12,7 +12,8 @@ function harness(files: PreviewFile[] = [file('a'), file('b')]) {
   const gallery = createGallery({
     loadFiles: () => new Promise(resolve => {
       const { ready, files } = server;
-      lists.push(() => resolve(server.down ? { ready: false, files: [], failure: 'load' } : { ready, files }));
+      lists.push(() => resolve(server.down ? { status: 'loadFailed', files: null }
+        : ready ? { status: 'ready', files } : { status: 'loading', files: null }));
     }),
     askCard: async path => { asked.push(path); if (server.down) throw new Error('down'); return drawn; },
   });
@@ -83,7 +84,7 @@ describe('다시 들어올 때', () => {
     await flush();
     h.gallery.leave();
     await visit(h);
-    expect(h.gallery.getState()).toMatchObject({ ready: false, sections: null, failure: 'load' });
+    expect(h.gallery.getState()).toMatchObject({ status: 'loadFailed', sections: null });
     h.server.down = false;
     h.gallery.filesChanged();
     await h.listed();
@@ -111,7 +112,7 @@ describe('다시 들어올 때', () => {
     h.server.ready = true;
     h.gallery.filesChanged();
     await h.listed();
-    expect(h.gallery.getState().ready).toBe(true);
+    expect(h.gallery.getState().status).toBe('ready');
     expect(h.gallery.cards.get('a').status).toBe('done');
   });
 });

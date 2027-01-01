@@ -38,7 +38,11 @@ class PreviewCatalog @Inject internal constructor(
         fun sameListing(other: Entry?) = other != null && copy(mtimeMs = 0) == other.copy(mtimeMs = 0)
     }
 
-    data class Listing(val index: PreviewIndex?, val failed: Boolean)
+    sealed interface Listing {
+        data object Building : Listing
+        data object Failed : Listing
+        class Ready(val index: PreviewIndex) : Listing
+    }
 
     private enum class Phase { BUILDING, READY, FAILED }
 
@@ -74,11 +78,16 @@ class PreviewCatalog @Inject internal constructor(
 
     fun list(): List<PreviewFile>? = index()?.files
 
-    fun listing(): Listing = catalog.value.let {
-        Listing(if (it.phase == Phase.READY) it.index else null, it.phase == Phase.FAILED)
+    fun listing(): Listing {
+        val snapshot = catalog.value
+        return when (snapshot.phase) {
+            Phase.BUILDING -> Listing.Building
+            Phase.FAILED -> Listing.Failed
+            Phase.READY -> Listing.Ready(snapshot.index)
+        }
     }
 
-    fun index(): PreviewIndex? = listing().index
+    fun index(): PreviewIndex? = (listing() as? Listing.Ready)?.index
 
     fun previewsOf(composable: String): ComposablePreviews? {
         val index = index() ?: return null
