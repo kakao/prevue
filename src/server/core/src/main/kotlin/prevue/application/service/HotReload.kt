@@ -163,7 +163,6 @@ class HotReload @Inject internal constructor(
 
     private fun compileFailed(p: PreviewSpec, batch: StaleCallers.Batch, seen: Map<WatchedId, Long>, save: Save): ReloadResult {
         val c = batch.result
-        save.ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(ws.nowInstant(), batch.files.map { it.location }, c.messages, c.hint))
         val ms = ws.monotonic.elapsedMs(save.t)
         val failed = ReloadResult.CompileFailed(p, c, ws.now.stale, ms, save.by, save.timing, linesOf(batch.files, save), batch.read)
         live.failed(save.ed, failed, recordLast = true)
@@ -189,8 +188,7 @@ class HotReload @Inject internal constructor(
             live.compiling(ed, modules.sourcesOf(files), by)
             val batch = modules.compileWithNew(ed, files)
             if (!batch.result.ok) {
-                val why = StaleReasons.compileFailed(ws.nowInstant(), batch.files.map { it.location }, batch.result.messages, batch.result.hint)
-                ed.update { it.copy(stale = it.stale + (StaleReasons.COMPILE to why), lastCompileFailure = null) }
+                ed.update { it.copy(lastCompileFailure = null) }
                 ed.markCompiled(batch.seen + valuesSeen)
                 return ReloadResult.NothingShown
             }

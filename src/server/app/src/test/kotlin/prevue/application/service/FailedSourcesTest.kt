@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.domain.model.ReloadResult
+import prevue.domain.model.RenderFact
 import prevue.domain.model.SourceChange
 import prevue.domain.model.WaitResult
 import prevue.domain.policy.StaleReasons
@@ -46,6 +47,34 @@ class FailedSourcesTest {
         touch(fx.file)
         assertTrue(watch(fx.file) is ReloadResult.CompileFailed)
         assertTrue(await(fx.file) is WaitResult.CompileFailed)
+    }
+
+    @Test fun `저장 때 함께 빠진 새 파일과 시드 중 시드만 실패로 남겨 재시도한다`() {
+        val uc = opened()
+        val half = fx.previewFile("Half", 1)
+        val built = System.currentTimeMillis() + 10_000
+        other.setLastModified(built + 1_000)
+        fx.compiler.built = mapOf(":app" to built)
+        runBlocking { uc.watchers.noteBehindBuild() }
+        half.setLastModified(built + 2_000)
+        uc.workspace.noteCreated(listOf(half.observedSource().id), emptyList())
+        fx.compiler.broken = setOf(half, other)
+
+        repeat(2) {
+            touch(fx.file)
+            assertTrue(uc.watch(fx.file) is ReloadResult.Rendered)
+            uc.workspace.awaitBoardFilled()
+            val failure = uc.status.read().stale.getValue(StaleReasons.COMPILE)
+            assertEquals(listOf(other.path), failure.files)
+            assertTrue(failure.message!!.text.contains(other.path))
+            assertEquals(RenderFact.UNKNOWN, uc.status.boardSnapshot()!!.assessment.overall.fresh)
+        }
+        assertEquals(listOf(fx.file, other), fx.compiler.compiled.dropLast(1).last())
+        fx.compiler.built = mapOf(":app" to built + 5_000)
+        touch(fx.file)
+        uc.watch(fx.file)
+        assertEquals(listOf(fx.file), fx.compiler.compiled.last())
+        assertNull(uc.status.read().stale[StaleReasons.COMPILE])
     }
 
     @Test fun `고쳐 저장한 파일의 옛 실패로 답하지 않고 새 컴파일을 기다린다`() {

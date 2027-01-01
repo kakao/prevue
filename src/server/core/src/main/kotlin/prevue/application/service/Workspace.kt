@@ -64,9 +64,9 @@ class Workspace(
         store.edit { it.withMiss(round, size) }
     }
 
-    fun noteCreated(created: List<SourceId>, deleted: List<SourceId>) {
+    fun noteCreated(created: List<SourceId>, deleted: List<SourceId>, seeded: Boolean = false) {
         if (created.isEmpty() && deleted.isEmpty()) return
-        store.edit { it.withCreated(created, deleted.toSet()) }
+        store.edit { it.withCreated(created, deleted.toSet(), seeded) }
     }
 
     fun noteStale(reason: String, detail: StaleReason) {
@@ -132,12 +132,19 @@ class WorkspaceEditor internal constructor(
         update { it.copy(newFiles = it.newFiles - done) }
     }
 
-    fun markFailed(files: Collection<SourceId>) { update { it.copy(failedSources = it.failedSources + files) } }
-
-    fun forgetFailed(files: Collection<SourceId>) {
-        val done = files.toSet()
+    fun markFailed(files: Collection<SourceId>, reason: StaleReason) {
         update { state ->
-            if (state.failedSources.none { it in done }) return@update state
+            val failure = reason.copy(missesSave = files.any(state.seedFiles::contains))
+            state.copy(failedSources = state.failedSources + files, stale = state.stale + (StaleReasons.COMPILE to failure))
+        }
+    }
+
+    fun resolveSources(files: Collection<SourceId>) {
+        if (files.isEmpty()) return
+        val done = files.toSet()
+        update {
+            val state = it.copy(newFiles = it.newFiles - done, seedFiles = it.seedFiles - done)
+            if (state.failedSources.none { file -> file in done }) return@update state
             val next = state.withoutFailed(done)
             if (next.failedSources.isEmpty()) next.copy(stale = next.stale - StaleReasons.COMPILE) else next
         }

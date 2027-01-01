@@ -60,7 +60,7 @@ class Watchers @Inject internal constructor(
                 System.err.println("[prevue] 빌드 뒤에 바뀐 소스가 ${behind.size}개라 함께 싣지 않는다 — 부르는 쪽이 저장될 때 실린다")
                 return
             }
-            note(behind, emptyList())
+            note(behind, emptyList(), seeded = true)
             if (behind.isNotEmpty()) System.err.println("[prevue] 빌드 뒤에 바뀐 소스 ${behind.size}개를 다음 컴파일에 함께 싣는다")
         } catch (e: CancellationException) {
             throw e
@@ -80,7 +80,7 @@ class Watchers @Inject internal constructor(
     private fun removedSources(change: SourceChange): List<SourceId> =
         change.deleted.map { it.id }.distinct().filter { sourceFiles.modifiedAt(it) == null }
 
-    private fun note(created: List<SourceId>, deleted: List<SourceId>) = ws.noteCreated(created, deleted)
+    private fun note(created: List<SourceId>, deleted: List<SourceId>, seeded: Boolean = false) = ws.noteCreated(created, deleted, seeded)
 
     suspend fun indexPreviewFiles(change: SourceChange? = null) {
         if (change == null) catalog.build() else catalog.update(
