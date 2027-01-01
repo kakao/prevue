@@ -168,13 +168,15 @@ class BrowserEndpointTest {
         }
     }
 
-    @Test fun `재시작 뒤 목록이 재요청을 막지 않고 빌드 전에 누락된 장만 다시 그린다`() {
+    @Test fun `산출물 저장이 실패해도 재시작 뒤 빌드 전에 누락된 장만 다시 그린다`() {
         Fixture(previews = 3).use { own ->
             val (port, graph) = own.served { own.graph(clock = SystemClocks.wall, hooks = it) }
             own.renderer.asideFailureKind = FailureKind.NOT_FOUND
             own.renderer.asideFails = "클래스 없음"
             own.renderer.asideFailsIf = { it.functionName == "Card1" }
+            own.renderer.writeThrows = "Card1@gallery" to IOException("viewinfo 쓰기 실패")
             val body = card(own.file.path, port).second as Map<*, *>
+            assertNull(own.renderer.writeThrows)
             assertEquals(listOf("Card0", "Card2"), front(body).map { it["name"] })
             assertEquals("클래스 없음", body["failure"])
             graph.entryPoints.stopInputs()
