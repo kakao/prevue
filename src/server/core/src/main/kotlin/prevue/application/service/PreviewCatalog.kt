@@ -6,8 +6,8 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.getAndUpdate
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import prevue.domain.model.ComposableDefinition
 import prevue.domain.model.ComposablePreview
 import prevue.domain.model.ComposablePreviews
@@ -57,6 +57,7 @@ class PreviewCatalog @Inject internal constructor(
     }
 
     private val catalog = MutableStateFlow(Catalog())
+    private val writer = Mutex()
 
     fun findSource(path: String): SourceFile? = sources.find(path)?.let(sources::source)
 
@@ -91,31 +92,39 @@ class PreviewCatalog @Inject internal constructor(
     internal suspend fun build() {
         for (f in sources.sourceFiles()) {
             currentCoroutineContext().ensureActive()
-            scan(f)
+            writer.withLock { scan(f) }
         }
-        catalog.update { Catalog(it.byFile, ready = true) }
+        writer.withLock { catalog.value = Catalog(catalog.value.byFile, ready = true) }
         ws.emit(WorkspaceEvent.PreviewFilesChanged)
     }
 
-    internal fun update(changed: List<SourceId>, deleted: List<SourceId>) {
+    internal suspend fun update(changed: List<SourceId>, deleted: List<SourceId>) {
         var hit = false
-        for (f in deleted) hit = put(f, null) or hit
-        for (f in changed) hit = scan(sources.source(f)) or hit
-        if (hit && catalog.value.ready) ws.emit(WorkspaceEvent.PreviewFilesChanged)
+        for (f in deleted) hit = writer.withLock { put(f, null) } or hit
+        for (f in changed) hit = writer.withLock { scan(sources.source(f)) } or hit
+        if (hit) ws.emit(WorkspaceEvent.PreviewFilesChanged)
+    }
+
+    internal suspend fun recordOpened(file: SourceFile, previews: List<PreviewSpec>) {
+        val changed = writer.withLock {
+            val listed = catalog.value.byFile[file.id]?.fqns
+            if (previews.all { listed?.get(it.functionName) == it.fqn }) return
+            runCatchingCancellable { scan(file) }
+                .getOrElse { e -> System.err.println("[prevue] ${file.name}의 프리뷰 목록을 갱신하지 못했다: $e"); false }
+        }
+        if (changed) ws.emit(WorkspaceEvent.PreviewFilesChanged)
     }
 
     private fun scan(file: SourceFile): Boolean =
         put(file.id, if (file.kotlin && file.hosted) read(file) else null)
 
     private fun put(c: SourceId, entry: Entry?): Boolean {
-        val old = catalog.getAndUpdate {
-            when {
-                it.byFile[c] == entry -> it
-                entry == null -> Catalog(it.byFile - c, it.ready)
-                else -> Catalog(it.byFile + (c to entry), it.ready)
-            }
-        }.byFile[c]
-        return if (old == null) entry != null else !old.sameListing(entry)
+        val current = catalog.value
+        val old = current.byFile[c]
+        if (old == entry) return false
+        val files = if (entry == null) current.byFile - c else current.byFile + (c to entry)
+        catalog.value = Catalog(files, current.ready)
+        return current.ready && (old == null || !old.sameListing(entry))
     }
 
     private fun read(f: SourceFile): Entry? {
