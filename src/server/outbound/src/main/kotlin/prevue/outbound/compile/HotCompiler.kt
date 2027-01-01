@@ -110,11 +110,14 @@ internal class HotCompiler(
         val literals = if (liveLiterals(u)) runCatchingCancellable { LiveLiteralTables.read(u.dir, files, since) }
             .onFailure { System.err.println("[prevue] live literal 표를 읽지 못했다 — 이 저장들은 컴파일로 간다: $it") }.getOrDefault(emptyList()) else emptyList()
         publish(u)
-        u.sources += seen.mapValues { (path, hash) -> if (File(path).sourceFingerprint() == hash) hash else "" }
+        u.sources += stableInputs(seen)
         u.at = startedAt
         saveKept()
         r.copy(literals = literals)
     }
+
+    private fun stableInputs(before: Map<String, String>): Map<String, String> =
+        before.mapValues { (path, hash) -> if (File(path).sourceFingerprint() == hash) hash else "" }
 
     private fun keepModuleIndex(u: Module, files: List<File>) {
         val dir = File(u.dir, "META-INF")

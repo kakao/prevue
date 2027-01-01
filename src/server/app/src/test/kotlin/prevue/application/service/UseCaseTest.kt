@@ -2,6 +2,7 @@ package prevue.application.service
 
 import prevue.application.service.HotReload.Companion.reloadAnswer
 import prevue.domain.model.BuildOutput
+import prevue.domain.policy.StaleReasons
 import prevue.server.fake.observedSource
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
