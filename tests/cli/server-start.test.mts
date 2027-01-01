@@ -71,7 +71,7 @@ async function setup(t: TestContext) {
   for (const dir of [servers, platform, join(jdk, 'bin')]) mkdirSync(dir, { recursive: true, mode: 0o700 });
   writeFileSync(join(platform, 'android.jar'), '');
   writeFileSync(java, '#!/bin/sh\nexec "$TEST_NODE" "$TEST_JAVA" "$0" "$@"\n', { mode: 0o755 });
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     HOME: home,
     PREVUE_HOME: home,
@@ -175,7 +175,7 @@ test('missing and unsupported JDKs stop before the preparation viewer or server 
 });
 
 test('a live server recorded with a leading zero blocks another launch without being signalled', async (t) => {
-  const { home, port, servers, run, input } = await setup(t);
+  const { home, port, servers, run, input, env, options } = await setup(t);
   const original = '0' + port;
   const child = spawn(
     process.execPath,
@@ -193,6 +193,14 @@ test('a live server recorded with a leading zero blocks another launch without b
   const start = { command: 'start', arguments: input, port: original };
   const result = run([join(plugin, 'runtime/launcher/worker.js'), JSON.stringify(start)], 3);
   assert.equal(result.networkBlocked, true);
+  env.PREVUE_PORT = original;
+  for (const target of [{ plugin }, options]) {
+    const answer = run(argv('start', input, target), 3);
+    assert.equal(answer.networkBlocked, true);
+    assert.equal(answer.port, port);
+    assert.equal(answer.exitCode, 3);
+  }
+  assert.equal(existsSync(join(servers, `server-${port}.pid`)), false);
   assert.equal(Number(read(pid)), child.pid);
   assert.deepEqual(scan(servers), [[original, 'server']]);
 });
