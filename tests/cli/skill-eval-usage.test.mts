@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { claude, claudeReport, codex, measure, table } from '../../tools/skill-eval-usage.mts';
-import { grade, save } from '../../tools/skill-eval-common.mts';
+import { grade, root, save } from '../../tools/skill-eval-common.mts';
 import { parse } from '../../tools/skill-eval-codex.mts';
 import type { Data } from '../../tools/skill-eval-format.mts';
 
@@ -150,6 +151,41 @@ test('grading workspace files requires a workspace and reads the requested file'
   assert.equal(grade(g, trace)?.pass, false);
   assert.equal(grade(g, { ...trace, workspace })?.pass, true);
   assert.equal(grade({ ...g, match: 'contains' }, { ...trace, workspace })?.pass, false);
+  for (const path of ['app', 'app/missing.kt']) {
+    assert.deepEqual(grade({ ...g, target: { ...g.target, path } }, { ...trace, workspace }), {
+      grader: g.name, pass: false, why: '모르는 파일 채점 ' + path,
+    });
+  }
+});
+test('Claude only removes temporary evaluation trees with a regular trace and a sealed directory', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'prevue-eval-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const temp = join(dir, 'tmp');
+  const result = join(dir, 'result.json');
+  const traces = join(dir, 'traces');
+  const names = ['e-valid', 'e-file', 'e-link', 'e-directory', 'e-trace-link', 'unrelated', 'e-outside'];
+  const runs = names.map((name) => {
+    const base = join(name === 'e-outside' ? dir : temp, name);
+    mkdirSync(join(base, 'logs'), { recursive: true });
+    const sealed = join(base, 'sealed');
+    if (name === 'e-file') writeFileSync(sealed, 'keep');
+    else if (name === 'e-link') symlinkSync(dir, sealed);
+    else mkdirSync(sealed);
+    const tracePath = join(base, 'logs/trace.jsonl');
+    if (name === 'e-directory') mkdirSync(tracePath);
+    else if (name === 'e-trace-link') symlinkSync(result, tracePath);
+    else writeFileSync(tracePath, trace);
+    return { passed: true, tracePath };
+  });
+  save(result, { cases: [{ name: 'a', arms: { with: runs } }] });
+  execFileSync(process.execPath, [join(root, 'tools/skill-eval-usage.mts'), 'claude', result, traces], {
+    env: { ...process.env, TMPDIR: temp },
+  });
+  for (const [i, name] of names.entries()) {
+    assert.equal(existsSync(runs[i].tracePath), name !== 'e-valid', name);
+    const copied = existsSync(join(traces, 'a', i + 1 + '.jsonl'));
+    assert.equal(copied, !['e-directory', 'e-trace-link'].includes(name), name);
+  }
 });
 test('Claude keeps failed traces across runs while omitting passing runs', (t) => {
   t.mock.method(console, 'log', () => {});

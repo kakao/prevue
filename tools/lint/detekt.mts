@@ -70,7 +70,7 @@ export function detektHint(output: string, offline: boolean) {
 
 const report = (path: string) => reportFindings(readFileSync(path, 'utf8'));
 
-export function detektFindings(config: string, online: boolean): Finding[] {
+export async function detektFindings(config: string, online: boolean): Promise<Finding[]> {
   const main = mainReports();
   const tests = testReports();
   const planted = reportPath('core', 'layerSeeds');
@@ -99,7 +99,7 @@ export function detektFindings(config: string, online: boolean): Finding[] {
     ...main.flatMap(report),
     ...tests.flatMap(report).filter(f => testRules.includes(f.source) || Object.hasOwn(names, f.source)),
     ...report(logic).filter(f => sourceRules.includes(f.source)),
-    ...serverViolations(graph),
+    ...await serverViolations(graph),
   ];
   checkNoStraySeeds(found);
   const seeded = report(planted).filter(f => layerPattern.test(f.source) || sourceRules.includes(f.source));

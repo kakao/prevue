@@ -4,7 +4,7 @@ import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wri
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { zipSync } from 'fflate';
+import JSZip from 'jszip';
 import { parse as yaml } from 'yaml';
 import { causes, excerpt, verdict, wait } from '../../tools/ci_wait.mts';
 import { decide, initial, parse, status, template } from '../../tools/implement_progress.mts';
@@ -320,6 +320,7 @@ test('integration jobs partition the declared classes and reject missing, duplic
   for (const config of [
     'a: *\nb: *',
     'a: CIntegrationTest\nb: *',
+    'a: XIntegrationTest: Typo\nb: *',
     'a: XIntegrationTest XIntegrationTest\nb: *',
     'a: *',
   ]) {
@@ -361,17 +362,26 @@ test('XML summaries reject missing or skipped results and verify what Compose ac
   assert.throws(() => suite('<testsuite>'));
 });
 
-test('archives compare file contents independently of compression and directory entries', (t) => {
+test('archives verify CRC and compare file contents independently of compression and directory entries', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'jar-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const a = join(dir, 'a'),
     b = join(dir, 'b');
   const x = Buffer.from('abc'.repeat(100));
-  writeFileSync(a, zipSync({ 'a/': {}, x }, { level: 0 }));
-  writeFileSync(b, zipSync({ x }));
-  assert.deepEqual(differences(a, b), []);
-  writeFileSync(b, zipSync({ x: Buffer.from('z'), y: x }));
-  assert.deepEqual(differences(a, b), ['x content', 'y only-right']);
+  const left = new JSZip().file('x', x);
+  left.folder('a');
+  writeFileSync(a, await left.generateAsync({ type: 'nodebuffer' }));
+  const right = new JSZip().file('x', x);
+  const bytes = await right.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+  writeFileSync(b, bytes);
+  assert.deepEqual(await differences(a, b), []);
+  const central = bytes.indexOf('PK\x01\x02');
+  assert.ok(central > 0);
+  bytes[central + 16] ^= 1;
+  writeFileSync(b, bytes);
+  await assert.rejects(differences(a, b), /CRC32/);
+  writeFileSync(b, await right.file('x', 'z').file('y', x).generateAsync({ type: 'nodebuffer' }));
+  assert.deepEqual(await differences(a, b), ['x content', 'y only-right']);
 });
 
 test('download retry is limited to one transient failure', (t) => {

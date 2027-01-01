@@ -4,8 +4,8 @@ import { SaxesParser } from 'saxes';
 export function shardTests(config: string, shard: string, count: number, source: string) {
   const shards = new Map<string, string[]>();
   for (const line of config.trim().split('\n')) {
-    const [key, value] = line.split(':').map((part) => part.trim());
-    if (!value || shards.has(key)) throw Error('Invalid shard: ' + line);
+    const [key, value, extra] = line.split(':').map((part) => part.trim());
+    if (!key || !value || extra !== undefined || shards.has(key)) throw Error('Invalid shard: ' + line);
     shards.set(key, value.split(/\s+/));
   }
   const rest = [...shards].filter(([, classes]) => classes.length === 1 && classes[0] === '*');

@@ -44,6 +44,35 @@ test('node 없음과 버전 조회 실패를 구분한다', t => {
   assert.match(check([node(root, 'bad')]).stderr, /판을 말하지 못한다/);
 });
 
+test('응답이 멈춘 후보마다 한 번만 기다리고 다음 설치본을 안내한다', t => {
+  const root = temp(t);
+  const script = join(root, 'tools/lint/node_version.sh');
+  mkdirSync(join(root, 'tools/lint'), {recursive:true});
+  writeFileSync(join(root, '.node-version'), pin + '\n');
+  const source = readFileSync('tools/lint/node_version.sh', 'utf8');
+  writeFileSync(script, source.replace('/bin/sleep 10 ', '/bin/sleep 0.6 '));
+  const stalled = ["first one's", 'second'].map(name => {
+    const folder = node(root, name);
+    writeFileSync(join(folder, 'node'), `#!/bin/sh
+echo "$0" >> "$LOG"
+echo v${pin}
+trap '' TERM
+/bin/sleep 6
+`);
+    return folder;
+  });
+  const log = join(root, 'attempts');
+  const good = node(root, 'good', pin);
+  const result = spawnSync('/bin/sh', [script], {
+    encoding:'utf8', env: {...process.env, PATH:[...stalled, good].join(':'), LOG:log}, timeout:5000,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /판을 말하지 못한다/);
+  assert.ok(result.stderr.includes(good), result.stderr);
+  assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n'), stalled.map(folder => join(folder, 'node')));
+});
+
 test('뒤쪽 경로의 설치본으로 재실행할 수 있는 인용된 명령을 안내한다', t => {
   const root = temp(t);
   const folders = [node(root, 'old', '20.9.0'), node(root, "new one's", pin)];

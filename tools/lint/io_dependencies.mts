@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { unzipSync } from 'fflate';
+import { entries } from '../jar-entries.mts';
 import ts from 'typescript';
 import type { Finding } from './findings.mts';
 
@@ -38,10 +38,10 @@ export function surfaceErrors(entries: string[]) {
     .map(name => 'Core 공개 범위 밖의 클래스 ' + name);
 }
 
-export function serverViolations(file: string): Finding[] {
+export async function serverViolations(file: string): Promise<Finding[]> {
   const { graph, surface } = JSON.parse(readFileSync(file, 'utf8'));
-  const entries = Object.keys(unzipSync(readFileSync(surface)));
-  return [...graphErrors(graph), ...surfaceErrors(entries).map(advice =>
+  const names = [...(await entries(surface)).keys()];
+  return [...graphErrors(graph), ...surfaceErrors(names).map(advice =>
     ({path: 'src/server/core/build.gradle.kts', line: 1, rule: 'layer/api-surface', advice}))];
 }
 

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 import { buildSync } from 'esbuild';
@@ -100,9 +100,12 @@ export function bake(source: string, plugin: string, manifest: string) {
   mkdirSync(join(runtime, 'contract'));
   copyFileSync(join(root, 'src/contract/commands.json'), join(runtime, 'contract/commands.json'));
   const generator = join(source, 'tools/gen-agents.sh');
-  if (existsSync(generator) && existsSync(join(source, 'src/mcp/help'))) {
+  const sourceHelp = ['src/mcp/help', 'src/clients/mcp/help']
+    .map((path) => join(source, path))
+    .find((path) => statSync(path, { throwIfNoEntry: false })?.isDirectory());
+  if (sourceHelp && statSync(generator, { throwIfNoEntry: false })?.isFile()) {
     execFileSync('sh', [generator, '--product', resolve(plugin, 'skills')]);
-    cpSync(join(source, 'src/mcp/help'), join(runtime, 'help'), { recursive: true });
+    cpSync(sourceHelp, join(runtime, 'help'), { recursive: true });
   } else {
     const product = existsSync(join(source, 'plugin')) ? join(source, 'plugin') : source;
     const { skills } = load(manifest);
@@ -200,9 +203,10 @@ export function grade(g: Grader, trace: Trace): Grade | undefined {
     const target = g.target ?? 'last_message';
     let text: string;
     if (typeof target === 'object' && target.path !== callsLog) {
-      if (!trace.workspace || !existsSync(join(trace.workspace, target.path)))
+      const file = trace.workspace && join(trace.workspace, target.path);
+      if (!file || !statSync(file, { throwIfNoEntry: false })?.isFile())
         return result(false, '모르는 파일 채점 ' + target.path);
-      text = read(join(trace.workspace, target.path));
+      text = read(file);
     } else if (typeof target === 'object' || target === 'prevue_log') text = trace.prevue_log || '';
     else text = target === 'last_message' ? trace.last_message : json(trace.events);
     const n = text.match(new RegExp(g.pattern || '', 'gm'))?.length ?? 0;

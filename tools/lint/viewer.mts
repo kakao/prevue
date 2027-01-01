@@ -5,7 +5,7 @@ import type { Finding } from './findings.mts';
 const repo = resolve(import.meta.dirname, '../..');
 const viewer = join(repo, 'src/clients/viewer/lint');
 export const packages = ['typescript', 'stylelint', 'eslint', 'typescript-eslint', 'postcss', 'postcss-html',
-  'steiger', '@feature-sliced/filesystem', '@eslint-community/eslint-utils', 'saxes', 'fflate'];
+  'steiger', '@feature-sliced/filesystem', '@eslint-community/eslint-utils', 'saxes', 'jszip'];
 
 function installed(folder: string) {
   try {

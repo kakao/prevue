@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -152,6 +152,27 @@ test('every plugin carries the evaluation worker and registers MCP only for conn
   }
   c.clean();
   assert.ok(!existsSync(join(tmp, 'plugins/cache/prevue-eval')));
+});
+test('Codex takes skills and help from legacy checkout sources ahead of a stale plugin', (t) => {
+  const tmp = scratch(t);
+  const source = join(tmp, 'checkout');
+  const plugin = join(tmp, 'codex/market/prevue');
+  for (const dir of [
+    'tools',
+    'skills-src/prevue',
+    'src/clients/mcp/help',
+    'plugin/skills/codex/prevue',
+    'plugin/runtime/help',
+  ]) mkdirSync(join(source, dir), { recursive: true });
+  copyFileSync(join(root, 'tools/gen-agents.sh'), join(source, 'tools/gen-agents.sh'));
+  save(join(source, 'plugin/.codex-plugin/plugin.json'), { version: '0.28.0', skills: './skills/codex/' });
+  writeFileSync(join(source, 'skills-src/prevue/SKILL.md'), 'checkout skill');
+  writeFileSync(join(source, 'src/clients/mcp/help/index.txt'), 'checkout help');
+  writeFileSync(join(source, 'plugin/skills/codex/prevue/SKILL.md'), 'stale skill');
+  writeFileSync(join(source, 'plugin/runtime/help/index.txt'), 'stale help');
+  codex.codexAgent(join(tmp, 'codex'), tmp).assemble(source, false);
+  assert.match(read(join(plugin, 'skills/codex/prevue/SKILL.md')), /checkout skill/);
+  assert.equal(read(join(plugin, 'runtime/help/index.txt')), 'checkout help');
 });
 test('global agy MCP plugins and disabled installs stop evaluation before the first case', async (t) => {
   const tmp = scratch(t);

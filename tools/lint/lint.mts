@@ -32,7 +32,7 @@ async function main() {
     ...emptyIncludes(config, kotlinFiles(roots), kotlinFiles(testRoots)),
   ];
   const baselines = baselineFiles.map(info => readBaseline(readFileSync(info.file, 'utf8'), info));
-  const detekt = detektFindings(config, values.online);
+  const detekt = await detektFindings(config, values.online);
   findings.push(...baselines.reduce((all, limits) => applyBaseline(all, limits), detekt), ...await comments(base));
   for (const f of findings.sort((a,b) => a.path.localeCompare(b.path) || a.line - b.line || a.rule.localeCompare(b.rule))) {
     console.log(`${f.path}:${f.line}  ${f.rule}  ${f.advice}`);

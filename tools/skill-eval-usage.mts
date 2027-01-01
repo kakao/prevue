@@ -2,15 +2,16 @@ import { json, records, type Data, type Event } from './skill-eval-format.mts';
 import {
   chmodSync,
   copyFileSync,
-  existsSync,
   lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { tools } from '../src/mcp/src/tools.ts';
 
@@ -233,6 +234,17 @@ function unseal(dir: string) {
   chmodSync(dir, 0o700);
   for (const child of readdirSync(dir, { withFileTypes: true })) if (child.isDirectory()) unseal(join(dir, child.name));
 }
+function removeClaudeWorkspace(trace: string) {
+  const logs = dirname(trace);
+  const root = dirname(logs);
+  if (!isAbsolute(root) || !basename(root).startsWith('e-')) return;
+  if (!lstatSync(root).isDirectory() || !lstatSync(logs).isDirectory()) return;
+  if (!lstatSync(join(root, 'sealed'), { throwIfNoEntry: false })?.isDirectory()) return;
+  const dir = realpathSync(root);
+  if (!dir.startsWith(realpathSync(tmpdir()) + sep)) return;
+  unseal(dir);
+  rmSync(dir, { recursive: true, force: true });
+}
 export function claudeReport(result: string, traces: string) {
   const agg = JSON.parse(readFileSync(result, 'utf8'));
   const rows: (Row & { run: number; pass: boolean })[] = [];
@@ -243,17 +255,13 @@ export function claudeReport(result: string, traces: string) {
       const path = run.tracePath;
       let detail = null;
       i++;
-      if (path && existsSync(path)) {
+      if (typeof path === 'string' && lstatSync(path, { throwIfNoEntry: false })?.isFile()) {
         const dest = join(traces, c.name, i + '.jsonl');
         mkdirSync(dirname(dest), { recursive: true });
         copyFileSync(path, dest);
         detail = claude(readFileSync(dest, 'utf8'));
         detail.cost = run.costUsd ?? detail.cost;
-        const root = dirname(dirname(path));
-        if (basename(root).startsWith('e-') && existsSync(join(root, 'sealed'))) {
-          unseal(root);
-          rmSync(root, { recursive: true, force: true });
-        }
+        removeClaudeWorkspace(path);
       }
       rows.push({ case: c.name, run: i, pass: !!run.passed, seconds: run.durationSeconds ?? 0, detail });
     }

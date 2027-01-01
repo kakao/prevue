@@ -19,7 +19,18 @@ quote() {
 }
 
 version() {
-  v="$("$1" --version </dev/null 2>/dev/null)" || return 1
+  v=$(/bin/bash -c '
+    set -m
+    "$1" --version </dev/null &
+    probe=$!
+    (/bin/sleep 10 && kill -KILL -- "-$probe") >/dev/null &
+    timer=$!
+    wait "$probe"
+    result=$?
+    kill -KILL -- "-$timer"
+    wait "$timer"
+    exit "$result"
+  ' sh "$1" 2>/dev/null) || return 1
   v=${v#v}
   [ -n "$v" ]
 }
@@ -38,6 +49,7 @@ exec >&2
 printf '%s — %s.x 가 필요하다(.node-version 는 %s)\n' "$why" "$major" "$pin"
 IFS=:
 for dir in $PATH; do
+  [ "$dir/node" != "$current" ] || continue
   [ -n "$dir" ] && [ -f "$dir/node" ] && [ -x "$dir/node" ] && version "$dir/node" && [ "${v%%.*}" = "$major" ] || continue
   if [ "$#" -gt 0 ]; then
     printf '깔린 %s 로 다시 돌린다: ' "$v"
