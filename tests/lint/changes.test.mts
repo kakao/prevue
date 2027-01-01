@@ -76,7 +76,7 @@ test('소스와 테스트 범위를 구분하고 번들, 생성 타입, 자원�
   assert.equal(kindOf(kt), 'kotlin');
   assert.equal(kindOf(ktTest), 'kotlin-test');
   for (const path of [viewer+'a.tsx', 'src/clients/viewer/stories/a.stories.tsx', 'src/clients/viewer/lint/a.mjs']) assert.equal(kindOf(path), 'viewer');
-  for (const path of ['plugin/bin/prevue-mcp', entry, 'tools/stop-worktree.py']) assert.equal(kindOf(path), 'shell');
+  for (const path of ['plugin/bin/prevue-mcp', entry, 'tools/stop-worktree.sh']) assert.equal(kindOf(path), 'shell');
   for (const path of ['tools/dev_client.mts','tools/setup-offline.mts','tools/fixture-warmup.mts','tools/stop-worktree.mts',
     'src/clients/agent/src/main.ts','src/mcp/src/a.ts',launcher]) assert.equal(kindOf(path), 'typescript');
   for (const path of ['tests/lint/layer/prevue/A.kt','src/clients/viewer/node_modules/x/a.js',viewer+'a.d.ts',

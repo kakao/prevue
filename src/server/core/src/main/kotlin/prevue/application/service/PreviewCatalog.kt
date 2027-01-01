@@ -38,7 +38,15 @@ class PreviewCatalog @Inject internal constructor(
         fun sameListing(other: Entry?) = other != null && copy(mtimeMs = 0) == other.copy(mtimeMs = 0)
     }
 
-    private class Catalog(val byFile: Map<SourceId, Entry> = emptyMap(), val ready: Boolean = false) {
+    sealed interface Listing {
+        data object Building : Listing
+        data object Failed : Listing
+        class Ready(val index: PreviewIndex) : Listing
+    }
+
+    private enum class Phase { BUILDING, READY, FAILED }
+
+    private class Catalog(val byFile: Map<SourceId, Entry> = emptyMap(), val phase: Phase = Phase.BUILDING) {
         val index: PreviewIndex by lazy {
             val composables = definitions(Entry::composables)
             val inner = definitions(Entry::innerComposables) - composables.keys
@@ -71,7 +79,16 @@ class PreviewCatalog @Inject internal constructor(
 
     fun list(): List<PreviewFile>? = index()?.files
 
-    fun index(): PreviewIndex? = catalog.value.takeIf { it.ready }?.index
+    fun listing(): Listing {
+        val snapshot = catalog.value
+        return when (snapshot.phase) {
+            Phase.BUILDING -> Listing.Building
+            Phase.FAILED -> Listing.Failed
+            Phase.READY -> Listing.Ready(snapshot.index)
+        }
+    }
+
+    fun index(): PreviewIndex? = (listing() as? Listing.Ready)?.index
 
     fun previewsOf(composable: String): ComposablePreviews? {
         val index = index() ?: return null
@@ -90,12 +107,19 @@ class PreviewCatalog @Inject internal constructor(
     }
 
     internal suspend fun build() {
-        for (f in sources.sourceFiles()) {
+        val result = runCatchingCancellable {
+            for (f in sources.sourceFiles()) {
+                currentCoroutineContext().ensureActive()
+                writer.withLock { scan(f) }
+            }
             currentCoroutineContext().ensureActive()
-            writer.withLock { scan(f) }
+            writer.withLock {
+                catalog.value = Catalog(catalog.value.byFile, Phase.READY).also { it.index }
+            }
         }
-        writer.withLock { catalog.value = Catalog(catalog.value.byFile, ready = true) }
+        if (result.isFailure) writer.withLock { catalog.value = Catalog(catalog.value.byFile, Phase.FAILED) }
         ws.emit(WorkspaceEvent.PreviewFilesChanged)
+        result.getOrThrow()
     }
 
     internal suspend fun update(changed: List<SourceId>, deleted: List<SourceId>) {
@@ -127,8 +151,8 @@ class PreviewCatalog @Inject internal constructor(
         val old = current.byFile[c]
         if (old == entry) return false
         val files = if (entry == null) current.byFile - c else current.byFile + (c to entry)
-        catalog.value = Catalog(files, current.ready)
-        return current.ready && (old == null || !old.sameListing(entry))
+        catalog.value = Catalog(files, current.phase)
+        return current.phase == Phase.READY && (old == null || !old.sameListing(entry))
     }
 
     private fun read(f: SourceFile, opened: Boolean): Entry? {

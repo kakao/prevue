@@ -1,6 +1,9 @@
 package prevue.application.service
 
 import prevue.server.fake.observedSource
+import kotlinx.coroutines.CancellationException
+import prevue.application.port.PreviewRepository
+import prevue.outbound.source.SourcePreviewRepository
 import app.cash.turbine.test
 import java.io.File
 import kotlinx.coroutines.CoroutineStart
@@ -13,8 +16,6 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import prevue.server.fake.Fixture
 import prevue.server.fake.TestGraph
-import prevue.application.port.PreviewRepository
-import prevue.outbound.source.SourcePreviewRepository
 import prevue.inbound.http.controller.browser.previewFilesJson
 import prevue.inbound.http.controller.http.mapper.toJson
 import prevue.domain.model.ComposableOrigin
@@ -34,6 +35,34 @@ class PreviewCatalogTest {
     private fun names() = uc.catalog.list()!!.map { it.file.name }.sorted()
     private fun change(changed: List<File> = emptyList(), created: List<File> = emptyList(), deleted: List<File> = emptyList()) =
         runBlocking { uc.watchers.indexPreviewFiles(SourceChange(changed.map(File::observedSource), 0, 0, 0, created.map(File::observedSource), deleted.map(File::observedSource))) }
+
+    private fun failingOutline(cause: Throwable) = object : PreviewRepository by SourcePreviewRepository(fx.spec.classPath) {
+        override fun outline(text: String, functions: Collection<String>): Nothing = throw cause
+    }
+
+    @Test fun `첫 색인 실패를 알리고 이후의 파일 변경으로 실패가 지워지지 않는다`() = runBlocking {
+        val failure = IllegalStateException("broken")
+        val graph = fx.graph(previews = failingOutline(failure))
+        graph.workspace.events.filter { it == WorkspaceEvent.PreviewFilesChanged }.test {
+            assertSame(failure, runCatching { graph.watchers.indexPreviewFiles() }.exceptionOrNull())
+            awaitItem()
+            assertEquals(PreviewCatalog.Listing.Failed, graph.catalog.listing())
+            val other = fx.previewFile("Other").apply { writeText("package demo") }
+            graph.watchers.indexPreviewFiles(SourceChange(listOf(other.observedSource()), 0, 0, 0))
+            assertEquals(PreviewCatalog.Listing.Failed, graph.catalog.listing())
+            expectNoEvents()
+        }
+    }
+
+    @Test fun `종료로 취소된 색인은 실패를 알리지 않는다`() = runBlocking {
+        val cancellation = CancellationException()
+        val graph = fx.graph(previews = failingOutline(cancellation))
+        graph.workspace.events.filter { it == WorkspaceEvent.PreviewFilesChanged }.test {
+            assertSame(cancellation, runCatching { graph.watchers.indexPreviewFiles() }.exceptionOrNull())
+            assertEquals(PreviewCatalog.Listing.Building, graph.catalog.listing())
+            expectNoEvents()
+        }
+    }
 
     @Test fun `처음 훑으면 프리뷰가 있는 파일만 함수와 함께 실린다`() {
         assertNull(uc.catalog.list())
@@ -203,7 +232,7 @@ class PreviewCatalogTest {
         assertEquals(listOf("DetailScreen"), calls("Detail.kt")["DetailPreview"])
         assertEquals(emptyList<Any>(), uc.catalog.previewsOf("AddBar")!!.definitions)
         @Suppress("UNCHECKED_CAST")
-        val sent = previewFilesJson(index, fx.srcRoot.path)["composables"] as List<Map<String, Any?>>
+        val sent = previewFilesJson(uc.catalog.listing(), fx.srcRoot.path)["composables"] as List<Map<String, Any?>>
         assertEquals(listOf(":app", ":lib"), sent.filter { it["name"] in setOf("AddBar", "Chip") }.map { it["module"] as String }.sorted())
     }
 

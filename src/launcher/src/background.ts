@@ -65,6 +65,22 @@ export function refuse(record: string, following?: Data) {
   return active ? answer('Preparing', active, following) : null;
 }
 
+export async function foreground(record: string, command: string, file: string, run: () => Promise<Result>): Promise<Result> {
+  mkdirSync(dirname(record), { recursive: true });
+  const data = { command, started: Date.now() / 1000, pid: process.pid, file };
+  try {
+    writeFileSync(record, JSON.stringify(data), { flag: 'wx', mode: 0o600 });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    return answer('Preparing', info(record) ?? { command });
+  }
+  try {
+    return await run();
+  } finally {
+    if (info(record)?.pid === process.pid) drop(record);
+  }
+}
+
 export function start(
   record: string, log: string, runs: string, command: string, root: string, file: string,
   argv: string[], home: string, following?: Data,

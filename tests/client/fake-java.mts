@@ -5,7 +5,7 @@ import { secret, sign, write } from '../../src/launcher/src/auth.ts';
 
 const port = Number(process.argv[process.argv.indexOf('--port') + 1]);
 const folder = process.env.PREVUE_SESSION!;
-const key = secret(join(folder, 'cli'));
+const key = secret(join(folder, 'agent'));
 const pending = new Set<string>();
 
 setTimeout(() => process.exit(1), 30000).unref();
@@ -30,8 +30,9 @@ createServer(async (request, response) => {
     response.writeHead(401).end();
     return;
   }
+  const shutdown = request.method === 'POST' && request.url === '/shutdown';
   const data =
-    request.method === 'GET' && request.url === '/status'
+    shutdown ? { ok: true } : request.method === 'GET' && request.url === '/status'
       ? { ok: true, exitCode: 0, pid: process.pid }
       : request.method === 'POST' && request.url === '/show'
       ? {
@@ -47,5 +48,8 @@ createServer(async (request, response) => {
   const body = Buffer.from(JSON.stringify(data));
   response.statusCode = data ? 200 : 404;
   response.setHeader('X-Prevue-Reply', sign(key, ['response', challenge, response.statusCode, ''].join('\n'), body));
-  response.end(body);
+  if (shutdown && JSON.parse(input.toString()).restart) write(join(folder, 'restart'), 'restart');
+  response.end(body, () => {
+    if (shutdown) process.exit(0);
+  });
 }).listen(port, '127.0.0.1');
