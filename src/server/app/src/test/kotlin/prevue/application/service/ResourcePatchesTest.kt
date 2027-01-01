@@ -373,6 +373,20 @@ class ResourcePatchesTest {
         return ResourcePatches(values, sources, clock).also { it.rememberValues(); sources.left = reads }
     }
 
+    @Test fun `삭제가 확정된 경로에 다시 만든 파일은 이전 값을 기준으로 덮어쓰지 않는다`() = runTest {
+        val file = fx.valuesFile(xml("title" to "A"))
+        val repo = fx.graph().sourceFiles
+        val patches = ResourcePatches(values, repo) { testScheduler.currentTime * 1_000_000 }
+        val files = repo.valueFiles()
+        patches.rememberValues()
+        assertTrue(file.delete())
+        assertTrue(patches.apply(files).stale != null)
+        write(file, xml("title" to "B"))
+        val result = patches.apply(repo.valueFiles())
+        assertTrue("appeared after" in result.stale?.text.orEmpty())
+        assertTrue(values.over.isEmpty())
+    }
+
     @Test fun `삭제와 쓰기 중인 파일이 함께 있어도 500ms만 기다리고 도중에 채워진 값을 반영한다`() = runTest {
         val gone = fx.valuesFile(xml("gone" to "A"), name = "a.xml")
         val other = fx.valuesFile(xml("other" to "A"), name = "b.xml")

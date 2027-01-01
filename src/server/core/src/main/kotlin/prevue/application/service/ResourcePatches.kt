@@ -146,7 +146,10 @@ class ResourcePatches(
 
         fun commit() = known.update { now ->
             now + (stamps.keys + settled.keys).associateWith { id ->
-                Baseline(settled.getOrElse(id) { now[id]?.text }, stamps.getOrElse(id) { now[id]?.stamp })
+                Baseline(
+                    if (id in settled) settled[id] else now[id]?.text,
+                    if (id in stamps) stamps[id] else now[id]?.stamp,
+                )
             }
         }
 
