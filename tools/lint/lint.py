@@ -355,7 +355,7 @@ def viewer_findings():
 
 README = re.compile(r"(?:^|/)README[^/]*\.md", re.IGNORECASE)
 README_ALLOWED = re.compile(r"(?:README(?:\.ko)?|fixtures/[^/]+/README)\.md")
-README_ADVICE = "개발용 README 는 두지 않는다 — 규칙은 dev-skills-src/coding.md, 사용법은 스크립트 머리말, 결정은 D-<n> 결정 기록에 둔다"
+README_ADVICE = "개발용 README는 두지 않는다 — 규칙은 dev-skills-src/coding.md에, 사용법은 스크립트 머리말에, 선택한 제약과 이유는 결정 기록에 남긴다"
 
 
 def stray_readmes(paths):
