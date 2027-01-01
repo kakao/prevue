@@ -40,7 +40,7 @@ class HotReload @Inject internal constructor(
     }
 
     suspend fun applySave(paths: List<String>, by: String, change: SourceChange? = null): ReloadResult {
-        val found = paths.map { modules.projectSource(it) to resources.resource(it) }
+        val found = paths.map { modules.projectSource(it) to resources.resources(it) }
         return saveChanges(found, by, change)
     }
 
@@ -49,13 +49,13 @@ class HotReload @Inject internal constructor(
 
     internal suspend fun applyWatchedResources(change: SourceChange): ReloadResult {
         val events = change.files + change.created + change.deleted
-        val found = events.map { it.id to resources.resource(it.path, it.id) }
+        val found = events.map { it.id to resources.resources(it.path, it.id) }
         return saveChanges(found, "watch", change)
     }
 
-    private suspend fun saveChanges(found: List<Pair<SourceId, ResourceFile?>>, by: String, change: SourceChange?): ReloadResult {
-        val code = found.filter { it.second == null }.map { it.first }.distinct()
-        val values = found.mapNotNull { it.second }.distinctBy { it.id }
+    private suspend fun saveChanges(found: List<Pair<SourceId, List<ResourceFile>>>, by: String, change: SourceChange?): ReloadResult {
+        val code = found.filter { it.second.isEmpty() }.map { it.first }.distinct()
+        val values = found.flatMap { it.second }.distinctBy { it.id }
         return save(code, values, by, change)
     }
 
