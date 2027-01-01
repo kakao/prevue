@@ -257,8 +257,15 @@ test('agy reads questions in its own conversation DB and stops at the question, 
   const db = new DatabaseSync(join(dir, 'c1.db'));
   const payload = Buffer.from(JSON.stringify({ questions: [{ question: 'Go?', options: ['Yes'] }] }));
   db.exec('create table steps(idx integer,step_payload blob)');
-  db.prepare('insert into steps values(3,?)').run(Buffer.concat([Buffer.from([10, payload.length]), payload]));
+  const question = Buffer.concat([Buffer.from([10, payload.length]), payload]);
+  const truncated = Buffer.concat([question, Buffer.from([10, 2, 0])]);
+  const insert = db.prepare('insert into steps values(?,?)');
+  insert.run(3, question);
+  insert.run(4, truncated);
+  insert.run(5, Buffer.concat([Buffer.from([10, truncated.length]), truncated]));
   db.close();
+  assert.equal(agy.asked(tmp, 'c1', 4), undefined);
+  assert.equal(agy.asked(tmp, 'c1', 5), undefined);
   const init = { event: 'init', conversation_id: 'c1' };
   const ask = { step_update: { state: 'DONE', step_type: 'unknown', step_index: 3 } };
   const timeout = { event: 'result', result: { status: 'ERROR', error: 'print timeout' } };

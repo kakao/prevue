@@ -24,7 +24,9 @@ export function shadowing(plugins: Data[]) {
     if (p.name === 'prevue' && (mcp || p.enabled === false)) return p.path || 'prevue';
   }
 }
-function strings(bytes: Uint8Array, found: string[], depth = 0) {
+function strings(bytes: Uint8Array, depth = 0): string[] | undefined {
+  if (depth > 32) return;
+  const found: string[] = [];
   let i = 0;
   function number() {
     let v = 0,
@@ -37,7 +39,6 @@ function strings(bytes: Uint8Array, found: string[], depth = 0) {
     }
     throw Error('varint');
   }
-  if (depth > 32) return false;
   try {
     while (i < bytes.length) {
       switch (number() & 7) {
@@ -52,10 +53,13 @@ function strings(bytes: Uint8Array, found: string[], depth = 0) {
           break;
         case 2: {
           const n = number();
-          if (n > bytes.length - i) return false;
+          if (n > bytes.length - i) return;
           const value = bytes.subarray(i, i + n);
           i += n;
-          if (!strings(value, found, depth + 1)) {
+          const nested = strings(value, depth + 1);
+          if (nested) {
+            for (const text of nested) found.push(text);
+          } else {
             try {
               found.push(new TextDecoder('utf8', { fatal: true }).decode(value));
             } catch {}
@@ -63,12 +67,12 @@ function strings(bytes: Uint8Array, found: string[], depth = 0) {
           break;
         }
         default:
-          return false;
+          return;
       }
     }
-    return i === bytes.length;
+    if (i === bytes.length) return found;
   } catch {
-    return false;
+    return;
   }
 }
 type Question = { question: string; options?: string[] };
@@ -80,9 +84,8 @@ export function asked(gemini: string, conversation: string, step: number): Quest
     db = new DatabaseSync(path, { readOnly: true });
     const row = db.prepare('select step_payload from steps where idx = ?').get(step);
     if (!(row?.step_payload instanceof Uint8Array)) return;
-    const found: string[] = [];
-    strings(row.step_payload, found);
-    for (const s of found) if (s.startsWith('{"questions"')) return JSON.parse(s).questions;
+    const prompt = strings(row.step_payload)?.find((s) => s.startsWith('{"questions"'));
+    if (prompt) return JSON.parse(prompt).questions;
   } catch {
     return;
   } finally {
