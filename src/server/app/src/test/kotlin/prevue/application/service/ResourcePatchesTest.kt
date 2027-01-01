@@ -108,6 +108,16 @@ class ResourcePatchesTest {
         assertEquals(setOf(base, dark), repo.valueFiles().toSet())
     }
 
+    @Test fun `폴더까지 사라진 파일의 삭제 이벤트는 감시 시작 시의 구성에 속한다`() {
+        val file = fx.valuesFile(xml("title" to "A"))
+        val repo = fx.graph().sourceFiles
+        val before = repo.valueFiles()
+        val observed = file.observedSource()
+        assertTrue(file.delete())
+        assertTrue(file.parentFile.delete())
+        assertEquals(before, repo.resources(observed.path, observed.id))
+    }
+
     @Test fun `시작할 때 읽지 못한 파일은 기억한 수에서 뺀다`() {
         fx.valuesFile(xml("title" to "A"))
         fx.valuesFile(xml("done" to "Done"), name = "lost.xml")
