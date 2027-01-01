@@ -17,6 +17,7 @@ import prevue.server.fake.Fixture
 import prevue.server.fake.awaitBoardFilled
 import prevue.domain.model.CompileResult
 import prevue.common.MonotonicClock
+import prevue.domain.model.ResourceFile
 import prevue.domain.model.ResourceKey
 import prevue.domain.model.SourceChange
 import prevue.application.port.SourceFileRepository
@@ -31,7 +32,7 @@ import prevue.domain.policy.StaleReasons
 import prevue.server.fake.TestGraph
 
 class ResourcePatchesTest {
-    private val fx = Fixture()
+    private val fx = Fixture(extraResources = listOf("app/src/debug/res"))
     private val title = ResourceKey("string", "title", "")
     private val values = FakeResourceValues(hashMapOf(title to "A", ResourceKey("string", "done", "") to "Done"))
 
@@ -50,6 +51,103 @@ class ResourcePatchesTest {
     private fun write(valuesFile: File, text: String) { valuesFile.writeText(text); valuesFile.setLastModified(valuesFile.lastModified() + 1_000) }
     private fun TestGraph.watch(vararg files: File): ReloadResult = runBlocking {
         hotReload.applySave(files.map(File::getPath), "watch", SourceChange(files.map(File::observedSource), files.maxOf { it.lastModified() }, System.currentTimeMillis(), System.nanoTime()))
+    }
+
+    @Test fun `커스텀 폴더의 첫 저장과 다음 저장을 컴파일 없이 적용한다`() {
+        Fixture(resourceDir = "res-common").use { project ->
+            val file = project.valuesFile(xml("title" to "A"))
+            val outside = File(project.root, "unused/res/values/strings.xml").apply { parentFile.mkdirs(); writeText(file.readText()) }
+            val other = project.valuesFile("plain text", name = "notes.txt")
+            val uc = project.graph(resources = values)
+            assertTrue(uc.sourceFiles.resources(outside.path).isEmpty())
+            assertTrue(uc.sourceFiles.resources(other.path).isEmpty())
+            assertEquals(1, uc.resourcePatches.rememberValues())
+            for (text in listOf("B", "C")) {
+                write(file, xml("title" to text))
+                runBlocking { uc.watchers.applyResources(SourceChange(listOf(file.observedSource()), file.lastModified(), 0, 0)) }
+                assertEquals(text, values.over[title])
+                assertTrue(uc.workspace.now.stale.isEmpty())
+            }
+            assertTrue(project.compiler.compiled.isEmpty())
+        }
+    }
+
+    @Test fun `실제 폴더의 감시 이벤트 하나로 링크된 기본과 야간 구성을 모두 갱신하고 기다린다`() {
+        val shared = File(fx.root, "shared/colors").apply { mkdirs() }
+        val file = File(shared, "labels.xml").apply { writeText(xml("title" to "A")) }
+        fx.resRoot.mkdirs()
+        val links = listOf("values", "values-night").map {
+            Files.createSymbolicLink(File(fx.resRoot, it).toPath(), shared.toPath()).toFile()
+        }
+        val night = title.copy(qualifiers = "night")
+        values.apk[night] = "A"
+        val (uc, _) = opened(file)
+        write(file, xml("title" to "B"))
+        val result = runBlocking { uc.watchers.applyResources(SourceChange(listOf(file.observedSource()), file.lastModified(), 0, 0)) }
+        assertTrue(result is ReloadResult.Rendered, "$result")
+        assertEquals(mapOf(title to "B", night to "B"), values.over)
+        assertTrue(fx.compiler.compiled.isEmpty())
+        val waited = runBlocking { uc.renderWait.awaitRender(links.map { File(it, file.name).path }, 5_000) }
+        assertTrue(waited is WaitResult.BoardDone && waited.complete, "$waited")
+    }
+
+    @Test fun `야간 링크를 옮긴 뒤 기존 원본의 저장은 기본 구성에만 속한다`() {
+        val file = fx.valuesFile(xml("title" to "A"))
+        val night = File(fx.resRoot, "values-night").toPath()
+        Files.createSymbolicLink(night, file.parentFile.toPath())
+        val repo = fx.graph().sourceFiles
+        assertEquals(2, repo.resources(file.path).size)
+        val moved = File(fx.root, "shared/night").apply { mkdirs() }
+        val other = File(moved, file.name).apply { writeText(xml("title" to "B")) }
+        Files.delete(night)
+        Files.createSymbolicLink(night, moved.toPath())
+        val base = repo.resources(file.path, file.observedSource().id).single()
+        val dark = repo.resources(other.path).single()
+        assertEquals("values", base.id.folder)
+        assertEquals("values-night", dark.id.folder)
+        assertEquals(setOf(base, dark), repo.valueFiles().toSet())
+    }
+
+    @Test fun `폴더까지 사라진 파일의 삭제 이벤트는 감시 시작 시의 구성에 속한다`() {
+        val file = fx.valuesFile(xml("title" to "A"))
+        val repo = fx.graph().sourceFiles
+        val before = repo.valueFiles()
+        val observed = file.observedSource()
+        assertTrue(file.delete())
+        assertTrue(file.parentFile.delete())
+        assertEquals(before, repo.resources(observed.path, observed.id))
+    }
+
+    @Test fun `시작할 때 읽지 못한 파일은 기억한 수에서 뺀다`() {
+        fx.valuesFile(xml("title" to "A"))
+        fx.valuesFile(xml("done" to "Done"), name = "lost.xml")
+        val repo = fx.graph().sourceFiles
+        val sources = object : SourceFileRepository by repo {
+            override fun read(resource: ResourceFile) = if (resource.name == "lost.xml") null else repo.read(resource)
+        }
+        assertEquals(1, ResourcePatches(values, sources, SystemClocks.monotonic).rememberValues())
+    }
+
+    @Test fun `시작할 때 읽는 사이 끝난 저장의 내용과 시각을 보존한다`() = runTest {
+        val file = fx.valuesFile(xml("title" to "A"))
+        val repo = fx.graph().sourceFiles
+        var duringRead: (() -> Unit)? = null
+        val sources = object : SourceFileRepository by repo {
+            override fun read(resource: ResourceFile) = repo.read(resource).also { duringRead?.invoke() }
+        }
+        val patches = ResourcePatches(values, sources, SystemClocks.monotonic)
+        val files = sources.valueFiles()
+        patches.rememberValues()
+        duringRead = {
+            duringRead = null
+            write(file, xml("title" to "B"))
+            runBlocking { patches.apply(files) }
+        }
+        patches.rememberValues()
+        assertTrue(patches.behind().isEmpty())
+        write(file, xml("title" to "C"))
+        assertNull(patches.apply(files).stale)
+        assertEquals("C", values.over[title])
     }
 
     @Test fun `한 XML을 공유하는 링크가 있어도 두 리소스 구성을 모두 갱신한다`() {
@@ -73,14 +171,11 @@ class ResourcePatchesTest {
         val main = fx.valuesFile(xml("title" to "A"))
         val debug = File(fx.root, "app/src/debug/res/values/strings.xml").apply { parentFile.mkdirs(); writeText(xml("title" to "A")) }
         val repo = fx.graph().sourceFiles
-        val sources = object : SourceFileRepository by repo {
-            override fun valueFiles() = listOf(main, debug).map { requireNotNull(repo.resource(it.path)) }
-        }
-        val patches = ResourcePatches(values, sources, SystemClocks.monotonic)
+        val patches = ResourcePatches(values, repo, SystemClocks.monotonic)
         assertEquals(2, patches.rememberValues())
         main.writeText(xml("title" to "B"))
         debug.writeText(xml("title" to "C"))
-        val out = runBlocking { patches.apply(listOf(main, debug).map { requireNotNull(patches.resource(it.path)) }) }
+        val out = runBlocking { patches.apply(listOf(main, debug).flatMap { patches.resources(it.path) }) }
         assertNull(out.stale, "뒤 파일이 앞 파일에 넣은 값과 견줘 낡음이 됐다")
         assertEquals(2, values.puts.size)
     }
@@ -305,11 +400,53 @@ class ResourcePatchesTest {
         return ResourcePatches(values, sources, clock).also { it.rememberValues(); sources.left = reads }
     }
 
+    @Test fun `삭제가 확정된 경로에 다시 만든 파일은 이전 값을 기준으로 덮어쓰지 않는다`() = runTest {
+        val file = fx.valuesFile(xml("title" to "A"))
+        val repo = fx.graph().sourceFiles
+        val patches = ResourcePatches(values, repo) { testScheduler.currentTime * 1_000_000 }
+        val files = repo.valueFiles()
+        patches.rememberValues()
+        assertTrue(file.delete())
+        assertTrue(patches.apply(files).stale != null)
+        write(file, xml("title" to "B"))
+        val result = patches.apply(repo.valueFiles())
+        assertTrue("appeared after" in result.stale?.text.orEmpty())
+        assertTrue(values.over.isEmpty())
+    }
+
+    @Test fun `삭제와 쓰기 중인 파일이 함께 있어도 500ms만 기다리고 도중에 채워진 값을 반영한다`() = runTest {
+        val gone = fx.valuesFile(xml("gone" to "A"), name = "a.xml")
+        val other = fx.valuesFile(xml("other" to "A"), name = "b.xml")
+        val file = fx.valuesFile(xml("title" to "A"), name = "c.xml")
+        val repo = fx.graph().sourceFiles
+        val files = repo.valueFiles()
+        val reads = mutableListOf<Long>()
+        val sources = object : SourceFileRepository by repo {
+            override fun read(resource: ResourceFile): String? {
+                if (resource.name == file.name && !gone.exists()) {
+                    reads += testScheduler.currentTime
+                    if (testScheduler.currentTime < 150) return ""
+                }
+                return repo.read(resource)
+            }
+        }
+        val patches = ResourcePatches(values, sources) { testScheduler.currentTime * 1_000_000 }
+        patches.rememberValues()
+        gone.delete()
+        other.delete()
+        write(file, xml("title" to "B"))
+        val result = patches.apply(files)
+        assertTrue(result.stale != null)
+        assertEquals("B", values.over[title])
+        assertEquals(listOf(0L, 50L, 100L, 150L), reads)
+        assertEquals(500L, testScheduler.currentTime)
+    }
+
     @Test fun `지웠다 곧 다시 만든 values 파일은 저장으로 본다`() = runTest {
         val valuesFile = fx.valuesFile(xml("title" to "A", "done" to "Done"))
         val patches = unsettledPatches(valuesFile, unsettled = null, reads = 3, clock = { testScheduler.currentTime * 1_000_000 })
         valuesFile.writeText(xml("title" to "B", "done" to "Done"))
-        val out = patches.apply(listOf(valuesFile).map { requireNotNull(patches.resource(it.path)) })
+        val out = patches.apply(patches.resources(valuesFile.path))
         assertNull(out.stale, "${out.stale}")
         assertEquals("B", values.over[title])
         assertEquals(150, testScheduler.currentTime)
@@ -319,7 +456,7 @@ class ResourcePatchesTest {
         val valuesFile = fx.valuesFile(xml("title" to "A", "done" to "Done"))
         val patches = unsettledPatches(valuesFile, unsettled = "", reads = 3, clock = { testScheduler.currentTime * 1_000_000 })
         valuesFile.writeText(xml("title" to "B", "done" to "Done"))
-        val out = patches.apply(listOf(valuesFile).map { requireNotNull(patches.resource(it.path)) })
+        val out = patches.apply(patches.resources(valuesFile.path))
         assertNull(out.stale, "${out.stale}")
         assertEquals("B", values.over[title])
         assertEquals(150, testScheduler.currentTime)
@@ -328,7 +465,7 @@ class ResourcePatchesTest {
     @Test fun `유예가 끝나도 비어 있는 values 파일은 읽지 못한 것으로 낡음이다`() = runTest {
         val valuesFile = fx.valuesFile(xml("title" to "A", "done" to "Done"))
         val patches = unsettledPatches(valuesFile, unsettled = "", reads = Int.MAX_VALUE, clock = { testScheduler.currentTime * 1_000_000 })
-        val out = patches.apply(listOf(valuesFile).map { requireNotNull(patches.resource(it.path)) })
+        val out = patches.apply(patches.resources(valuesFile.path))
         assertTrue("Couldn't read the XML" in out.stale?.text.orEmpty(), "${out.stale}")
         assertEquals(500, testScheduler.currentTime)
     }

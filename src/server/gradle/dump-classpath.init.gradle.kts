@@ -33,6 +33,34 @@ val includedFilesByDir = sharedMap<List<String>>("prevue.includedFilesByDir")
 // 해석 결과의 프로젝트 컴포넌트를 모듈 디렉터리로 잇는다. 키는 빌드 트리 경로라 included build 의 같은 경로와 섞이지 않는다.
 val kmpDirByTreePath = sharedMap<String>("prevue.kmpDirByTreePath")
 
+val resByDir = sharedMap<MutableMap<String, Provider<*>>>("prevue.resByDir")
+
+fun collectResourceRoots(p: Project) {
+    val components = p.extensions.findByName("androidComponents") ?: return
+    val dir = p.projectDir.absolutePath
+    val variants = resByDir.computeIfAbsent(dir) { java.util.concurrent.ConcurrentHashMap() }
+    val capture = object : Action<Any> {
+        override fun execute(variant: Any) {
+            val sources = kmpCall(variant, "getSources") ?: return
+            val res = kmpCall(sources, "getRes") ?: return
+            val roots = res.javaClass.methods.firstOrNull { it.name == "getStatic" && it.parameterCount == 0 } ?: return
+            variants[kmpCall(variant, "getName") as String] = roots.invoke(res) as Provider<*>
+        }
+    }
+    val register = components.javaClass.methods.firstOrNull {
+        it.name == "onVariants" && it.parameterCount == 2 && it.parameterTypes.last() == Action::class.java
+    } ?: return
+    register.invoke(components, kmpCall(kmpCall(components, "selector")!!, "all"), capture)
+    (buildTreePath(p) ?: p.path.takeIf { p.gradle.parent == null })?.let { kmpDirByTreePath[it] = dir }
+}
+
+gradle.beforeProject {
+    val module = this
+    listOf("com.android.application", "com.android.library", "com.android.dynamic-feature").forEach { id ->
+        pluginManager.withPlugin(id) { collectResourceRoots(module) }
+    }
+}
+
 // Gradle 8.2(컴포넌트) · 8.3(Project) 아래에는 getBuildTreePath 가 없다
 fun buildTreePath(o: Any): String? = runCatching { o.javaClass.getMethod("getBuildTreePath").invoke(o) as String }.getOrNull()
 
@@ -424,14 +452,22 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
             fun norm(d: String) = File(d).toPath().normalize().toString()
             val pathByDir = moduleDirs.entries.associate { (path, dir) -> norm(dir) to path }
             val root = norm(repoRoot) + "/"
-            // 그래프를 걷다 실패해도 덤프를 멈추지 않는다 — 변형 이름으로 짐작하던 예전 길로 간다. KMP 모듈이 없으면 걷지 않는다
-            val pickedByDir = (if (kmpRootsByDir.isEmpty()) null else runCatching { resolvedRoot?.orNull?.let(::pickedLibraryVariants) }.getOrNull())
+            val pickedByDir = (if (kmpRootsByDir.isEmpty() && resByDir.isEmpty()) null else runCatching { resolvedRoot?.orNull?.let(::pickedLibraryVariants) }.getOrNull())
                 .orEmpty().mapNotNull { (tp, picked) -> kmpDirByTreePath[tp]?.let { norm(it) to picked } }.toMap()
+            fun moduleKey(dir: String) = pathByDir[dir] ?: dir.takeIf { it.startsWith(root) }
+                ?.let { ":" + it.removePrefix(root).replace('/', ':') }
+            val moduleResourceRoots = resByDir.mapNotNull { (at, variants) ->
+                val dir = norm(at)
+                val key = moduleKey(dir) ?: return@mapNotNull null
+                val picked = pickedByDir[dir]
+                val name = if (picked == null) variant else variants.keys.singleOrNull(picked::test) ?: return@mapNotNull null
+                val groups = variants[name]?.orNull as? Iterable<*> ?: return@mapNotNull null
+                key to groups.flatMap { group -> (group as Iterable<*>).map { (it as Directory).asFile.absolutePath } }.distinct()
+            }.toMap()
             val includedBuildFiles = sortedSetOf<String>()
             val kmpSourceRoots = kmpRootsByDir.mapNotNull { (at, roots) ->
                 val dir = norm(at)
-                val key = pathByDir[dir] ?: dir.takeIf { it.startsWith(root) }
-                    ?.let { ":" + it.removePrefix(root).replace('/', ':') } ?: return@mapNotNull null
+                val key = moduleKey(dir) ?: return@mapNotNull null
                 val sources = roots.apply(variant, pickedByDir[dir]) ?: return@mapNotNull null
                 includedBuildFiles.addAll(includedFilesByDir[at].orEmpty())
                 key to sources
@@ -556,6 +592,7 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
                   "resourceDirs": ${arr(resDirs)},
                   "assetsDirs": ${arr(assetsDirs)},
                   "variantsKnown": ${arr(variantsKnown)},
+                  "moduleResourceRoots": ${obj(moduleResourceRoots)},
                   "kmpSourceRoots": ${obj(kmpSourceRoots)},
                   "includedBuildFiles": ${arr(includedBuildFiles)},
                   "moduleCompileClassPaths": ${obj(kmpModuleCompileClassPaths)},

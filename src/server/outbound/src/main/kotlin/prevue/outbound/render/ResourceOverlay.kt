@@ -28,6 +28,10 @@ import com.google.common.collect.ListMultimap
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.InputStream
+import java.io.StringReader
+import javax.xml.stream.XMLInputFactory
+import javax.xml.stream.XMLStreamConstants
+import javax.xml.stream.XMLStreamException
 import java.nio.file.Path
 import java.util.EnumMap
 import java.util.Locale
@@ -70,6 +74,7 @@ internal class ResourceOverlay private constructor(
 
     private fun read(file: File, text: String): List<Parsed>? {
         last?.let { (p, t, r) -> if (p == file.path && t == text) return r }
+        if (!completeXml(text)) return null
         val f = ValuesFile(file, text)
         if (f.failed) return null
         val r = f.items.map { Parsed(ResourceEntry(ResourceKey(it.type.getName(), it.name, it.configuration.qualifierString), canonical(it)), it) }
@@ -178,6 +183,24 @@ internal class ResourceOverlay private constructor(
     }
 
     companion object {
+        internal fun completeXml(text: String): Boolean = try {
+            val factory = XMLInputFactory.newDefaultFactory().apply {
+                setProperty(XMLInputFactory.SUPPORT_DTD, false)
+                setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false)
+            }
+            val reader = factory.createXMLStreamReader(StringReader(text.removePrefix("\uFEFF")))
+            try {
+                while (reader.hasNext()) {
+                    if (reader.next() == XMLStreamConstants.DTD) throw XMLStreamException("DOCTYPE")
+                }
+                true
+            } finally {
+                reader.close()
+            }
+        } catch (_: XMLStreamException) {
+            false
+        }
+
         internal fun slotOf(items: List<ResourceItem>, config: FolderConfiguration): Int {
             val exact = items.indexOfFirst { it.configuration == config }
             if (exact >= 0) return exact
