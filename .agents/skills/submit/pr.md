@@ -42,7 +42,7 @@ develop이 앞서 충돌하면 `git merge origin/develop`으로 따라가고 "�
 
 ## CI
 
-- **기다린다** — `python3 tools/ci_wait.py <N>`. PR head와 브랜치 head 대조 → head의 run 찾기 → run이 끝날 때까지 대기 → 필수 체크(`CI result`) 판정을 한 번에 하고, 기다리는 내내(run 대기 · `--until-approved`의 approve 대기 포함) develop과의 충돌을 본다. 종료 코드로 갈린다. 파이프(`| tail`) · `; echo` 같은 덧붙인 명령 없이 그대로 부른다 — 덧붙이면 끝 명령의 종료 코드가 찍힌다. `gh pr checks --watch`로 직접 기다리지 않는다 — `CI result`가 생기기 전이면 "no required checks reported"로 곧바로 끝난다.
+- **기다린다** — `node tools/ci_wait.mts <N>`. PR head와 브랜치 head 대조 → head의 run 찾기 → run이 끝날 때까지 대기 → 필수 체크(`CI result`) 판정을 한 번에 하고, 기다리는 내내(run 대기 · `--until-approved`의 approve 대기 포함) develop과의 충돌을 본다. 종료 코드로 갈린다. 파이프(`| tail`) · `; echo` 같은 덧붙인 명령 없이 그대로 부른다 — 덧붙이면 끝 명령의 종료 코드가 찍힌다. `gh pr checks --watch`로 직접 기다리지 않는다 — `CI result`가 생기기 전이면 "no required checks reported"로 곧바로 끝난다.
 - **0 초록이면** PR 본문의 "확인한 것"에 스크립트가 찍은 CI 링크를 채운다. 필수 CI의 대상과 링크를 반환한다.
 - **2 충돌이면** develop과 충돌해 `pull_request` CI가 뜨지 않는다(기다리기 전이든 run · approve를 기다리는 중이든 같다) — 위 "develop 따라가기"대로 병합 · 검증 · 푸시하고 다시 기다린다. 병합으로 충돌을 풀 수 없으면 멈춰 보고한다.
 - **1 실패면** 스크립트가 찍은 실패 job · 스텝 · 오류 앞 로그를 읽는다. 실패한 job은 run을 취소하므로 원인 job도 결론이 `cancelled`일 수 있다 — 스크립트가 처음 실패한 스텝의 job을 원인으로 먼저 찍고, "취소만 당함" 줄의 job은 원인이 아니다.

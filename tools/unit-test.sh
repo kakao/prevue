@@ -15,7 +15,7 @@ INPUTS="src/server src/contract plugin/devices src/launcher src/mcp src/clients/
 
 FAIL=0
 
-python3 tools/lint/node_version.py sh "$SELF" "$@" || exit 1
+sh tools/lint/node_version.sh sh "$SELF" "$@" || exit 1
 
 if [ ! -x node_modules/.bin/vite ]; then
   echo "실패  뷰어 굽기 — 루트에 vite 가 없다: npm ci"
@@ -25,10 +25,8 @@ elif ! sh tools/gen-viewer.sh >/dev/null; then
   exit 1
 fi
 
-# CI 는 python 3.9 로 돈다 — 있으면 그것으로 돌려 3.9 에서만 깨지는 문법을 밀기 전에 잡는다
-PY="$(command -v python3.9 || command -v python3)"
-if "$PY" -m unittest discover -s tests/cli; then
-  echo "통과  MCP · 에이전트 클라이언트 · 실행기($("$PY" --version 2>&1))"
+if node --test tests/cli/*.test.mts; then
+  echo "통과  MCP · 에이전트 클라이언트 · 실행기"
 else
   echo "실패  MCP · 에이전트 클라이언트 · 실행기"
   FAIL=1
@@ -56,7 +54,7 @@ BASE="$(git merge-base origin/develop HEAD 2>/dev/null || echo origin/develop)"
 if git diff --quiet "$BASE" -- $INPUTS && [ -z "$(git status --porcelain -- $INPUTS)" ]; then
   echo "건너뜀  서버 단위 테스트 — 그 입력($INPUTS)이 develop 과 같다"
 else
-  GRADLE_JDK="$(python3 tools/lint/gradle_jdk.py)"
+  GRADLE_JDK="$(node tools/lint/gradle_jdk.mts)"
   if (cd src/server && JAVA_HOME="${GRADLE_JDK:-${JAVA_HOME:-}}" ./gradlew --offline test); then
     TESTS="$(for module in src/server/* src/server/inbound/*; do
       [ -f "$module/build.gradle.kts" ] && [ -d "$module/src/test/kotlin" ] || continue

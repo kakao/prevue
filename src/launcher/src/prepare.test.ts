@@ -32,7 +32,7 @@ it('resolves source files and leaves fileless warmups and preview names intact',
 });
 
 it('keeps the request identity and hands off only to this checkout', async () => {
-  const { handoff, reattached } = await import('./prepare.ts');
+  const { handoff, reattached, reattaching } = await import('./prepare.ts');
   const auth = await import('./auth.ts');
   const { ROOT } = await import('./common.ts');
   const state = {
@@ -49,6 +49,10 @@ it('keeps the request identity and hands off only to this checkout', async () =>
   expect(await handoff(state)).toBeNull();
   request.mockResolvedValue(['{"viewers":1}', '200', 0]);
   expect(await reattached(state.server + '?a=b')).toBe(true);
+  expect(await reattaching('warmup', '19888')).toBe(true);
+  request.mockResolvedValue(['{"viewers":0}', '200', 0]);
+  expect(await reattaching('warmup', '19888')).toBe(false);
+  expect(await reattached(state.server, 0.1)).toBe(false);
   request.mockClear();
   expect(await handoff({ ...state, server: 'http://other/' })).toBeNull();
   expect(await reattached('http://other/')).toBe(false);
@@ -93,10 +97,21 @@ it('exposes private progress only to a signed viewer request and consumes the ch
     const post = (extra: Record<string, string>) => fetch(base + path, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'null', ...extra }, body: '{}',
     });
-    expect((await fetch(base + '/state.json')).status).toBe(404);
-    expect((await fetch(base + '/')).status).toBe(401);
-    expect((await post({ Origin: base })).status).toBe(403);
-    expect((await post({})).status).toBe(401);
+    for (const resource of ['/state.json', '/preparation/wrong', '/preparation/' + state.id,
+      '/js/messages.js', '/js/react.js', '/fonts/PretendardVariable.woff2', '/runtime/launcher/worker.js']) {
+      expect((await fetch(base + resource)).status).toBe(404);
+    }
+    const denied = await fetch(base + '/');
+    expect(denied.status).toBe(401);
+    const guidance = await denied.text();
+    expect(guidance).toContain('다시 열어');
+    expect(guidance).toContain('Ask your agent to reopen');
+    expect(guidance).not.toMatch(/prevue open|[a-f0-9]{64}/);
+    for (const Origin of [base, 'http://127.0.0.1:1', 'null']) {
+      const denied = await post({ Origin });
+      expect(denied.status).toBe(Origin === 'null' ? 401 : 403);
+      expect(denied.headers.has('access-control-allow-origin')).toBe(false);
+    }
     const nonce = randomBytes(32).toString('hex');
     const hello = await post({ 'X-Prevue-Challenge': nonce });
     expect(hello.headers.get('content-length')).toBe('129');
@@ -209,3 +224,41 @@ it('records interruption in the preparation state and never starts after a stopp
     if (existsSync(directory)) process.kill(pid, 'SIGTERM');
   }
 }, 20_000);
+
+it.each([true, false])('waits for a delayed preparation server and preserves a fileless result with success=%s', async success => {
+  const common = await import('./common.ts');
+  const auth = await import('./auth.ts');
+  const prep = await import('./prepare.ts');
+  vi.spyOn(auth, 'request').mockResolvedValue(['', '000', 7]);
+  const original = common.workerArgs;
+  vi.spyOn(common, 'workerArgs').mockImplementation(input => {
+    const [node, module, ...args] = original(input);
+    return [node, '--input-type=module', '-e', 'await new Promise(done => setTimeout(done, 100));' +
+      'await import(process.argv[1]);', module, ...args];
+  });
+  const work = vi.spyOn(common, 'workerArgv').mockImplementation((_call, command) => {
+    const output = !success ? { ok: false, error: 'build failed' } :
+      command === 'warmup' ? { ok: true, classpath: '/dump.json' } : { module: ':ui', viewers: 0 };
+    return [process.execPath, '-e', 'console.log(process.argv[1])', JSON.stringify(output)];
+  });
+  const call = { cwd: home, by: 'agent', detail: false, mcp: false, lang: '', background: '', preparation: '', portBase: 19888 };
+  const [result, code] = await prep.run('warmup', '19888', { module: ':ui', noOpen: true }, call);
+  expect(work).toHaveBeenCalledTimes(success ? 2 : 1);
+  const directory = work.mock.calls[0][0].preparation;
+  const { pid } = JSON.parse(readFileSync(join(directory, 'server.json'), 'utf8'));
+  try {
+    const state = JSON.parse(readFileSync(join(directory, 'state.json'), 'utf8'));
+    expect(state.file).toBe('');
+    if (success) {
+      expect(code).toBe(0);
+      expect(result).not.toHaveProperty('ok');
+      expect(state.phase).toBe('environment');
+    } else {
+      expect(code).toBe(1);
+      expect(state).toMatchObject({ phase: 'failure', error: 'build failed' });
+    }
+  } finally {
+    process.kill(pid, 'SIGTERM');
+    await vi.waitFor(() => expect(existsSync(directory)).toBe(false), { timeout: 5000 });
+  }
+}, 15_000);

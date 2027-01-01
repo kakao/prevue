@@ -2,9 +2,10 @@
 # 진행 기록과 재개
 
 워크트리의 `agentdocs/implement/progress.md` 하나를 implement만 쓴다. 아래 명령은 저장소 루트에서 실행하며 파일·PR을 수정하지 않는다.
+개발용 Node.js는 `.node-version`에 맞춘다. `sh tools/lint/node_version.sh`가 실패하면 안내한 경로를 PATH 앞에 둔 뒤 다시 실행한다.
 
-- 새 작업이면 `python3 tools/implement_progress.py --template`의 머리말로 시작한다. 기존 파일에 덮어쓰지 않는다. 한 줄에 한 필드를 유지한다.
-- 시작·재개와 변경 반영 뒤에 `python3 tools/implement_progress.py`를 실행한다. 기록과 로컬 Git만 읽는다. 외부 상태는 [submit](../submit/SKILL.md)의 `status`와 `wait`로 확인해 반영한다.
+- 새 작업이면 `node tools/implement_progress.mts --template`의 머리말로 시작한다. 기존 파일에 덮어쓰지 않는다. 한 줄에 한 필드를 유지한다.
+- 시작·재개와 변경 반영 뒤에 `node tools/implement_progress.mts`를 실행한다. 기록과 로컬 Git만 읽는다. 외부 상태는 [submit](../submit/SKILL.md)의 `status`와 `wait`로 확인해 반영한다.
 
 ## 판정에 따라 실행하기
 
