@@ -8,10 +8,7 @@ public static class PrevueJob {
     [DllImport("kernel32")] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
     [DllImport("kernel32")] static extern bool IsProcessInJob(IntPtr process, IntPtr job, out bool owned);
     [DllImport("kernel32")] static extern bool SetInformationJobObject(IntPtr job, int kind, byte[] info, int size);
-    [DllImport("kernel32")] static extern bool TerminateJobObject(IntPtr job, uint code);
     [DllImport("kernel32")] static extern bool CloseHandle(IntPtr handle);
-
-    static readonly System.Collections.Generic.Dictionary<string, IntPtr> jobs = new System.Collections.Generic.Dictionary<string, IntPtr>();
 
     const int KillOnClose = 0x2000, SilentBreakaway = 0x1000;
 
@@ -22,20 +19,20 @@ public static class PrevueJob {
         return SetInformationJobObject(job, ExtendedLimits, limits, limits.Length);
     }
 
-    static bool Assign(string name, int pid) {
+    public static void Own(string id, int pid) {
+        string name = Name(id);
         IntPtr job = CreateJobObject(IntPtr.Zero, name);
-        if (job == IntPtr.Zero) return false;
+        if (job == IntPtr.Zero) return;
         try {
-            if (Marshal.GetLastWin32Error() == 183 || !Limits(job, KillOnClose)) return false;
+            if (Marshal.GetLastWin32Error() == 183 || !Limits(job, KillOnClose)) return;
             IntPtr process = OpenProcess(0x101, false, pid);
-            if (process == IntPtr.Zero) return false;
+            if (process == IntPtr.Zero) return;
             try {
-                if (!AssignProcessToJobObject(job, process)) return false;
+                if (!AssignProcessToJobObject(job, process)) return;
             } finally { CloseHandle(process); }
-            jobs.Add(name, job);
-            job = IntPtr.Zero;
-            return true;
-        } finally { if (job != IntPtr.Zero) CloseHandle(job); }
+            Console.WriteLine("ready");
+            if (Console.ReadLine() == "release") Limits(job, 0);
+        } finally { CloseHandle(job); }
     }
 
     static bool Service(string name, bool detach) {
@@ -48,20 +45,13 @@ public static class PrevueJob {
         } finally { CloseHandle(job); }
     }
 
+    static string Name(string id) {
+        return "Local\\Prevue-" + Guid.Parse(id).ToString("N");
+    }
+
     public static long Execute(string value) {
         string[] fields = value.Split(' ');
-        string name = "Local\\Prevue-" + Guid.Parse(fields[1]).ToString("N");
-        switch (fields[0]) {
-            case "assign": return Assign(name, int.Parse(fields[2])) ? 1 : 0;
-            case "detach": case "restore": return Service(name, fields[0] == "detach") ? 1 : 0;
-            case "stop": return TerminateJobObject(jobs[name], 1) ? 1 : 0;
-            case "release":
-                IntPtr job = jobs[name];
-                jobs.Remove(name);
-                try { return Limits(job, 0) ? 1 : 0; }
-                finally { CloseHandle(job); }
-            default: return 0;
-        }
+        return Service(Name(fields[1]), fields[0] == "detach") ? 1 : 0;
     }
 }
 `;

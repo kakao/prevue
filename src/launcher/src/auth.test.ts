@@ -165,6 +165,13 @@ async function listener(mode: 'normal' | 'close' | 'forged' | 'unsigned' | 'stre
   return { calls, sockets, port, folder };
 }
 
+it.runIf(windows)('does not claim a listening port is free before the server publishes its session', async () => {
+  const { port, calls } = await listener('normal');
+  rmSync(join(directory, 'auth', String(port)));
+  expect(await request(directory, port, '/status', 1)).toEqual(['', '401', 22]);
+  expect(calls).toEqual([]);
+});
+
 it.runIf(windows)('reports a free port as refused even with a deadline shorter than Windows connect retries', async () => {
   const { port } = await listener('normal');
   await server![Symbol.asyncDispose]();

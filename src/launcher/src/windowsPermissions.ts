@@ -5,13 +5,26 @@ import { createInterface } from 'node:readline';
 import { parentPort, Worker, workerData } from 'node:worker_threads';
 import { jobScript } from './windowsJob.ts';
 
-function serve(port: NonNullable<typeof parentPort>) {
+const pending = -1n;
+const broken = -2n;
+
+export function startPowerShell(systemRoot: string, source: string, entry: string) {
+  const exe = join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const script = `$ErrorActionPreference = 'Stop'
+    Add-Type -TypeDefinition ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::ReadLine())))
+    ${entry}`;
+  const child = spawn(exe, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script],
+    { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+  child.stdin.write(Buffer.from(source).toString('base64') + '\n');
+  return child;
+}
+
+function serve(port: NonNullable<typeof parentPort>, state: BigInt64Array) {
   const source = String.raw`
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Net;
-using System.Net.Sockets;
+using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -80,11 +93,10 @@ public static class PrevuePermissions {
                 using (var process = Process.GetProcessById(int.Parse(path)))
                     return process.StartTime.ToFileTimeUtc() / 10000 - 11644473600000L;
             case "unused":
-                using (var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp)) {
-                    socket.ExclusiveAddressUse = true;
-                    socket.Bind(new IPEndPoint(IPAddress.Loopback, int.Parse(path)));
-                    return 1;
-                }
+                int port = int.Parse(path);
+                foreach (var listener in IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners())
+                    if (listener.Port == port) return 0;
+                return 1;
             case "trusted":
             case "private":
                 Directory.CreateDirectory(path, directory);
@@ -108,63 +120,79 @@ public static class PrevuePermissions {
 }
 `;
 
-  const exe = join(workerData.systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  const script = `$ErrorActionPreference = 'Stop'
-    Add-Type -TypeDefinition ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::ReadLine())))
-    [PrevuePermissions]::Run()`;
-  const child = spawn(exe, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script],
-    { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
-  let pending: BigInt64Array | undefined;
-  let stopped = false;
+  const child = startPowerShell(workerData.systemRoot, source, '[PrevuePermissions]::Run()');
   function finish(value: bigint) {
-    if (!pending) return;
-    Atomics.store(pending, 0, value);
-    Atomics.notify(pending, 0);
-    pending = undefined;
+    if (Atomics.compareExchange(state, 0, pending, value) === pending) Atomics.notify(state, 0);
   }
   function stop() {
-    stopped = true;
-    finish(0n);
+    Atomics.store(state, 1, broken);
+    finish(broken);
+    port.close();
+    child.kill();
   }
-  child.on('error', stop);
-  child.on('exit', stop);
-  child.stdin.on('error', stop);
-  child.stdin.write(Buffer.from(source).toString('base64') + '\n');
-  createInterface({ input: child.stdout }).on('line', line => {
+  child.once('error', stop);
+  child.once('exit', stop);
+  child.stdin.once('error', stop);
+  const lines = createInterface({ input: child.stdout });
+  lines.once('error', stop);
+  lines.once('close', stop);
+  lines.on('line', line => {
     if (/^\d+$/.test(line)) finish(BigInt(line));
     else stop();
   });
-  port.on('message', ({ command, result }) => {
-    pending = result;
-    if (stopped) finish(0n);
+  port.on('message', command => {
+    if (command === null) stop();
     else child.stdin.write(command);
   });
 }
 
-if (parentPort && workerData?.role === 'prevue-windows-permissions') serve(parentPort);
+if (parentPort && workerData?.role === 'prevue-windows-permissions') serve(parentPort, workerData.state);
 
-let worker: Worker | undefined;
-function call(operation: string, value: string, text = '') {
-  if (!worker) {
-    worker = new Worker(new URL(import.meta.url), {
-      workerData: { role: 'prevue-windows-permissions', systemRoot: process.env.SystemRoot }, execArgv: [],
-    });
-    worker.unref();
+class Bridge {
+  private readonly state = new BigInt64Array(new SharedArrayBuffer(16));
+  private readonly worker = new Worker(import.meta.filename.endsWith('.ts')
+    ? new URL(import.meta.url) : new URL('../launcher/windowsPermissions.js', import.meta.url), {
+    workerData: { role: 'prevue-windows-permissions', systemRoot: process.env.SystemRoot, state: this.state }, execArgv: [],
+  });
+
+  constructor() {
+    this.worker.once('error', () => this.close());
+    this.worker.once('exit', () => this.close());
+    this.worker.unref();
   }
-  const result = new BigInt64Array(new SharedArrayBuffer(8));
-  result[0] = -1n;
-  const command = `${operation}:${Buffer.from(value).toString('base64')}:${Buffer.from(text).toString('base64')}\n`;
-  worker.postMessage({ command, result });
-  if (Atomics.wait(result, 0, -1n, 15000) === 'timed-out') {
-    void worker.terminate();
-    worker = undefined;
-    return 0;
+
+  get closed() {
+    return Atomics.load(this.state, 1) === broken;
   }
-  return Number(result[0]);
+
+  close() {
+    if (!this.closed) {
+      Atomics.store(this.state, 1, broken);
+      this.worker.postMessage(null);
+    }
+  }
+
+  request(operation: string, value: string, text = '') {
+    Atomics.store(this.state, 0, pending);
+    if (this.closed) return 0;
+    this.worker.postMessage(`${operation}:${Buffer.from(value).toString('base64')}:${Buffer.from(text).toString('base64')}\n`);
+    if (Atomics.wait(this.state, 0, pending, 15000) === 'timed-out') {
+      this.close();
+      return 0;
+    }
+    const result = Atomics.load(this.state, 0);
+    return result === broken ? 0 : Number(result);
+  }
 }
 
-export function jobCommand(value: string) {
-  return call('job', value);
+let shared: Bridge | undefined;
+function call(operation: string, value: string, text = '') {
+  if (!shared || shared.closed) shared = new Bridge();
+  return shared.request(operation, value, text);
+}
+
+export function serviceJob(operation: 'detach' | 'restore', id: string) {
+  return call('job', `${operation} ${id}`);
 }
 
 export function processStart(pid: number) {
