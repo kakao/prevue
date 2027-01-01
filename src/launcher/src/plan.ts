@@ -158,7 +158,11 @@ export function runtimeMissing(jdk: string, found = '', sdk = '', jdkFrom = ''):
 
 export function withAsk(out: Data, missing: string[] = [], home = '') {
   if (out.sandbox) {
-    if (!out.sandbox.restartNeeded) out.ask = say('sandbox', { config: out.sandbox.config, root: join(home, '.prevue') });
+    if (!out.sandbox.restartNeeded) {
+      const path = join(home, '.prevue');
+      const root = JSON.stringify(windows ? path.replaceAll('\\', '/') : path).slice(1, -1);
+      out.ask = say('sandbox', { config: out.sandbox.config, root });
+    }
     out.tell = say('sandbox-restart');
   } else if (missing.includes('network')) {
     out.tell = say('network');
@@ -187,17 +191,33 @@ export function withAsk(out: Data, missing: string[] = [], home = '') {
   return out;
 }
 
-function codexSandbox(env: NodeJS.ProcessEnv) {
+function writablePrevueRoot(body: string, home: string) {
+  const array = /^\s*writable_roots\s*=\s*\[([\s\S]*)/m.exec(body)?.[1];
+  if (!array) return false;
+  const root = pathKey(join(home, '.prevue'));
+  for (const [token] of array.matchAll(/#[^\r\n]*|"(?:\\.|[^"\\\r\n])*"|'[^'\r\n]*'|\]/g)) {
+    if (token === ']') break;
+    if (token.startsWith('#')) continue;
+    let path: string;
+    try {
+      path = token.startsWith("'") ? token.slice(1, -1) : JSON.parse(token);
+    } catch {
+      continue;
+    }
+    const key = pathKey(path).replace(/\/+$/, '');
+    if (key === root || key === '~/.prevue') return true;
+  }
+  return false;
+}
+
+function codexSandbox(env: NodeJS.ProcessEnv, dataHome: string) {
   if (env.CODEX_SANDBOX_NETWORK_DISABLED !== '1') return;
   const home = env.HOME || homedir();
   const config = join(env.CODEX_HOME || join(home, '.codex'), 'config.toml');
   const text = read(config);
   const section = /^\[sandbox_workspace_write\][ \t]*$([\s\S]*?)(?=^\[|(?![\s\S]))/m.exec(text)?.[1] || '';
   const body = [section, ...[...text.matchAll(/^sandbox_workspace_write\.(.*)$/gm)].map(match => match[1])].join('\n');
-  const roots = /^\s*writable_roots\s*=\s*\[(.*?)\]/ms.exec(body)?.[1] || '';
-  const writable = [...roots.matchAll(/"([^"]*)"/g)].some(match =>
-    [pathKey(join(home, '.prevue')), '~/.prevue'].includes(pathKey(match[1]).replace(/\/+$/, '')));
-  const configured = writable && /^\s*network_access\s*=\s*true\b/m.test(body);
+  const configured = /^\s*network_access\s*=\s*true\b/m.test(body) && writablePrevueRoot(body, dataHome);
   return { agent: 'codex', networkDisabled: true, configured, config, ...(configured ? { restartNeeded: true } : {}) };
 }
 
@@ -211,7 +231,8 @@ export function doctor(input: Data, rc: number, alive: boolean, viewer: string, 
     for (const key of ['need', 'choose', 'hint', 'why', 'dumpOutdated', 'variantChanged']) delete out[key];
   } else if (alive && dmod && out.module && dmod !== out.module) alive = false;
   let missing: string[] = [];
-  const sandbox = codexSandbox(env);
+  const dataHome = (windows ? env.USERPROFILE : env.HOME) || homedir();
+  const sandbox = codexSandbox(env, dataHome);
   if (sandbox) {
     out.sandbox = sandbox;
     missing.push('sandbox');
@@ -278,7 +299,7 @@ export function doctor(input: Data, rc: number, alive: boolean, viewer: string, 
       out.nextCall = call('show', { target: file });
     }
   }
-  withAsk(out, missing, env.HOME || homedir());
+  withAsk(out, missing, dataHome);
   out.ok = !missing.length && !('error' in out);
   return [out, rc === 2 || ('error' in out && !blocked) ? 2 : missing.length ? 1 : 0];
 }

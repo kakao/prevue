@@ -110,6 +110,18 @@ it('converts nested source paths into Gradle tasks independent of native separat
   expect(locateModule(repo, path)).toEqual([':feature:ui', null]);
 });
 
+it.runIf(windows)('only supplies an SDK directory when Gradle has no explicit ANDROID_HOME', () => {
+  const sdk = join(home, 'Local SDK');
+  const jar = write(join(sdk, 'platforms/android-37/android.jar'));
+  vi.stubEnv('ANDROID_HOME', '');
+  vi.stubEnv('ANDROID_SDK_ROOT', jar);
+  expect(gradle(repo, [], '').options.env.ANDROID_HOME).toBeFalsy();
+  vi.stubEnv('ANDROID_SDK_ROOT', sdk);
+  expect(gradle(repo, [], '').options.env.ANDROID_HOME).toBe(sdk);
+  vi.stubEnv('ANDROID_HOME', 'explicit');
+  expect(gradle(repo, [], '').options.env.ANDROID_HOME).toBe('explicit');
+});
+
 it.runIf(windows)('rejects arguments that can escape the batch wrapper quoting', () => {
   for (const arg of ['" & echo bad & "', 'foo\r\nbar']) {
     expect(() => gradle(repo, [arg], '')).toThrow('Windows Gradle arguments');
@@ -169,6 +181,33 @@ it('reuses an app dump only while the library output still exists', () => {
   expect(result()).toMatchObject({ classpath: app, host: ':app', ok: true });
   rmSync(output);
   expect(result()).toMatchObject({ classpath: null, resourcesFrom: ':app', ok: false });
+});
+
+it('recognizes the Codex sandbox settings copied from doctor for a home path with spaces', () => {
+  const profile = join(home, windows ? 'User [Work]' : 'User "Work" [1]');
+  const env = { HOME: windows ? home : profile, USERPROFILE: profile, CODEX_SANDBOX_NETWORK_DISABLED: '1' };
+  const check = () => doctor({}, 0, false, '', file, '', false, '', env)[0];
+  const { ask, sandbox } = check();
+  const settings = ask.split('```toml')[1].split('```')[0].trim();
+  const roots = JSON.parse(settings.split('writable_roots = ')[1]);
+  expect(roots.map(normalize)).toEqual([join(profile, '.prevue')]);
+  write(sandbox.config, settings);
+  const restart = check();
+  expect(restart.sandbox).toMatchObject({ configured: true, restartNeeded: true });
+  expect(restart.ask).toBeUndefined();
+});
+
+it.runIf(windows)('distinguishes quoted native Codex roots from commented paths', () => {
+  const env = { HOME: home, USERPROFILE: 'C:\\Users\\Example Name', CODEX_HOME: home, CODEX_SANDBOX_NETWORK_DISABLED: '1' };
+  const root = 'c:\\users\\example name\\.prevue';
+  const configured = (roots: string) => {
+    write(join(home, 'config.toml'), `[sandbox_workspace_write]\nnetwork_access = true\nwritable_roots = [${roots}]\n`);
+    return doctor({}, 0, false, '', file, '', false, '', env)[0].sandbox.configured;
+  };
+  expect(configured(`"C:/other" # ${JSON.stringify(root)}\n`)).toBe(false);
+  expect(configured(JSON.stringify(join(home, '.prevue')))).toBe(false);
+  expect(configured(JSON.stringify(root))).toBe(true);
+  expect(configured(`'${root}'`)).toBe(true);
 });
 
 it('reports both approvals, running preparation and unavailable runtime without starting a server', () => {
