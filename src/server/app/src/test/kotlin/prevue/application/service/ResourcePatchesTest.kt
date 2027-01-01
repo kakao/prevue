@@ -56,7 +56,11 @@ class ResourcePatchesTest {
     @Test fun `커스텀 폴더의 첫 저장과 다음 저장을 컴파일 없이 적용한다`() {
         Fixture(resourceDir = "res-common").use { project ->
             val file = project.valuesFile(xml("title" to "A"))
+            val outside = File(project.root, "unused/res/values/strings.xml").apply { parentFile.mkdirs(); writeText(file.readText()) }
+            val other = project.valuesFile("plain text", name = "notes.txt")
             val uc = project.graph(resources = values)
+            assertTrue(uc.sourceFiles.resources(outside.path).isEmpty())
+            assertTrue(uc.sourceFiles.resources(other.path).isEmpty())
             assertEquals(1, uc.resourcePatches.rememberValues())
             for (text in listOf("B", "C")) {
                 write(file, xml("title" to text))

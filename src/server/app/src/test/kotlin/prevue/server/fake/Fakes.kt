@@ -67,7 +67,11 @@ class Fixture(previews: Int = 3, resourceDir: String = "res", extraResources: Li
     val resRoot: File = File(root, "app/src/main/$resourceDir")
     fun valuesFile(text: String, dir: String = "values", name: String = "strings.xml"): File =
         File(resRoot, "$dir/$name").apply { parentFile.mkdirs(); writeText(text) }
-    val graph = ModuleGraph(":app", listOf(ModuleNode(":lib", listOf(libRoot.sourceRoot()), listOf(BuildOutput(libOut.absolutePath))), ModuleNode(":app", listOf(srcRoot.sourceRoot()), listOf(BuildOutput(classes.absolutePath)), resRoots = listOf(resRoot.resourceRoot()) + extraResources.map { File(root, it).resourceRoot() })))
+    val graph = ModuleGraph(":app", listOf(
+        ModuleNode(":lib", listOf(libRoot.sourceRoot()), listOf(BuildOutput(libOut.absolutePath))),
+        ModuleNode(":app", listOf(srcRoot.sourceRoot()), listOf(BuildOutput(classes.absolutePath)),
+            resRoots = listOf(resRoot.resourceRoot()) + extraResources.map { File(root, it).resourceRoot() }),
+    ))
 
     init {
         for (d in listOf("a", "b")) File(srcRoot, "$d/Dup.kt").apply { parentFile.mkdirs(); writeText("package $d\n") }

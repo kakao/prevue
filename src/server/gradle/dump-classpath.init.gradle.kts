@@ -446,7 +446,6 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
             fun norm(d: String) = File(d).toPath().normalize().toString()
             val pathByDir = moduleDirs.entries.associate { (path, dir) -> norm(dir) to path }
             val root = norm(repoRoot) + "/"
-            // 그래프를 걷다 실패해도 덤프를 멈추지 않는다 — 변형 이름으로 짐작하던 예전 길로 간다. KMP 모듈이 없으면 걷지 않는다
             val pickedByDir = (if (kmpRootsByDir.isEmpty() && resByDir.isEmpty()) null else runCatching { resolvedRoot?.orNull?.let(::pickedLibraryVariants) }.getOrNull())
                 .orEmpty().mapNotNull { (tp, picked) -> kmpDirByTreePath[tp]?.let { norm(it) to picked } }.toMap()
             fun moduleKey(dir: String) = pathByDir[dir] ?: dir.takeIf { it.startsWith(root) }
