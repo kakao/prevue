@@ -25,7 +25,7 @@ elif ! sh tools/gen-viewer.sh >/dev/null; then
   exit 1
 fi
 
-if node --test tests/cli/*.test.mts; then
+if node --test tests/client/*.test.mts; then
   echo "통과  MCP · 에이전트 클라이언트 · 실행기"
 else
   echo "실패  MCP · 에이전트 클라이언트 · 실행기"

@@ -8,7 +8,7 @@ const choice = { path: '/a.kt', fn: null };
 function setup() {
   const steps: OpenSteps[] = [], replies: Array<(files: typeof file[]) => void> = [];
   let stored: string[] = [];
-  const source = createPreviewFiles<typeof file>(() => new Promise(resolve => { replies.push(files => resolve({ ready: true, files })); }));
+  const source = createPreviewFiles<typeof file>(() => new Promise(resolve => { replies.push(files => resolve({ status: 'ready', files })); }));
   const quickOpen = createQuickOpen({
     source,
     openPreview: (_, given) => { steps.push(given); },

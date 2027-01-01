@@ -1,4 +1,5 @@
 import { memo, useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { fileListMessage, type FileListStatus } from '../../../entities/preview-files';
 import { useMessages } from '../../../shared/i18n/context';
 import { moduleOf } from '../../../shared/lib/module-name';
 import type { SearchFile } from '../model/match';
@@ -19,9 +20,9 @@ function Marked({ text, idx }: { text: string; idx?: Set<number> }) {
   return runs.map(([run, on], k) => on ? <b key={k}>{run}</b> : run);
 }
 
-export const FileSearch = memo(function FileSearch({ files, ready, recent = NO_RECENT, initialQuery = '', asked, onPick, onEscape, onLeave }: {
+export const FileSearch = memo(function FileSearch({ files, status, recent = NO_RECENT, initialQuery = '', asked, onPick, onEscape, onLeave }: {
   files: SearchFile[] | null;
-  ready: boolean;
+  status: FileListStatus;
   recent?: string[];
   initialQuery?: string;
   asked?: number;
@@ -34,7 +35,7 @@ export const FileSearch = memo(function FileSearch({ files, ready, recent = NO_R
   const [chosen, setChosen] = useState(firstSelection(initialQuery));
   const pointerMoved = useRef(false);
   const entries = useMemo(() => files && named(files), [files]);
-  const { sections, more, empty, loading } = useMemo(() => searchFiles(entries, query, recent), [entries, query, recent]);
+  const { sections, more, empty } = useMemo(() => searchFiles(entries, query, recent), [entries, query, recent]);
   const rows = useMemo(() => sections.flatMap(s => s.rows), [sections]);
   const at = selectedAt(chosen, rows.length);
 
@@ -91,8 +92,8 @@ export const FileSearch = memo(function FileSearch({ files, ready, recent = NO_R
   </div>;
 
   let note: ReactNode = null;
-  if (loading || (!ready && !rows.length)) note = <div className={styles.none}>{phrase('quickopen.loading')}</div>;
-  else if (!rows.length) note = empty ? <div className={styles.none}>{phrase('quickopen.none')}</div>
+  if (!rows.length) note = status !== 'ready' || empty
+    ? <div className={styles.none} role="status">{phrase(fileListMessage[status])}</div>
     : <div className={styles.none}>{phrase('quickopen.noMatch', { q: query.trim() })}<div className={styles.why}>{phrase('quickopen.noMatch.why')}</div></div>;
   let i = 0;
   return <div className={styles.panel} onMouseDown={e => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); }}>
@@ -103,8 +104,7 @@ export const FileSearch = memo(function FileSearch({ files, ready, recent = NO_R
       <kbd aria-hidden="true">esc</kbd>
     </label>
     <div className={styles.list} id="qoIn" role="listbox" aria-label={phrase('quickopen.list')} ref={watchPointer}>
-      {note}
-      {sections.map((s, k) => [
+      {note ?? sections.map((s, k) => [
         s.title ? <div key={`h${k}`} className={styles.heading}>{phrase(s.title)}</div> : null,
         ...s.rows.map(row => option(row, i++)),
       ])}

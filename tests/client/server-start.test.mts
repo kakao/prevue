@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   utimesSync,
   writeFileSync,
@@ -17,6 +18,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test, type TestContext } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { request, selected } from '../../src/launcher/src/auth.ts';
 import { commandOf, scan } from '../../src/launcher/src/records.ts';
 import { bakeClient } from '../../tools/bake-client.mts';
 import { argv } from '../../tools/dev_client.mts';
@@ -111,6 +113,41 @@ test('a signed server survives start and answers another client on its recorded 
   const state = execFileSync('ps', ['-p', String(status.pid), '-o', 'stat='], { encoding: 'utf8' });
   assert.match(state, /s/, 'server is the leader of its own session');
 });
+
+for (const action of ['stop', 'restart']) {
+  test('an updated launcher can ' + action + ' a running server with only the legacy key', async (t) => {
+    const { servers, port, options, input, run, pid } = await setup(t);
+    const start = argv('start', input, options);
+    assert.equal(run(start, 0).ok, true);
+    const folder = selected(servers, port)!;
+    const agent = join(folder, 'agent');
+    const legacy = join(folder, 'cli');
+    const key = read(agent);
+    const viewer = read(join(folder, 'viewer'));
+    const previous = Number(read(pid));
+    renameSync(agent, legacy);
+    assert.equal(run(argv('status', {}, options), 0).pid, previous);
+    assert.equal(existsSync(agent), false);
+    if (action === 'restart') {
+      assert.equal((await request(servers, port, '/shutdown', 2, '{"restart":true}'))[1], '200');
+      const deadline = performance.now() + 5000;
+      while (commandOf(previous)) {
+        assert.ok(performance.now() < deadline, 'previous server still running');
+        await delay(20);
+      }
+      assert.equal(read(legacy), key);
+      assert.equal(read(join(folder, 'restart')), 'restart');
+      assert.equal(run(start, 0).ok, true);
+      assert.equal(selected(servers, port), folder);
+      assert.equal(read(agent), key);
+      assert.equal(read(join(folder, 'viewer')), viewer);
+      assert.equal(existsSync(legacy), false);
+      assert.notEqual(run(argv('status', {}, options), 0).pid, previous);
+    }
+    assert.deepEqual(run(argv('stop', {}, options), 0).ports, [port]);
+    assert.equal(existsSync(folder), false);
+  });
+}
 
 test('a new start reports only its own failure and keeps the previous repository log', async (t) => {
   const { java, home, port, log, input, options, run } = await setup(t);
