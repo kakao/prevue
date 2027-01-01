@@ -65,14 +65,14 @@ export function refuse(record: string, following?: Data) {
   return active ? answer('Preparing', active, following) : null;
 }
 
-export async function foregroundWarmup(record: string, file: string, run: () => Promise<Result>): Promise<Result> {
+export async function foreground(record: string, command: string, file: string, run: () => Promise<Result>): Promise<Result> {
   mkdirSync(dirname(record), { recursive: true });
-  const data = { command: 'warmup', started: Date.now() / 1000, pid: process.pid, file };
+  const data = { command, started: Date.now() / 1000, pid: process.pid, file };
   try {
     writeFileSync(record, JSON.stringify(data), { flag: 'wx', mode: 0o600 });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-    return answer('Preparing', info(record) ?? { command: 'warmup' });
+    return answer('Preparing', info(record) ?? { command });
   }
   try {
     return await run();
