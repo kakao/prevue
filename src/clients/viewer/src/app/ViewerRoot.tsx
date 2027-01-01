@@ -91,8 +91,8 @@ function Notifications() {
 }
 
 function Entry({ on }: { on: boolean }) {
-  const { files, ready } = usePreviewFiles();
-  return <GalleryEntry on={on} count={ready && files ? files.length : null} onOpen={openGallery} />;
+  const { files } = usePreviewFiles();
+  return <GalleryEntry on={on} count={files?.length ?? null} onOpen={openGallery} />;
 }
 
 function Screens({ state, quickOpen, covered, shortcuts = [], point }:

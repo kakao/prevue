@@ -38,7 +38,15 @@ class PreviewCatalog @Inject internal constructor(
         fun sameListing(other: Entry?) = other != null && copy(mtimeMs = 0) == other.copy(mtimeMs = 0)
     }
 
-    private class Catalog(val byFile: Map<SourceId, Entry> = emptyMap(), val ready: Boolean = false) {
+    sealed interface Listing {
+        data object Building : Listing
+        data object Failed : Listing
+        class Ready(val index: PreviewIndex) : Listing
+    }
+
+    private enum class Phase { BUILDING, READY, FAILED }
+
+    private class Catalog(val byFile: Map<SourceId, Entry> = emptyMap(), val phase: Phase = Phase.BUILDING) {
         val index: PreviewIndex by lazy {
             val composables = definitions(Entry::composables)
             val inner = definitions(Entry::innerComposables) - composables.keys
@@ -70,7 +78,16 @@ class PreviewCatalog @Inject internal constructor(
 
     fun list(): List<PreviewFile>? = index()?.files
 
-    fun index(): PreviewIndex? = catalog.value.takeIf { it.ready }?.index
+    fun listing(): Listing {
+        val snapshot = catalog.value
+        return when (snapshot.phase) {
+            Phase.BUILDING -> Listing.Building
+            Phase.FAILED -> Listing.Failed
+            Phase.READY -> Listing.Ready(snapshot.index)
+        }
+    }
+
+    fun index(): PreviewIndex? = (listing() as? Listing.Ready)?.index
 
     fun previewsOf(composable: String): ComposablePreviews? {
         val index = index() ?: return null
@@ -89,19 +106,24 @@ class PreviewCatalog @Inject internal constructor(
     }
 
     internal suspend fun build() {
-        for (f in sources.sourceFiles()) {
+        val result = runCatchingCancellable {
+            for (f in sources.sourceFiles()) {
+                currentCoroutineContext().ensureActive()
+                scan(f)
+            }
             currentCoroutineContext().ensureActive()
-            scan(f)
+            catalog.update { Catalog(it.byFile, Phase.READY).also { ready -> ready.index } }
         }
-        catalog.update { Catalog(it.byFile, ready = true) }
+        if (result.isFailure) catalog.update { Catalog(it.byFile, Phase.FAILED) }
         ws.emit(WorkspaceEvent.PreviewFilesChanged)
+        result.getOrThrow()
     }
 
     internal fun update(changed: List<SourceId>, deleted: List<SourceId>) {
         var hit = false
         for (f in deleted) hit = put(f, null) or hit
         for (f in changed) hit = scan(sources.source(f)) or hit
-        if (hit && catalog.value.ready) ws.emit(WorkspaceEvent.PreviewFilesChanged)
+        if (hit && catalog.value.phase == Phase.READY) ws.emit(WorkspaceEvent.PreviewFilesChanged)
     }
 
     private fun scan(file: SourceFile): Boolean =
@@ -111,8 +133,8 @@ class PreviewCatalog @Inject internal constructor(
         val old = catalog.getAndUpdate {
             when {
                 it.byFile[c] == entry -> it
-                entry == null -> Catalog(it.byFile - c, it.ready)
-                else -> Catalog(it.byFile + (c to entry), it.ready)
+                entry == null -> Catalog(it.byFile - c, it.phase)
+                else -> Catalog(it.byFile + (c to entry), it.phase)
             }
         }.byFile[c]
         return if (old == null) entry != null else !old.sameListing(entry)
