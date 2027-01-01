@@ -1,12 +1,15 @@
 package prevue.inbound.http.controller.browser
 
 import prevue.inbound.http.controller.http.STREAM_PATH
+import java.io.File
+import java.nio.file.Path
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import prevue.common.runCatchingCancellable
 import prevue.inbound.http.controller.http.artifactUrl
+import prevue.inbound.http.controller.http.mapper.relTo
 import prevue.domain.model.StaleReason
 import prevue.domain.model.Keyed
 import prevue.domain.model.LINES
@@ -99,11 +102,11 @@ internal object BrowserStates {
     private fun header(now: Status, side: ViewerSide, fileName: String?, focusId: String?): Header {
         val title = fileName ?: focusId?.let { "$it-0" } ?: "Prevue"
         val repo = now.module.repo
-        val leaf = repo.trimEnd('/').substringAfterLast('/')
+        val leaf = Path.of(repo).fileName?.toString() ?: repo
         return Header(
             title = title,
             tabTitle = "$leaf · $title",
-            repoPrefix = repo.removeSuffix(leaf), repoLeaf = leaf,
+            repoPrefix = if (leaf == repo) "" else repo.trimEnd('/', File.separatorChar).removeSuffix(leaf), repoLeaf = leaf,
             module = now.module.module.trimStart(':'), variant = now.module.variant,
             repo = repo,
             branch = side.branch,
@@ -137,7 +140,7 @@ internal object BrowserStates {
     }
 
     private fun staleRows(stale: Map<String, StaleReason>): List<StaleRow> = stale.values.map { reason ->
-        val names = reason.files.map { it.substringAfterLast('/') }.distinct().joinToString(", ")
+        val names = reason.files.map { File(it).name }.distinct().joinToString(", ")
         val rows = listOfNotNull(Verbatim(names), reason.message, reason.remedy).filter { it !is Verbatim || it.text.isNotBlank() }
         StaleRow(phrase("stale.head", "what" to reason.what), rows)
     }
@@ -191,13 +194,14 @@ internal object BrowserStates {
 
     private fun tabs(views: List<TabView>, repo: String): List<TabChip> {
         fun base(tab: TabView) = tab.file.nameWithoutExtension
+        val root = Path.of(repo).toAbsolutePath().normalize()
         val twins = views.groupingBy(::base).eachCount()
         return views.map { tab ->
             TabChip(
                 key = tab.key, name = base(tab),
                 dim = "",
                 module = tab.module.takeIf { (twins[base(tab)] ?: 0) > 1 && it.isNotBlank() }?.removePrefix(":"),
-                title = tab.file.id.location.removePrefix(repo.trimEnd('/') + "/"),
+                title = tab.file.relTo(root),
                 active = tab.active, stale = tab.stale, sourceSet = tab.sourceSet,
             )
         }

@@ -74,7 +74,10 @@ class Fixture(previews: Int = 3) : AutoCloseable {
     }
     internal val spec = ClasspathSpec(
         File(root, "dump.json"), ":app", "debug", "demo", "",
-        DumpPaths(classPath = listOf(classes.path), projectClassPath = listOf(classes.path), compileClassPath = emptyList(), rClassJars = emptyList(), resourceDirs = emptyList()),
+        DumpPaths(
+            classPath = listOf(classes.invariantSeparatorsPath), projectClassPath = listOf(classes.invariantSeparatorsPath),
+            compileClassPath = emptyList(), rClassJars = emptyList(), resourceDirs = emptyList(),
+        ),
     )
     val renderer = FakePreviewRenderer(File(root, "out").apply { mkdirs() })
     val compiler = FakeCompiler(File(root, "overlay").apply { mkdirs() })

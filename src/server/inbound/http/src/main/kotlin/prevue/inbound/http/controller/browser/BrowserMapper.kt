@@ -1,5 +1,6 @@
 package prevue.inbound.http.controller.browser
 
+import java.nio.file.Path
 import prevue.domain.model.SourceId
 import prevue.domain.model.Keyed
 import prevue.domain.model.Phrase
@@ -62,15 +63,18 @@ internal fun UiEvent.toJson(): Map<String, Any?> = when (this) {
     UiEvent.ProjectFiles -> mapOf("kind" to "projectFiles")
 }
 
-internal fun previewFilesJson(index: PreviewIndex?, repoRoot: String, kept: (SourceId) -> Map<String, Any?>? = { null }): Map<String, Any?> = mapOf(
-    "ready" to (index != null),
-    "files" to index?.files.orEmpty().map { f ->
-        mapOf("path" to f.file.id.location, "rel" to f.file.relTo(repoRoot), "module" to f.file.module, "mtime" to f.mtimeMs, "functions" to f.functions,
-            "previews" to f.functions.map { fn -> mapOf("fn" to fn, "calls" to f.calls[fn].orEmpty()) }, "shots" to kept(f.file.id))
-    },
-    "composables" to index?.let { it.composables + it.innerComposables }.orEmpty()
-        .flatMap { (name, defs) -> defs.map { mapOf("name" to name) + it.toJson(repoRoot) } },
-)
+internal fun previewFilesJson(index: PreviewIndex?, repoRoot: String, kept: (SourceId) -> Map<String, Any?>? = { null }): Map<String, Any?> {
+    val root = Path.of(repoRoot).toAbsolutePath().normalize()
+    return mapOf(
+        "ready" to (index != null),
+        "files" to index?.files.orEmpty().map { f ->
+            mapOf("path" to f.file.id.location, "rel" to f.file.relTo(root), "module" to f.file.module, "mtime" to f.mtimeMs, "functions" to f.functions,
+                "previews" to f.functions.map { fn -> mapOf("fn" to fn, "calls" to f.calls[fn].orEmpty()) }, "shots" to kept(f.file.id))
+        },
+        "composables" to index?.let { it.composables + it.innerComposables }.orEmpty()
+            .flatMap { (name, defs) -> defs.map { mapOf("name" to name) + it.toJson(root) } },
+    )
+}
 
 internal fun BrowserPresenter.OpenResult.toJson(): Map<String, Any?> = when (this) {
     BrowserPresenter.OpenResult.Opened -> mapOf("ok" to true)
