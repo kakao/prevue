@@ -26,6 +26,7 @@ class ExternalBuilds @Inject internal constructor(
     private val literals: LiteralPatches,
     private val live: LiveShot,
     private val boards: Boards,
+    private val tabs: Tabs,
     private val gallery: GalleryShots,
     private val sources: SourceFileRepository,
 ) {
@@ -62,20 +63,24 @@ class ExternalBuilds @Inject internal constructor(
         }
     }
 
-    private suspend fun redraw(ed: WorkspaceEditor, change: BuildChange, preview: PreviewSpec, clear: List<String>): ExternalResult {
+    private suspend fun redraw(ed: WorkspaceEditor, change: BuildChange, previous: PreviewSpec, clear: List<String>): ExternalResult {
         clear.forEach { compiler.clearOverlay(it) }
         literals.externalBuild(clear)
         engine.buildChanged()
-        val owner = preview.file?.let(sources::source)?.module ?: ws.graph.home
-        val className = preview.fqn.substringBeforeLast('.')
         val held = ws.now.board?.takeIf { it.needsGradleBuild }
-        if (held != null && held.cards.any { !compiler.hasGradleClass(owner, it.spec.fqn.substringBeforeLast('.')) }) {
-            ed.markStale(StaleReasons.BUILD, null)
-            ed.markHiddenTabsStale()
-            return ExternalResult.Noted(ws.now.stale)
+        val preview = if (held != null) {
+            tabs.afterBuild(ed, held) ?: run {
+                ed.markStale(StaleReasons.BUILD, null)
+                ed.markHiddenTabsStale()
+                return ExternalResult.Noted(ws.now.stale)
+            }
+        } else {
+            val owner = previous.file?.let(sources::source)?.module ?: ws.graph.home
+            val className = previous.fqn.substringBeforeLast('.')
+            if (!compiler.hasClass(owner, className))
+                return pending(ed, change, previous, phrase("stale.classMissing", "class" to className))
+            previous
         }
-        if (held == null && !compiler.hasClass(owner, className))
-            return pending(ed, change, preview, phrase("stale.classMissing", "class" to className))
         val r = live.show(ed, preview, "gradle", LiveShot.Draw(deferMissing = true, newRound = true))
         if (r.shot.out.failure == FailureKind.NOT_FOUND)
             return pending(ed, change, preview, r.shot.out.message ?: Verbatim(""))

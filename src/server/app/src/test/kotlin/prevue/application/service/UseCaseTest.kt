@@ -1026,6 +1026,22 @@ class UseCaseTest {
         assertTrue(ws.now.board!!.cards[1].result === fresh, "옛 보드의 쓰기가 새 보드의 카드를 덮었다")
     }
 
+    @Test fun `빌드 안내로 전환하면 이전 세션을 닫고 입력으로도 새 세션을 열지 않는다`() {
+        val uc = opened()
+        val other = fx.previewFile("Platform").apply { appendText("actual fun platform() = 1\n") }
+        fx.compiler.unbuilt = setOf("demo.PlatformKt")
+        runBlocking {
+            uc.boards.focus(0, "test")
+            val closed = fx.renderer.closes.get()
+            val sessions = fx.renderer.opened.size
+            uc.tabs.openPreview(other.path, null, emptyMap(), "test")
+            assertEquals(closed + 1, fx.renderer.closes.get())
+            assertThrows<PhraseException> { runBlocking { uc.live.touch("tap", 1, 1, "test", settle = false) } }
+            assertEquals(sessions, fx.renderer.opened.size)
+            assertNull(uc.workspace.now.lastResult)
+        }
+    }
+
     @Test fun `클래스 없는 공통 파일은 다른 모듈의 빌드와 이전 오버레이를 건너뛰고 자기 빌드가 끝나면 그린다`() {
         val uc = fx.graph()
         fx.file.appendText("expect fun platform(): String\n")
@@ -1047,16 +1063,22 @@ class UseCaseTest {
             assertNull(uc.tabs.catchUp("status"))
             uc.hotReload.applySave(listOf(fx.libFile.path), "test")
             val other = BuildChange(own = listOf(BuildOutput(fx.libOut.absolutePath)), outputsExist = true)
+            uc.externalBuilds.applyBuild(other.copy(outputsExist = false), done = true)
+            assertTrue(uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 500) is WaitResult.BoardDone)
             uc.externalBuilds.applyBuild(other, done = false)
             uc.externalBuilds.applyBuild(other, done = true)
             assertEquals(setOf("expect-actual"), ws.now.stale.keys)
             assertTrue(fx.renderer.shown.isEmpty() && fx.renderer.asides.isEmpty())
-            fx.compiler.unbuilt = emptySet()
+            fx.file.writeText(fx.file.readText().replace("package demo", "package moved").replace("Card0", "First") +
+                "@Preview\nfun More() {}\n")
+            uc.hotReload.applySave(listOf(fx.file.path), "test")
             val own = BuildChange(own = listOf(BuildOutput(File(fx.root, "app/build/classes").absolutePath)), outputsExist = true)
             val result = uc.externalBuilds.applyBuild(own, done = true)
             assertTrue(result is ExternalResult.Redrawn && result.result.ok)
             uc.boards.awaitFills()
             assertTrue(ws.now.stale.isEmpty())
+            assertEquals("moved.CardsKt.First", ws.now.current?.fqn)
+            assertEquals(4, ws.now.board!!.cards.size)
             assertTrue(ws.now.board!!.cards.all { it.result?.ok == true })
         }
     }

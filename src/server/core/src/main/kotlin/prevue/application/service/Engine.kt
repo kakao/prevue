@@ -142,6 +142,7 @@ class Engine(
         if (loop.preview != null) loop.look(false).pending else renderer.show(preview)
     }
     suspend fun renderAt(preview: PreviewSpec, ms: Long): PendingRender = call { drewOnce = true; loop.renderAt(preview, ms) }
+    suspend fun closeSession() = call { loop.close() }
     suspend fun codeChanged() = call { loop.close(); renderer.codeChanged() }
     suspend fun patchLiterals(owner: String, values: Map<String, Any>): Boolean = call { renderer.patchLiterals(owner, values) }
     suspend fun dropLiterals(owners: Collection<String>) = call { renderer.dropLiterals(owners) }

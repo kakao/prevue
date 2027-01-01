@@ -28,7 +28,8 @@ class AwaitPolicy(private val wanted: Set<SourceId>, val timeoutMs: Long) {
     fun decide(state: WorkspaceState, modified: Map<SourceId, Long?>, waitedMs: Long, observation: Observation): Decision {
         val failure = failure(state, modified)
         val expired = waitedMs >= timeoutMs
-        val blocked = state.buildPending || failure == Failure.SUPERSEDED
+        val held = state.board?.let { it.needsGradleBuild && wanted == setOf(it.file.id) } == true
+        val blocked = (state.buildPending && !held) || failure == Failure.SUPERSEDED
         if (observation == Observation.START || !expired) {
             if (failure == Failure.STANDS) {
                 return Decision.Answer(WaitResult.CompileFailed(checkNotNull(state.lastCompileFailure), waitedMs, state.stale))

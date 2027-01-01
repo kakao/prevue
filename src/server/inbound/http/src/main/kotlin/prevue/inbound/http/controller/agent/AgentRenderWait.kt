@@ -28,12 +28,12 @@ internal class AgentRenderWait(
         val shown = (if (params.isEmpty()) firstShow.take(target, index) else null)
             ?: tabs.openPreview(target, index, params, body.requester())
         val detail = body.given(Show.detail) == true
-        return when (shown) {
-            is OpenResult.Held -> shown.board.reply(moved(shown), detail)
-            is ShowResult -> when (val board = renderWait.awaitBoard(timeoutMs(body.given(Show.timeout)))) {
-                BoardWait.Immediate -> shown.reply()
-                is BoardWait.Waited -> board.result.reply(moved(shown), detail)
+        return when (val board = renderWait.awaitBoard(timeoutMs(body.given(Show.timeout)))) {
+            BoardWait.Immediate -> when (shown) {
+                is ShowResult -> shown.reply()
+                is OpenResult.Held -> shown.board.reply(moved(shown), detail)
             }
+            is BoardWait.Waited -> board.result.reply(moved(shown), detail)
         }
     }
 

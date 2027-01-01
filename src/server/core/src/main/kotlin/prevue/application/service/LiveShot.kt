@@ -193,7 +193,7 @@ internal class LiveShot(private val monotonic: MonotonicClock, private val ws: W
     }
 
     suspend fun session(ed: WorkspaceEditor, startedNs: Long, by: String): ShowResult? {
-        val current = ws.now.current.orBlocked(Blocker.NothingShown)
+        val current = drawablePreview()
         val opened = engine.ensure(current, ws.now.interactive) ?: return null
         return if (opened.out.ok) null else finish(ed, opened, null, startedNs, by)
     }

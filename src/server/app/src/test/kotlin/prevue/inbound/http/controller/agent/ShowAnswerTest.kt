@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.json.Json
 import prevue.server.fake.Fixture
+import prevue.server.fake.observedSource
 
 class ShowAnswerTest {
     private val fx = Fixture(previews = 2)
@@ -80,6 +81,24 @@ class ShowAnswerTest {
         val answer = post(served.port, "/show", mapOf("target" to none))
         assertEquals(listOf(false, "Failed"), listOf(answer["ok"], answer["outcome"]))
         assertFalse("cards" in answer)
+    }
+
+    @Test fun `빌드 안내와 함께 컴파일한 다른 파일의 실패는 show와 wait 모두 먼저 알린다`() {
+        fx.file.appendText("actual fun platform() = 1\n")
+        val seed = fx.previewFile("Seed")
+        fx.compiler.unbuilt = setOf("demo.CardsKt")
+        fx.compiler.built = mapOf(":app" to seed.lastModified() - 60_000)
+        fx.compiler.ok = false
+        val served = fx.served()
+        served.graph.workspace.noteCreated(listOf(seed.observedSource().id), emptyList())
+        val show = post(served.port, "/show", mapOf("target" to fx.file.path))
+        val wait = post(served.port, "/wait", mapOf("files" to listOf(fx.file.path), "timeout" to 1))
+        for (answer in listOf(show, wait)) {
+            assertEquals("CompileFailed", answer["outcome"])
+            assertEquals("COMPILE", answer["failure"])
+            assertEquals(setOf("expect-actual", "compile"), (answer["stale"] as Map<*, *>).keys)
+        }
+        assertTrue(fx.renderer.shown.isEmpty())
     }
 
     @Test fun `클래스 없는 actual 파일을 처음 열거나 기다리면 실패나 그림 없이 빌드 필요로 답한다`() {

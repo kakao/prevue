@@ -164,6 +164,7 @@ class Tabs @Inject internal constructor(
         val openedAt = ws.nowMs()
         ed.update { it.copy(openedAtMs = openedAt) }
         val compiled = compileBeforeOpen(ed, opening.source, by)
+        if (compiled.missing) engine.closeSession()
         val (file, all) = locate(opening.source)
         val index = opening.pick.of(all, file.name) ?: all.indexOfFirst { it.previewId == opening.focusId }.coerceAtLeast(0)
         val board = Board.open(file, all.map { it.copy(params = it.params + opening.kept) }, index)
@@ -276,14 +277,27 @@ class Tabs @Inject internal constructor(
         }
     }
 
+    internal suspend fun afterBuild(ed: WorkspaceEditor, board: Board): PreviewSpec? {
+        val source = board.file.id
+        val previewsNow = sources.modifiedAt(source)?.let { previews.inFile(source) }
+        if (previewsNow.isNullOrEmpty()) {
+            val reason = if (previewsNow == null) Vacancy.DELETED else Vacancy.NO_PREVIEWS
+            ws.now.activeTabOrNull()?.let { markVacant(ed, it, reason) }
+            return null
+        }
+        val classes = previewsNow.map { it.fqn.substringBeforeLast('.') }.distinct()
+        if (modules.missingGradleClass(source, classes)) return null
+        return rereadBoard(ed, board, previewsNow)?.focusCard?.spec
+    }
+
     internal suspend fun reread(ed: WorkspaceEditor, spec: PreviewSpec): PreviewSpec {
         val board = ws.now.board ?: return spec
         return ws.now.sized(rereadBoard(ed, board)?.focusCard?.spec ?: spec)
     }
 
-    private suspend fun rereadBoard(ed: WorkspaceEditor, board: Board): Board? {
+    private suspend fun rereadBoard(ed: WorkspaceEditor, board: Board, specs: List<PreviewSpec> = previews.inFile(board.file.id)): Board? {
         val kept = ws.now.activeTabOrNull()?.params.orEmpty()
-        val found = previews.inFile(board.file.id).let { PreviewExpansion.expand(it, engine.instances(it)::getValue) }
+        val found = PreviewExpansion.expand(specs, engine.instances(specs)::getValue)
             .map { it.copy(params = it.params + kept) }
         if (found.isEmpty() || found == board.cards.map { it.spec }) return board
         return ed.updateBoard(board.epoch) { it.reread(found) }
