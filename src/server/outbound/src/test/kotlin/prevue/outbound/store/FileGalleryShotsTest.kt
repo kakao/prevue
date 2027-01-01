@@ -112,12 +112,12 @@ class FileGalleryShotsTest {
     }
 
     @Test fun `늦게 도착한 누락 응답이 같은 시각에 새로 시작한 장의 실패 기록을 지우지 않는다`() = runBlocking {
-        val s = store()
+        val gallery = store()
         val file = SourceId("/r/A.kt")
-        val first = s.fail(file, 3, 0)
-        val second = s.fail(file, 3, 0)
-        s.fail(file, 3, 1)
-        s.keep(file, 3, 2, out("A2", 100, 200))
+        val first = gallery.fail(file, 3, 0)
+        val second = gallery.fail(file, 3, 0)
+        gallery.fail(file, 3, 1)
+        gallery.keep(file, 3, 2, out("A2", 100, 200))
         first.forget()
         assertEquals(setOf(0, 1), store().kept(file)!!.failedAt.keys)
         second.forget()
