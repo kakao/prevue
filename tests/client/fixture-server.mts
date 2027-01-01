@@ -62,7 +62,7 @@ if (import.meta.main) {
     } else {
       const folder = session(directory, port, 'test');
       write(join(dirname(folder), String(port)), basename(folder));
-      const key = secret(join(folder, 'cli'));
+      const key = secret(join(folder, 'agent'));
       const http = createServer(async (req, res) => {
         const nonce = req.headers['x-prevue-challenge'];
         if (nonce) {
