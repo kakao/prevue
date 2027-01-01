@@ -9,7 +9,7 @@ import {
   repoKey, repoRoot, type Result, ResultError, ROOT, viewerAt, workerArgv, workingDirectory,
 } from './common.ts';
 import { bake, type Build, gradle } from './gradle.ts';
-import { sdkDefault } from './host.ts';
+import { androidHome } from './host.ts';
 import * as java from './java.ts';
 import * as plan from './plan.ts';
 import { locateModule, moduleDir } from './project.ts';
@@ -99,7 +99,7 @@ export class Runtime {
     const [home, source] = this.jdk();
     const version = java.version(home);
     const executable = java.hasJava(home);
-    const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT || sdkDefault;
+    const sdk = androidHome(process.env);
     const missing = sdkRequired && !globSync('platforms/*/android.jar', { cwd: sdk })
       .some(file => statSync(join(sdk, file), { throwIfNoEntry: false })?.isFile());
     return [executable && (!version || version >= 21) ? '' : home, executable && version ? String(version) : '', missing ? sdk : '', source];

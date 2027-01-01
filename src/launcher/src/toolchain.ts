@@ -1,9 +1,10 @@
-import { spawnSync } from 'node:child_process';
-import { existsSync, globSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, globSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { read } from './common.ts';
-import { pathKey, windows } from './host.ts';
+import { pathKey, selectHost, supportsAot } from './host.ts';
+import { runningCommands } from './posixProcess.ts';
+import { sizeMb as size } from './hostFiles.ts';
 
 export function toolchain(dist: string) {
   const settings: Record<string, string> = {};
@@ -21,26 +22,7 @@ export function baked(settings: Record<string, string>) {
     !!settings[key] && statSync(settings[key], { throwIfNoEntry: false })?.isDirectory());
 }
 
-function size(path: string) {
-  if (!path || !existsSync(path)) return null;
-  if (windows) {
-    let bytes = 0;
-    const dirs = [path];
-    try {
-      while (dirs.length) {
-        const dir = dirs.pop()!;
-        for (const item of readdirSync(dir, { withFileTypes: true })) {
-          if (item.isDirectory()) dirs.push(join(dir, item.name));
-          else if (item.isFile()) bytes += statSync(join(dir, item.name)).size;
-        }
-      }
-    } catch { return null; }
-    return Math.round(bytes / (1024 * 1024));
-  }
-  const result = spawnSync('du', ['-sk', path], { encoding: 'utf8' });
-  const kb = parseInt(result.stdout, 10);
-  return Number.isFinite(kb) ? Math.round(kb / 1024) : null;
-}
+const listCommands = selectHost({ windows: null, posix: runningCommands });
 
 function real(path: string) {
   try { return pathKey(realpathSync(path)); } catch { return pathKey(path); }
@@ -91,13 +73,10 @@ export function paths(root: string, dist: string, projects: string) {
     ['compiler', settings.PREVUE_COMPILER, 'Shared toolchain. Independent of the plugin version'],
     ['lib', lib, "Third-party jars the server reads. The name is a hash of the dependency set, so they're downloaded again only when it changes"],
     ['projects', projects, 'Per-repository classpath dumps · overlays · PNGs'],
-    ['aot', join(home, 'aot'), windows ? 'Ahead-of-time class caching is disabled on Windows' :
+    ['aot', join(home, 'aot'), !supportsAot ? 'Ahead-of-time class caching is disabled on Windows' :
       'Ahead-of-time class cache that speeds up server start. One per JDK and Prevue build; set PREVUE_AOT=0 to turn it off'],
   ];
-  const ps = windows ? null : spawnSync('ps', ['-A', '-ww', '-o', 'command='], {
-    timeout: 10000, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
-  });
-  const commands = ps?.status === 0 ? ps.stdout : null;
+  const commands = listCommands?.() ?? null;
   const toolchainRoot = join(home, 'toolchain');
   return {
     ok: true, paths: items.map(([what, path, note]) => ({ what, path: path || null, mb: size(path), note })),

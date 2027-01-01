@@ -1,6 +1,5 @@
 import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { windows } from './host.ts';
 import { jobCommand } from './windowsPermissions.ts';
 
 const jobs = new WeakMap<ChildProcess, string>();
@@ -41,7 +40,7 @@ export function stopJob(child: ChildProcess) {
 }
 
 export function service(command: string, args: string[], options: SpawnOptions) {
-  const owned = windows && process.env._PREVUE_JOBS;
+  const owned = process.env._PREVUE_JOBS;
   if (!owned) return spawn(command, args, { ...options, detached: true, windowsHide: true });
   const env = { ...(options.env ?? process.env) };
   delete env._PREVUE_JOBS;

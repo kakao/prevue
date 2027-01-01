@@ -1,6 +1,6 @@
 import type { ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { closeSync, existsSync, globSync, mkdirSync, openSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, globSync, mkdirSync, openSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import * as auth from './auth.ts';
@@ -8,10 +8,9 @@ import * as bg from './background.ts';
 import { type Data, fail, objectOf, read, type Result } from './common.ts';
 import { stopServers } from './prepare.ts';
 import { archiveLog, cacheArgs, copyJars, sweepJars } from './process.ts';
-import { javaBinary, sdkDefault, serverJvmArgs, windows } from './host.ts';
+import { applyAndroidHome, javaBinary, serverJvmArgs, service } from './host.ts';
 import { identity, signal0 } from './records.ts';
-import { processStart } from './windowsPermissions.ts';
-import { service } from './windowsProcess.ts';
+import { serverHost } from './serverHost.ts';
 import { Runtime, realpathIfPresent } from './runtime.ts';
 import { keyOf, keyOfStatus, own } from './seats.ts';
 
@@ -68,9 +67,8 @@ export class Server extends Runtime {
   }
 
   private signal(port: string, pid: number, signal: NodeJS.Signals) {
-    if (windows || this.pid(port) !== pid || this.seats.alive(new Set([port]))[0]?.[1] !== 'server') return false;
-    try { process.kill(pid, signal); return true; }
-    catch (error) { return (error as NodeJS.ErrnoException).code === 'ESRCH'; }
+    if (!serverHost.signal || this.pid(port) !== pid || this.seats.alive(new Set([port]))[0]?.[1] !== 'server') return false;
+    return serverHost.signal(pid, signal);
   }
 
   private async finish(port: string, pid: number | undefined, force: boolean) {
@@ -202,10 +200,7 @@ export class Server extends Runtime {
     const target = [this.root, realpathIfPresent(given.classpath), given.resourcesFrom ?? null, keyOf([given.classpath])];
     const folder = auth.session(directory, port, JSON.stringify(target));
     const env: NodeJS.ProcessEnv = { ...process.env, PREVUE_PID_FILE: pidFile, PREVUE_SESSION: resolve(folder) };
-    if (windows && !env.ANDROID_HOME) {
-      const sdk = env.ANDROID_SDK_ROOT || sdkDefault;
-      if (existsSync(sdk)) env.ANDROID_HOME = sdk;
-    }
+    applyAndroidHome(env);
     const log = this.logPath(port);
     archiveLog(log);
     const fd = openSync(log, 'w');
@@ -220,10 +215,7 @@ export class Server extends Runtime {
       closeSync(fd);
     }
     try {
-      if (windows) {
-        const started = processStart(child.pid!);
-        auth.write(pidFile, started ? `${child.pid} ${started}\n` : child.pid + '\n');
-      } else writeFileSync(pidFile, child.pid + '\n');
+      serverHost.publishPid(pidFile, child.pid!);
     } catch (error) {
       child.kill();
       fail(`Couldn't publish the preview server's PID: ${error}`, 3, { log });

@@ -1,10 +1,7 @@
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
 import { copyFileSync } from 'node:fs';
-import { open } from 'node:fs/promises';
-import { windows } from './host.ts';
 import { dirname, join } from 'node:path';
 import * as bg from './background.ts';
+import { tail } from './hostFiles.ts';
 import { call, type Data, fail, NO_FREE_SEAT, objectOf, read, repoKey, repoRoot, type Result, ResultError, workerArgv } from './common.ts';
 import * as prep from './prepare.ts';
 import { spawnOwned, waitOwned } from './process.ts';
@@ -47,32 +44,7 @@ export class Launcher extends Server {
         case 'setup': return await this.setup(given);
         case 'paths': return [paths(this.root, this.dist, this.projects), 0];
         case 'warmup': return await this.warmup(given, port);
-        case 'log': {
-          if (windows) {
-            const count = given.lines ?? 40;
-            try {
-              const file = await open(this.logPath(port));
-              const lines: string[] = [];
-              try {
-                for await (const line of file.readLines()) {
-                  if (lines.length === count) lines.shift();
-                  if (count) lines.push(line);
-                }
-              } finally { await file.close(); }
-              return [lines.join('\n').replace(/\n+$/, ''), 0];
-            } catch (error) {
-              process.stderr.write(String(error) + '\n');
-              return ['', 1];
-            }
-          }
-          const log = spawn('tail', ['-n', String(given.lines ?? 40), this.logPath(port)], {
-            stdio: ['ignore', 'pipe', 'inherit'],
-          });
-          let text = '';
-          log.stdout.setEncoding('utf8').on('data', part => { text += part; });
-          const [code] = await once(log, 'close');
-          return [text.replace(/\n+$/, ''), code ?? 1];
-        }
+        case 'log': return await tail(this.logPath(port), given.lines ?? 40);
         case 'start': return await this.start(given, port, key);
         case 'stop': return await this.stop(given, port, key);
         default: fail('Unknown launcher command: ' + command);

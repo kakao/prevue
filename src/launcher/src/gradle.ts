@@ -1,18 +1,20 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fail } from './common.ts';
-import { gradleWrapper, sdkDefault, windows } from './host.ts';
+import { applyAndroidHome, gradleWrapper, selectHost } from './host.ts';
 
 export type Build = { command: string; args: string[]; options: { cwd: string; env: NodeJS.ProcessEnv; windowsVerbatimArguments?: boolean } };
 
-export function gradle(cwd: string, args: string[], java: string): Build {
-  const env: NodeJS.ProcessEnv = { ...process.env, JAVA_HOME: java };
-  if (!windows) return { command: './' + gradleWrapper, args, options: { cwd, env } };
+type BuildHost = {
+  gradle(cwd: string, args: string[], env: NodeJS.ProcessEnv): Build;
+  bake(checkout: string, dist: string, env: NodeJS.ProcessEnv): Build;
+};
+
+function windowsGradle(cwd: string, args: string[], env: NodeJS.ProcessEnv): Build {
   if (cwd.startsWith('\\\\')) fail('The Windows Gradle wrapper needs a local or mapped drive, not a UNC working directory');
   env.HOME = homedir();
-  const sdk = env.ANDROID_SDK_ROOT || sdkDefault;
-  if (!env.ANDROID_HOME && statSync(sdk, { throwIfNoEntry: false })?.isDirectory()) env.ANDROID_HOME = sdk;
+  applyAndroidHome(env);
   const params = args.map((arg, i) => {
     if (/["\r\n\0]/.test(arg)) fail('Windows Gradle arguments cannot contain quotes, line breaks or NUL');
     const name = 'PREVUE_GRADLE_ARG_' + i;
@@ -33,11 +35,28 @@ function gitShell() {
   return candidates.find(existsSync) || 'sh';
 }
 
+const build = selectHost<BuildHost>({
+  windows: {
+    gradle: windowsGradle,
+    bake(cwd, dist, env) {
+      env.HOME = homedir();
+      return { command: gitShell(), args: ['tools/bake-plugin.sh', dist.replaceAll('\\', '/')], options: { cwd, env } };
+    },
+  },
+  posix: {
+    gradle(cwd, args, env) {
+      return { command: './' + gradleWrapper, args, options: { cwd, env } };
+    },
+    bake(cwd, dist, env) {
+      return { command: 'sh', args: [join(cwd, 'tools/bake-plugin.sh'), dist], options: { cwd, env } };
+    },
+  },
+});
+
+export function gradle(cwd: string, args: string[], java: string): Build {
+  return build.gradle(cwd, args, { ...process.env, JAVA_HOME: java });
+}
+
 export function bake(checkout: string, dist: string, java: string, offline: boolean): Build {
-  const env = { ...process.env, JAVA_HOME: java, GRADLE_FLAGS: offline ? '--offline' : '', ...(windows ? { HOME: homedir() } : {}) };
-  return {
-    command: windows ? gitShell() : 'sh',
-    args: windows ? ['tools/bake-plugin.sh', dist.replaceAll('\\', '/')] : [join(checkout, 'tools/bake-plugin.sh'), dist],
-    options: { cwd: checkout, env },
-  };
+  return build.bake(checkout, dist, { ...process.env, JAVA_HOME: java, GRADLE_FLAGS: offline ? '--offline' : '' });
 }

@@ -1,12 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { closeSync, globSync, openSync, readSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { closeSync, openSync, readSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
-import { binary, objectOf, read, repoKey } from './common.ts';
-import { javaBinary, pathKey, windows } from './host.ts';
+import { objectOf, read, repoKey } from './common.ts';
+import { javaBinary, pathKey } from './host.ts';
+import { javaHost, studioHome } from './javaHost.ts';
 
-const studio = 'Applications/Android Studio.app/Contents/jbr/Contents/Home';
+export const { hasJava } = javaHost;
 type Installation = { home: string; numbers: number[] };
 
 function numbers(home: string) {
@@ -19,29 +20,10 @@ export function version(home: string): number | undefined {
   return numbers(home)[0];
 }
 
-export function hasJava(home: string) {
-  return !!home && binary(join(home, 'bin', javaBinary)) &&
-    (!windows || !!statSync(join(home, 'lib/jvm.cfg'), { throwIfNoEntry: false })?.isFile());
-}
-
 function searchPlaces() {
-  const { PREVUE_JDK_SEARCH, JAVA_HOME, HOMEBREW_PREFIX, SDKMAN_DIR } = process.env;
+  const { PREVUE_JDK_SEARCH } = process.env;
   if (PREVUE_JDK_SEARCH) return { prefer: [], patterns: PREVUE_JDK_SEARCH.split(delimiter).filter(Boolean) };
-  if (windows) return {
-    prefer: [join(process.env.ProgramFiles || 'C:\\Program Files', 'Android/Android Studio/jbr')],
-    patterns: JAVA_HOME ? [JAVA_HOME] : [],
-  };
-  const brews = HOMEBREW_PREFIX ? [HOMEBREW_PREFIX] : ['/opt/homebrew', '/usr/local'];
-  return {
-    prefer: ['/' + studio, join(homedir(), studio)],
-    patterns: [
-      ...(JAVA_HOME ? [JAVA_HOME] : []),
-      join(homedir(), 'Library/Java/JavaVirtualMachines/*/Contents/Home'),
-      '/Library/Java/JavaVirtualMachines/*/Contents/Home',
-      ...brews.map(prefix => join(prefix, 'opt/openjdk*/libexec/openjdk.jdk/Contents/Home')),
-      join(SDKMAN_DIR || join(homedir(), '.sdkman'), 'candidates/java/*'),
-    ],
-  };
+  return javaHost.searchPlaces();
 }
 
 function canonical(home: string) {
@@ -51,8 +33,7 @@ function canonical(home: string) {
 function installed({ prefer, patterns }: ReturnType<typeof searchPlaces>) {
   const seen = new Set<string>();
   const homes: Installation[] = [];
-  const matches = patterns.flatMap(pattern => windows && !/[*?]/.test(pattern) ? [pattern] :
-    globSync(windows ? pattern.replaceAll('\\', '/') : pattern).sort());
+  const matches = patterns.flatMap(javaHost.expand);
   for (const home of [...prefer, ...matches]) {
     if (!hasJava(home)) continue;
     const key = canonical(home);
@@ -86,7 +67,7 @@ export function jdk(): [string, string] {
   if (supported) return [supported.home, 'ok'];
   if (candidates.length) return [candidates[0].home, 'old'];
   const missing = places.prefer[0] || places.patterns[0];
-  return missing ? [missing, 'none'] : ['/' + studio, 'error'];
+  return missing ? [missing, 'none'] : [studioHome, 'error'];
 }
 
 export const rootBuildFiles = ['build.gradle.kts', 'build.gradle', 'settings.gradle.kts', 'settings.gradle',
@@ -134,8 +115,7 @@ function guess(repo: string): [string, string] {
     const value = pattern.exec(read(join(repo, filename)))?.[1];
     if (!value) continue;
     const linked = filename === '.idea/gradle.xml' && value === '#JAVA_HOME';
-    const path = linked ? home : windows && filename.endsWith('.properties') ? value.replace(/\\([\\:= ])/g, '$1') :
-      filename === '.gradle/config.properties' ? value.replace(/\\([:=])/g, '$1') : value;
+    const path = linked ? home : javaHost.configuredHome(filename, value);
     if (hasJava(path)) return [path, linked ? filename + ' (#JAVA_HOME)' : filename];
   }
   if (hasJava(home)) return [home, 'JAVA_HOME (guessed — no project record or build log)'];
@@ -183,8 +163,8 @@ function daemonBuild(repo: string, moduleDir: string, gradle: string, failed: Se
   for (const log of logs) {
     if (best && log.modified < best.when) break;
     if (Number.isFinite(before) && startedAfter(log.path, before)) continue;
-    const text = read(log.path);
-    if (!windows && !text.includes(repo)) continue;
+    const text = javaHost.daemonLog(log.path, repo);
+    if (!text) continue;
     const home = /DefaultDaemonContext\[[^\]]*?javaHome=([^,\]]+)/.exec(text)?.[1];
     if (!home || !hasJava(home) || (failed.size && failed.has(major(home)))) continue;
     for (const match of text.matchAll(/^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?([+-]\d{4}|Z)?\S*[^\S\n].*?Received command: Build\{[^\n]*?currentDir=([^,}\n]+)/gm)) {
@@ -202,16 +182,12 @@ export function gradleJdk(repo: string, moduleDir: string, projects: string) {
   const failed = failedMajors(repo, folder);
   const wrapper = read(join(repo, 'gradle/wrapper/gradle-wrapper.properties'));
   const gradle = /gradle-([0-9][0-9.]*)-(?:bin|all)/.exec(wrapper)?.[1];
-  const daemon = gradle && daemonBuild(repo, moduleDir, gradle, failed);
-  if (daemon) {
-    if (windows) return daemon.home + '\tthe Gradle daemon that last built this repository (pid ' + daemon.pid + ')';
-    const ps = spawnSync('ps', ['-axo', 'pid=,lstart=,command='], {
-      encoding: 'utf8', env: { ...process.env, LC_ALL: 'C' },
-    });
-    const alive = (ps.stdout || '').split('\n').some(line =>
-      line.trim().split(/\s+/, 1)[0] === daemon.pid &&
-      /org\.gradle\.launcher\.daemon\.bootstrap\.GradleDaemon\s+(\S+)/.exec(line)?.[1] === gradle);
-    return daemon.home + '\tthe Gradle daemon that last built this repository (pid ' + daemon.pid + (alive ? ')' : ', stopped)');
+  if (gradle) {
+    const daemon = daemonBuild(repo, moduleDir, gradle, failed);
+    if (daemon) {
+      const stopped = javaHost.daemonStopped?.(daemon.pid, gradle);
+      return daemon.home + '\tthe Gradle daemon that last built this repository (pid ' + daemon.pid + (stopped ? ', stopped)' : ')');
+    }
   }
   const last = read(join(folder, 'gradle-jdk')).trim();
   if (hasJava(last) && !failed.has(major(last))) return last + '\tthe JDK Prevue used last time';

@@ -1,12 +1,15 @@
+import { ChildProcess } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { Readable } from 'node:stream';
-import * as jobs from './windowsProcess.ts';
+import { PassThrough, Readable } from 'node:stream';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { handoff, lastRun, preparing, refuse, run, showCall, start, stop, wait } from './background.ts';
 import { objectOf, read } from './common.ts';
 import { windows } from './host.ts';
+import { backgroundProcess } from './backgroundProcess.ts';
+import * as records from './records.ts';
+import * as jobs from './windowsProcess.ts';
 
 let home: string;
 let record: string;
@@ -79,6 +82,35 @@ it('scopes the failure summary and retains next steps, without copying arbitrary
   expect(handoff(runs, file)).toBeNull();
 }, 10_000);
 
+it('matches file-specific summaries and dumps by host path, but never hands off a fileless setup', () => {
+  const stored = 'C:\\repo\\Preview.kt';
+  const requested = 'c:/Repo/Preview.kt';
+  const failed = { background: true, outcome: 'Failed' };
+  const done = { background: true, outcome: 'Done', start: { classpath: log } };
+  writeFileSync(log, '{}');
+  writeFileSync(runs, JSON.stringify({ ...failed, file: stored }));
+  expect(lastRun(runs, requested)).toEqual(windows ? { outcome: 'Failed' } : null);
+  writeFileSync(runs, JSON.stringify({ ...done, file: stored }));
+  expect(handoff(runs, requested)).toEqual(windows ? done.start : null);
+  writeFileSync(runs, JSON.stringify({ ...failed, command: 'setup' }));
+  expect(lastRun(runs, requested)).toEqual({ command: 'setup', outcome: 'Failed' });
+  writeFileSync(runs, JSON.stringify({ ...done, command: 'setup' }));
+  expect(handoff(runs, requested)).toBeNull();
+});
+
+it('does not claim an unpublished preparation was stopped', async () => {
+  writeFileSync(record, JSON.stringify({ command: 'setup' }));
+  const unconfirmed: object[] = [];
+  expect(await stop([record], '', '', '', unconfirmed)).toEqual([]);
+  expect(unconfirmed).toEqual([{ command: 'setup' }]);
+  expect(existsSync(record)).toBe(true);
+});
+
+it('releases the claim when opening the worker log fails', () => {
+  expect(start(record, home, runs, 'warmup', '/checkout', file, [], home)).toEqual([expect.objectContaining({ ok: false }), 1]);
+  expect(existsSync(record)).toBe(false);
+});
+
 it('limits cancellation by installation and by execution home', async () => {
   const ready = join(home, 'ready');
   begin('require("node:fs").writeFileSync(' + JSON.stringify(ready) + ', "1"); setInterval(() => {}, 1000)');
@@ -119,6 +151,30 @@ it.runIf(windows)('accepts another stop request after a job termination failure'
   }
 }, 10000);
 
+it.runIf(windows).each(['exits', 'hangs'])('retains a timeout after job termination fails and the worker %s', async state => {
+  vi.stubEnv('PREVUE_BACKGROUND_LIMIT', '0');
+  writeFileSync(record, JSON.stringify({ command: 'warmup', pid: process.pid, processStarted: 1, file }));
+  const child = Object.assign(new ChildProcess(), { stdout: new PassThrough() });
+  vi.spyOn(process, 'stdin', 'get').mockReturnValue(Readable.from(['1']) as typeof process.stdin);
+  const started = vi.spyOn(backgroundProcess, 'startChild').mockReturnValue(child);
+  vi.spyOn(jobs, 'stopJob').mockImplementation(() => { throw new Error('stop failed'); });
+  vi.useFakeTimers();
+  try {
+    const work = run(record, log, runs, 'warmup', [process.execPath]);
+    await vi.waitFor(() => expect(started).toHaveBeenCalled());
+    await vi.advanceTimersByTimeAsync(200);
+    if (state === 'exits') child.emit('close', 0, null);
+    else await vi.advanceTimersByTimeAsync(6000);
+    await work;
+    expect(objectOf(read(runs))).toMatchObject({ ok: false, exitCode: state === 'exits' ? 0 : 1 });
+    expect(lastRun(runs, file)).toMatchObject({ outcome: 'TimedOut', error: 'Error: stop failed' });
+    expect(existsSync(record)).toBe(false);
+  } finally {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  }
+});
+
 it.runIf(windows)('does not stop a process whose identity is missing or has changed', async () => {
   const unconfirmed: object[] = [];
   const data = { command: 'warmup', file, pid: process.pid };
@@ -131,12 +187,34 @@ it.runIf(windows)('does not stop a process whose identity is missing or has chan
   expect(existsSync(record)).toBe(false);
 });
 
+it.skipIf(windows)('does not remove or report an unconfirmed group after escalation', async () => {
+  const pid = 2345;
+  const unconfirmed: object[] = [];
+  writeFileSync(record, JSON.stringify({ pid, file, command: 'warmup' }));
+  vi.spyOn(records, 'runnerState').mockReturnValue('running');
+  vi.spyOn(records, 'commandOf').mockReturnValue('/bin/node /runtime/worker.ts ' + JSON.stringify({ command: 'background', record }));
+  let now = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  const kill = vi.spyOn(process, 'kill').mockImplementation(() => {
+    now = 10_000;
+    return true;
+  });
+  try {
+    expect(await stop([record], '', '', '', unconfirmed)).toEqual([]);
+    expect(unconfirmed).toEqual([{ command: 'warmup', file }]);
+    expect(kill).toHaveBeenCalledWith(-pid, 'SIGKILL');
+    expect(existsSync(record)).toBe(true);
+  } finally {
+    rmSync(record, { force: true });
+    vi.restoreAllMocks();
+  }
+});
+
 it.skipIf(windows)('matches the supervisor and record before sending a group signal, including a Python preparation', async () => {
-  const records = await import('./records.ts');
   const pid = 2345;
   writeFileSync(record, JSON.stringify({ pid, file, log, command: 'warmup' }));
   const command = vi.spyOn(records, 'commandOf').mockReturnValue('/bin/unrelated');
-  const status = vi.spyOn(records, 'signal0').mockReturnValue('ok');
+  const status = vi.spyOn(records, 'runnerState').mockReturnValue('running');
   const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
   try {
     expect(await stop([record])).toEqual([]);
@@ -149,7 +227,13 @@ it.skipIf(windows)('matches the supervisor and record before sending a group sig
     expect(await stop([record])).toEqual([]);
     expect(kill).not.toHaveBeenCalled();
     command.mockReturnValue('/bin/python3 /runtime/prevue_background.py run ' + record + ' ' + log + ' summary warmup -- worker');
-    status.mockReturnValueOnce('ok').mockReturnValue('esrch');
+    const unconfirmed: object[] = [];
+    kill.mockImplementationOnce(() => { throw new Error('denied'); });
+    expect(await stop([record], '', '', '', unconfirmed)).toEqual([]);
+    expect(unconfirmed).toEqual([{ command: 'warmup', file }]);
+    expect(existsSync(record)).toBe(true);
+    kill.mockClear();
+    status.mockReturnValueOnce('running').mockReturnValue('gone');
     expect(await stop([record])).toEqual([{ command: 'warmup', file }]);
     expect(kill).toHaveBeenCalledExactlyOnceWith(-pid, 'SIGTERM');
   } finally {

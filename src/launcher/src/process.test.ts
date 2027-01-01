@@ -63,7 +63,7 @@ it.runIf(windows)('cancels descendants without terminating an independently laun
   const marker = join(home, 'ready');
   const release = join(home, 'release');
   const finished = join(home, 'finished');
-  const helper = pathToFileURL(join(import.meta.dirname, 'windowsProcess.ts')).href;
+  const helper = pathToFileURL(join(import.meta.dirname, 'host.ts')).href;
   const script = `
     import { spawn } from 'node:child_process';
     import { writeFileSync } from 'node:fs';

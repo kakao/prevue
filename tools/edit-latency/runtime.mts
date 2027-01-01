@@ -1,6 +1,6 @@
 import { stopPrevious } from '../stop-worktree.mts';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { terminateGroup } from '../../src/launcher/src/process.ts';
+import { terminateGroup } from '../../src/launcher/src/posixProcess.ts';
 import {
   appendFileSync,
   openSync,

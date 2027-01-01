@@ -1,19 +1,18 @@
-import { spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { once } from 'node:events';
 import {
-  closeSync, existsSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, unlinkSync,
+  closeSync, existsSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, unlinkSync,
 } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { basename, delimiter, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import * as auth from './auth.ts';
 import { lastJson } from './background.ts';
-import { LAUNCHER, ROOT, binary, executionHome, objectOf, read, say, workerArgs, workerArgv, type Call, type Data, type Result } from './common.ts';
-import { commandOf, signal0 } from './records.ts';
-import { windows } from './host.ts';
+import { ROOT, executionHome, objectOf, say, workerArgv, type Call, type Data, type Result } from './common.ts';
+import { service } from './host.ts';
+import { checked, findBrowser, preparationHost, serveArgs } from './preparationHost.ts';
 import { spawnOwned, waitOwned } from './process.ts';
-import { service } from './windowsProcess.ts';
+import { signal0 } from './records.ts';
 
 const viewerPath = '/viewer/request';
 const serverUrl = /^http:\/\/127\.0\.0\.1:\d+\/$/;
@@ -31,11 +30,6 @@ export function updateState(directory: string, fields: Data) {
 function failure(directory: string, error: string) {
   const errorKey = ['prep.stopped', 'prep.render.cannot', 'prep.result.unreadable'].find(key => say(key) === error) ?? null;
   return updateState(directory, { phase: 'failure', error, errorKey, finished: Date.now() / 1000 });
-}
-
-function checked(directory: string) {
-  auth.trusted(dirname(directory));
-  return auth.privateFolder(directory);
 }
 
 async function readServer(url: string, timeout: number) {
@@ -193,10 +187,8 @@ export function targetFile(mode: string, given: Data) {
 
 export async function openBrowser(url: string, disabled: boolean, directory?: string) {
   if (disabled || process.env.CODEX_SANDBOX === 'seatbelt') return false;
-  const paths = (process.env.PATH || '').split(delimiter);
-  const command = windows ? join(process.env.SystemRoot!, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe') :
-    ['open', 'xdg-open'].flatMap(name => paths.map(path => join(path, name))).find(binary);
-  if (!command) return false;
+  const launch = findBrowser();
+  if (!launch) return false;
   try {
     if (directory) {
       checked(directory);
@@ -204,24 +196,11 @@ export async function openBrowser(url: string, disabled: boolean, directory?: st
       const config = { port: Number(parsed.port), secret: auth.secret(join(directory, 'viewer')) };
       url = auth.localPage(directory, 'prepare', config, parsed.search.slice(1));
     } else url = await auth.viewerFile(url);
-    if (windows) {
-      const script = '$ErrorActionPreference = "Stop"; Start-Process -FilePath ([Console]::In.ReadToEnd())';
-      const browser = service(command, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], {
-        stdio: ['pipe', 'ignore', 'ignore'],
-      });
-      browser.stdin!.on('error', () => {});
-      browser.stdin!.end(url);
-      return (await once(browser, 'close'))[0] === 0;
-    }
-    return spawnSync(command, [url], { stdio: 'ignore' }).status === 0;
+    return await launch(url);
   } catch (error) {
     if (error instanceof auth.AuthenticationFailed) throw error;
     return false;
   }
-}
-
-function serveArgs(directory: string) {
-  return workerArgs({ command: 'serve', directory });
 }
 
 export async function stopServers() {
@@ -231,20 +210,10 @@ export async function stopServers() {
     if (!entry.isDirectory() || !entry.name.startsWith('request-')) continue;
     const directory = join(parent, entry.name);
     try {
-      if (windows) checked(directory);
+      preparationHost.checkBeforeStop?.(directory);
       if (stateOf(directory).root !== ROOT) continue;
-      if (windows) {
-        auth.write(join(directory, 'stop.request'), '');
-        continue;
-      }
-      const { pid } = objectOf(read(join(directory, 'server.json')));
-      if (!Number.isInteger(pid) || pid <= 1) continue;
-      const command = commandOf(pid)?.trim();
-      const previous = join(LAUNCHER, 'prevue_prepare.py') + ' serve ' + directory;
-      if (!command?.endsWith(serveArgs(directory).slice(1).join(' ')) && !command?.endsWith(previous)) continue;
-      process.kill(pid, 'SIGTERM');
-      for (let i = 0; i < 40 && existsSync(directory); i++) await delay(25);
-      if (signal0(pid) === 'esrch') rmSync(directory, { recursive: true, force: true });
+      const stopping = preparationHost.stop(directory);
+      if (stopping) await stopping;
     } catch {}
   }
 }
@@ -287,7 +256,7 @@ function startServer(directory: string, log: string) {
 
 export async function run(mode: string, port: string, given: Data, call: Call): Promise<Result> {
   const parent = auth.trusted(join(executionHome(), 'preparations'));
-  const directory = windows ? auth.privateFolder(join(parent, 'request-' + randomUUID())) : mkdtempSync(join(parent, 'request-'));
+  const directory = preparationHost.create(parent);
   const file = targetFile(mode, given);
   const state = {
     id: randomUUID().replaceAll('-', ''), started: Date.now(), file, phase: mode === 'warmup' ? 'project' : 'environment',
