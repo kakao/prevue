@@ -375,18 +375,6 @@ class ServeTest(unittest.TestCase):
         M.serve([json.dumps(request) for request in requests], out)
         return sorted((json.loads(line) for line in out.getvalue().splitlines()), key=lambda reply: reply["id"])
 
-    def test_failed_job_termination_does_not_interrupt_other_requests(self):
-        out = io.StringIO()
-        server = M.Server(out)
-        job = server.running[1] = M.Job()
-        job.child = mock.Mock()
-        with mock.patch.object(job, "end", side_effect=OSError("job unavailable")):
-            server.handle({"method": "notifications/cancelled", "params": {"requestId": 1}})
-        server.handle({"method": "ping", "id": 2})
-        self.assertEqual(json.loads(out.getvalue()), {"jsonrpc": "2.0", "id": 2, "result": {}})
-        with self.assertRaisesRegex(OSError, "job unavailable"):
-            job.check()
-
     def test_handshake_lists_the_tools(self):
         replies = self.exchange(
             {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},

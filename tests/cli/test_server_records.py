@@ -22,7 +22,7 @@ import unittest
 from unittest import mock
 
 from cli_source import sdk_argv, SRC, copy_checkout, copy_client
-from launcher import auth, host
+from launcher import auth
 from launcher.auth import AuthenticationFailed
 from launcher.call import Call
 from launcher.lifecycle import Launcher
@@ -100,7 +100,7 @@ class State(unittest.TestCase):
                 self.assertEqual(self.state(kill_says("ok"), command_is(SERVER % 49319), text=text), "gone")
 
     def test_pid_로_쓸_수_없는_큰_수는_없는_것(self):
-        self.assertEqual(R.host.processes.signal0(99999999999), "esrch")
+        self.assertEqual(R.signal0(99999999999), "esrch")
 
     def test_명령줄의_낱말로_가른다(self):
         self.assertTrue(R.ours(SERVER % 8792, 8792))
@@ -238,7 +238,7 @@ class Sweep(unittest.TestCase):
 
 class BootTime(unittest.TestCase):
     def setUp(self):
-        self.boot = host.boot_time()
+        self.boot = R.boot_time()
         if self.boot is None:
             self.skipTest("이 플랫폼에서는 부팅 시각을 읽지 않는다")
 
@@ -267,9 +267,8 @@ class LinuxProc(unittest.TestCase):
         m = mock.mock_open(read_data=data)
         if error:
             m.side_effect = error
-        with mock.patch.object(host, "WINDOWS", False), \
-                mock.patch.object(os.path, "isdir", lambda p: p == "/proc/self"), mock.patch("builtins.open", m):
-            return host.command_of(4242)
+        with mock.patch.object(R.os.path, "isdir", lambda p: p == "/proc/self"), mock.patch("builtins.open", m):
+            return R.command_of(4242)
 
     def test_명령줄은_NUL_로_갈린_인자다(self):
         cmd = self.command(b"/usr/lib/jvm/bin/java\x00-cp\x00/p/prevue.jar\x00prevue.server.MainKt\x00--port\x008792\x00")
@@ -279,9 +278,9 @@ class LinuxProc(unittest.TestCase):
         self.assertFalse(R.ours(self.command(b""), 8792))
 
     def test_부팅_시각은_proc_stat_의_btime(self):
-        with mock.patch.object(sys, "platform", "linux"), \
+        with mock.patch.object(R.sys, "platform", "linux"), \
                 mock.patch("builtins.open", mock.mock_open(read_data="cpu  1 2 3\nbtime 1791192312\nprocesses 9\n")):
-            self.assertEqual(host.boot_time(), BOOT)
+            self.assertEqual(R.boot_time(), BOOT)
 
 
 class Cli(unittest.TestCase):
@@ -310,11 +309,11 @@ class Cli(unittest.TestCase):
         return port, path
 
     def need_command(self, pid):
-        if host.command_of(pid) is None:
+        if R.command_of(pid) is None:
             self.skipTest("pid %d 의 명령줄을 못 읽는다(ps · /proc 없음 또는 샌드박스)" % pid)
 
     def boot(self):
-        b = host.boot_time()
+        b = R.boot_time()
         if b is None:
             self.skipTest("이 플랫폼에서는 부팅 시각을 읽지 않는다")
         return b
@@ -566,8 +565,8 @@ class Cli(unittest.TestCase):
     def test_previous_version_root_ignores_trailing_space(self):
         port, _, _ = self.previous_server(self.repository("app"))
         seats = Seats("/current/plugin", Path(self.home), 20000)
-        command = host.command_of
-        with mock.patch.object(host, "command_of", lambda pid: command(pid).strip() + " "):
+        command = R.command_of
+        with mock.patch.object(R, "command_of", lambda pid: command(pid).strip() + " "):
             self.assertEqual([seat.root for seat in seats.unauthenticated()], ["/previous/plugin"])
 
     def test_unidentified_program_on_the_recent_port_blocks_and_survives(self):
@@ -647,14 +646,11 @@ class ForceExit(unittest.TestCase):
         launcher = Launcher(Call("/"))
         with mock.patch.object(launcher, "pid", return_value=123), \
                 mock.patch.object(launcher.seats, "alive", return_value=[("8791", "unknown")]), \
-                mock.patch("os.kill") as send, \
-                mock.patch.object(host.processes, "signal0", return_value="ok"), \
-                mock.patch("time.sleep"):
+                mock.patch("launcher.lifecycle.os.kill") as send, \
+                mock.patch("launcher.lifecycle.pid_alive", return_value=True), \
+                mock.patch("launcher.lifecycle.time.sleep"):
             self.assertFalse(launcher.force_exit("8791"))
-        if host.WINDOWS:
-            send.assert_not_called()
-        else:
-            self.assertEqual(send.call_args_list, [mock.call(123, signal.SIGTERM), mock.call(123, signal.SIGKILL)])
+        self.assertEqual(send.call_args_list, [mock.call(123, signal.SIGTERM), mock.call(123, signal.SIGKILL)])
 
 
 class Launch(unittest.TestCase):
@@ -699,12 +695,12 @@ class Launch(unittest.TestCase):
         for path in Path(self.home).glob("preparations/*/server.json"):
             with contextlib.suppress(OSError, ValueError):
                 pids.append(json.loads(path.read_text())["pid"])
-        mine = [pid for pid in pids if self.home in (host.command_of(pid) or "")]
+        mine = [pid for pid in pids if self.home in (R.command_of(pid) or "")]
         for pid in mine:
             with contextlib.suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGKILL)
         deadline = time.monotonic() + 10
-        while any(self.home in (host.command_of(pid) or "") for pid in mine):
+        while any(self.home in (R.command_of(pid) or "") for pid in mine):
             self.assertLess(time.monotonic(), deadline, "start 가 띄운 프로세스가 내려가지 않는다")
             time.sleep(0.02)
 
@@ -716,7 +712,7 @@ class Launch(unittest.TestCase):
             try:
                 with open(path) as f:
                     pid = int(f.read())
-                command = host.command_of(pid) or ""
+                command = R.command_of(pid) or ""
                 if self.java in command and self.SLEEP in command:
                     return pid
             except (OSError, ValueError):
@@ -725,7 +721,7 @@ class Launch(unittest.TestCase):
         self.fail("start 가 이 테스트의 java 를 띄우지 않았다")
 
     def test_start_가_띄운_서버를_그_자리의_서버로_읽는다(self):
-        if host.command_of(os.getpid()) is None:
+        if R.command_of(os.getpid()) is None:
             self.skipTest("명령줄을 못 읽는다(ps · /proc 없음 또는 샌드박스)")
         port = str(free_port())
         start = subprocess.Popen(sdk_argv("start", dict(classpath="/dump.json"), tree=self.tree, port=port), cwd=self.home, env=self.env,
@@ -733,7 +729,7 @@ class Launch(unittest.TestCase):
         self.addCleanup(start.wait)
         self.addCleanup(start.kill)
         self.launched(port)
-        self.assertEqual(R.scan(self.servers, {port}, host.boot_time()), [(port, "server")])
+        self.assertEqual(R.scan(self.servers, {port}, R.boot_time()), [(port, "server")])
 
     def test_start_reports_log_when_the_child_exits_before_becoming_ready(self):
         Path(self.java).write_text('#!/bin/sh\nprintf "%s\\n" "JVM refused the command" >&2\nexit 1\n')
@@ -799,7 +795,7 @@ class Launch(unittest.TestCase):
             return f.read()
 
     def test_같은_포트를_다른_저장소가_다시_써도_앞_서버의_로그가_남는다(self):
-        if host.command_of(os.getpid()) is None:
+        if R.command_of(os.getpid()) is None:
             self.skipTest("명령줄을 못 읽는다(ps · /proc 없음 또는 샌드박스)")
         with open(self.java, "w") as f:
             f.write("#!/bin/sh\necho \"띄운 곳 $PWD\"\nexec '%s' -c '%s' \"$0\" \"$@\"\n" % (sys.executable, self.SLEEP))
@@ -818,7 +814,7 @@ class Launch(unittest.TestCase):
         self.assertIn("띄운 곳 %s" % repos[1], self.read("server-%s.log" % port))
 
     def test_앞_로그의_실패_줄을_새_서버의_실패로_읽지_않는다(self):
-        if host.command_of(os.getpid()) is None:
+        if R.command_of(os.getpid()) is None:
             self.skipTest("명령줄을 못 읽는다(ps · /proc 없음 또는 샌드박스)")
         port = str(free_port())
         with open(os.path.join(self.servers, "server-%s.log" % port), "w") as f:
@@ -830,7 +826,7 @@ class Launch(unittest.TestCase):
         self.assertIn("서버 실패: 앞 서버", self.read(self.set_aside(port)[0]))
 
     def test_옮긴_로그는_포트마다_최근_셋만_남고_다른_포트의_것은_그대로다(self):
-        if host.command_of(os.getpid()) is None:
+        if R.command_of(os.getpid()) is None:
             self.skipTest("명령줄을 못 읽는다(ps · /proc 없음 또는 샌드박스)")
         port = str(free_port())
         other = port + "1"

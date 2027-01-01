@@ -204,7 +204,7 @@ class HandWritten(unittest.TestCase):
         "launcher/lifecycle.py": {"doctor", "setup", "warmup", "start", "stop", "paths", "log", "open", "show"},
         "launcher/prevue_background.py": {"show", "start", "log"},
         "launcher/prevue_plan.py": {"show", "doctor", "warmup", "setup", "start", "previews"},
-        "launcher/prevue_prepare.py": {"warmup", "start", "status", "show"},
+        "launcher/prevue_prepare.py": {"warmup", "start", "open", "status", "show"},
         "launcher/prevue_result.py": {"show", "wait", "reload", "render", "card", "warmup", "setup", "board", "focus", "touch", "scroll", "type", "start"},
         "launcher/seats.py": {"show"},
         "launcher/worker.py": {"start"},
@@ -218,10 +218,8 @@ class HandWritten(unittest.TestCase):
                 keys.add(node.slice)
             if isinstance(node, ast.Dict) and path.name not in ("commands.py", "prevue_plan.py"):
                 keys.update(node.keys)
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-                if node.func.attr in ("get", "pop") or (node.func.attr == "which" and isinstance(node.func.value, ast.Name)
-                                                       and node.func.value.id == "shutil"):
-                    keys.update(node.args[:1])
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("get", "pop"):
+                keys.update(node.args[:1])
         return {node.value for node in ast.walk(tree) if isinstance(node, ast.Constant) and node not in keys and node.value in list(COMMANDS)}
 
     def test_command_names_are_written_by_hand_only_where_listed(self):
@@ -229,7 +227,7 @@ class HandWritten(unittest.TestCase):
         for path in sorted([*SRC.glob("mcp/*.py"), *SRC.glob("clients/agent/*.py"), *SRC.glob("launcher/*.py")]):
             names = self.written(path)
             if names:
-                found[path.relative_to(SRC).as_posix()] = names
+                found[str(path.relative_to(SRC))] = names
         self.assertEqual({file: sorted(names - self.ALLOWED.get(file, set())) for file, names in found.items()
                           if names - self.ALLOWED.get(file, set())}, {})
 

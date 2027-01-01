@@ -26,7 +26,7 @@ import json
 import os
 import re
 
-from launcher import host, jdk_find
+from launcher import jdk_find
 
 DAEMON_MAIN = "org.gradle.launcher.daemon.bootstrap.GradleDaemon"
 
@@ -65,12 +65,11 @@ def _epoch(stamp, offset=None):
 
 def repo_build_times(log_text, repo):
     """데몬 로그에서 이 저장소(또는 그 아래)의 빌드를 시작한 시각들(epoch)."""
-    repo = host.build_path(repo)
-    prefix = repo.rstrip(host.BUILD_PATHS.sep) + host.BUILD_PATHS.sep
+    repo = repo.rstrip("/")
     out = []
     for m in BUILD_COMMAND.finditer(log_text):
-        d = host.build_path(m.group(1))
-        if d != repo and not d.startswith(prefix):
+        d = m.group(1)
+        if d != repo and not d.startswith(repo + "/"):
             continue
         t = LINE_TIME.match(log_text, log_text.rfind("\n", 0, m.start()) + 1)
         if t and t.end() <= m.start():
@@ -122,7 +121,6 @@ def repo_builds(log_dir, repo, before=None):
             except OSError:
                 pass
     out, best = [], None
-    needle = host.build_log_needle(repo)
     for mtime, pid, p in sorted(logs, reverse=True):
         if best is not None and mtime < best:
             break
@@ -133,7 +131,7 @@ def repo_builds(log_dir, repo, before=None):
                 text = stream.read()
         except OSError:
             continue
-        if needle is not None and needle not in text:
+        if repo.rstrip("/") not in text:
             continue
         when, home = last_repo_build(text, repo, before), daemon_java_home(text)
         if when is not None and home:
@@ -250,8 +248,8 @@ def from_history(ver, last_file, repo, gradle_home, moddir, ps_text):
     before = max(stamps) if stamps else None
     alive = [d[0] for d in parse_daemons(ps_text, ver or None)]
     daemons = [d for d in (repo_builds(os.path.join(gradle_home, "daemon", ver), repo, before) if repo and ver else [])
-               if host.has_java(d[2])]
-    if last and not host.has_java(last):
+               if os.access(os.path.join(d[2], "bin", "java"), os.X_OK)]
+    if last and not os.access(os.path.join(last, "bin", "java"), os.X_OK):
         last = None
     failed = failed_majors(read_runs(os.path.join(os.path.dirname(last_file), "warmup-runs.jsonl")), build_fingerprint(repo)) if repo else set()
     return choose(daemons, last, alive, failed), failed

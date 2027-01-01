@@ -14,10 +14,7 @@ import glob
 import os
 import re
 
-if not __package__:
-    import sys
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from launcher import host
+AS_JBR = "Applications/Android Studio.app/Contents/jbr/Contents/Home"
 
 
 def version(home):
@@ -31,6 +28,10 @@ def version(home):
     if not nums:
         return None
     return tuple(nums[1:]) if nums[0] == 1 and len(nums) > 1 else tuple(nums)
+
+
+def has_java(home):
+    return os.access(os.path.join(home, "bin", "java"), os.X_OK)
 
 
 def usable(v):
@@ -47,11 +48,20 @@ def rank(v):
 
 
 def search_places(env):
-    """(먼저 볼 자리, 발견할 자리 glob). PREVUE_JDK_SEARCH가 있으면 둘 다 경로 구분자로 나눈 glob으로 바꾼다 —
+    """(먼저 볼 자리, 발견할 자리 glob). PREVUE_JDK_SEARCH(콜론으로 나눈 glob)가 있으면 둘 다 그것으로 바꾼다 —
     테스트가 이 머신의 진짜 설치본을 보지 않게 한다."""
     if env.get("PREVUE_JDK_SEARCH"):
-        return [], [p for p in env["PREVUE_JDK_SEARCH"].split(os.pathsep) if p]
-    return host.jdk_search(env)
+        return [], [p for p in env["PREVUE_JDK_SEARCH"].split(":") if p]
+    home = env.get("HOME", os.path.expanduser("~"))
+    prefer = ["/" + AS_JBR, os.path.join(home, AS_JBR)]
+    brews = [env["HOMEBREW_PREFIX"]] if env.get("HOMEBREW_PREFIX") else ["/opt/homebrew", "/usr/local"]
+    found = ([env["JAVA_HOME"]] if env.get("JAVA_HOME") else []) + [
+        os.path.join(home, "Library/Java/JavaVirtualMachines/*/Contents/Home"),
+        "/Library/Java/JavaVirtualMachines/*/Contents/Home",
+    ] + [os.path.join(b, "opt/openjdk*/libexec/openjdk.jdk/Contents/Home") for b in brews] + [
+        os.path.join(env.get("SDKMAN_DIR") or os.path.join(home, ".sdkman"), "candidates/java/*"),
+    ]
+    return prefer, found
 
 
 def installed(prefer, patterns):
@@ -59,7 +69,7 @@ def installed(prefer, patterns):
     seen, homes = set(), []
     for home in list(prefer) + [h for p in patterns for h in sorted(glob.glob(p))]:
         real = os.path.realpath(home)
-        if real not in seen and host.has_java(home):
+        if real not in seen and has_java(home):
             seen.add(real)
             homes.append((home, version(home)))
     return homes
@@ -69,7 +79,7 @@ def find(prefer, patterns):
     """(home, 상태) — ok 쓸 수 있다 · old 21 미만만 있다(그중 가장 높은 판) · none 아무것도 없다(home 은 처음 본 자리)."""
     for home in prefer:
         v = version(home)
-        if host.has_java(home) and (v is None or usable(v)):
+        if has_java(home) and (v is None or usable(v)):
             return home, "ok"
     homes = installed(prefer, patterns)
     ok = [h for h in homes if usable(h[1])]

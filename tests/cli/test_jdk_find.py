@@ -69,7 +69,7 @@ class JdkFind(unittest.TestCase):
         user = self.jdk("home/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home", "21.0.13")
         sdkman = self.jdk("home/.sdkman/candidates/java/25.0.5-tem", "25.0.5")
         prefer, found = jdk_find.search_places({"HOME": self.pattern("home"), "HOMEBREW_PREFIX": self.pattern("nobrew")})
-        self.assertIn(self.pattern("home", "Applications/Android Studio.app/Contents/jbr/Contents/Home"), prefer)
+        self.assertIn(self.pattern("home", jdk_find.AS_JBR), prefer)
         homes = [jdk_find.find([], [p])[0] for p in found]
         self.assertIn(user, homes)
         self.assertIn(sdkman, homes)

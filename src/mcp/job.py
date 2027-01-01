@@ -1,8 +1,8 @@
+import os
+import signal
 import subprocess
 import threading
 import time
-
-from launcher import host
 
 GRACE_SECONDS = 3
 DRAIN_SECONDS = 5
@@ -17,12 +17,20 @@ class TimedOut(Stopped):
     pass
 
 
+def signal_group(child, number):
+    if child.poll() is not None:
+        return
+    try:
+        os.killpg(child.pid, number)
+    except OSError:
+        pass
+
+
 class Job:
     def __init__(self):
         self.lock = threading.Lock()
         self.child = None
         self.stopped_at = None
-        self.stop_error = None
         self.deadline = None
         self.cancelled = False
 
@@ -34,20 +42,18 @@ class Job:
             if self.stopped_at is None:
                 self.stopped_at = time.monotonic()
                 if self.child is not None:
-                    try:
-                        self.end(self.child)
-                    except OSError as error:
-                        self.stop_error = error
+                    self.end(self.child)
 
     def end(self, child):
-        host.processes.cancel_job(child, GRACE_SECONDS)
+        signal_group(child, signal.SIGTERM)
+        timer = threading.Timer(GRACE_SECONDS, signal_group, (child, signal.SIGKILL))
+        timer.daemon = True
+        timer.start()
 
     def late(self):
         return self.deadline is not None and time.monotonic() >= self.deadline
 
     def check(self):
-        if self.stop_error is not None:
-            raise self.stop_error
         if self.stopped_at is not None:
             raise Stopped
         if self.late():
@@ -56,18 +62,14 @@ class Job:
     def run(self, argv, **options):
         with self.lock:
             self.check()
-            child = self.child = host.start_owned(argv, start_new_session=True, **options)
+            child = self.child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, start_new_session=True, **options)
         try:
             stdout, stderr = self.finish(child)
-            with self.lock:
-                if self.stopped_at is None and self.late():
-                    host.cancel_late_job(child)
-                self.check()
-                return subprocess.CompletedProcess(argv, child.returncode, stdout, stderr)
         finally:
             with self.lock:
                 self.child = None
-                host.release_owned(child)
+        self.check()
+        return subprocess.CompletedProcess(argv, child.returncode, stdout, stderr)
 
     def finish(self, child):
         ended = None
@@ -76,11 +78,8 @@ class Job:
             try:
                 return child.communicate(timeout=POLL_SECONDS if ended else wait)
             except subprocess.TimeoutExpired:
-                with self.lock:
-                    if self.stop_error is not None:
-                        raise self.stop_error
-                    if ended is None and self.stopped_at is not None:
-                        ended = self.stopped_at
+                if ended is None and self.stopped_at is not None:
+                    ended = self.stopped_at
                 if ended is None and self.late():
                     ended = time.monotonic()
                     self.end(child)

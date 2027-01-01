@@ -7,7 +7,7 @@ import subprocess
 import sys
 from typing import NamedTuple
 
-from launcher import auth, host, prevue_plan as plan, server_records
+from launcher import auth, prevue_plan as plan, server_records
 
 PORT_SPAN = 100
 
@@ -28,7 +28,7 @@ def object_of(raw):
 
 
 def repo_key(path):
-    return plan.repo_key(str(path))
+    return str(path).replace("/", "_").removeprefix("_")
 
 
 def working_directory():
@@ -64,28 +64,24 @@ def repo_root(path):
     if not folder.is_dir():
         folder = folder.parent
     for parent in (folder, *folder.parents):
-        if os.access(parent / host.GRADLE_WRAPPER, os.X_OK):
+        if os.access(parent / "gradlew", os.X_OK):
             return str(parent)
     return None
 
 
-def dump_key(path):
-    match = re.search(r"/\.prevue/projects/([^/]+)/", os.path.normcase(str(path)).replace(os.sep, "/"))
-    return match[1] if match else ""
-
-
 def key_of_status(raw):
     overlay = object_of(raw).get("overlay")
-    return dump_key(overlay) if isinstance(overlay, str) else ""
+    match = re.search(r"/\.prevue/projects/([^/]+)/", overlay) if isinstance(overlay, str) else None
+    return match[1] if match else ""
 
 
 def key_of(paths):
     for path in paths:
         if not os.path.exists(path):
             continue
-        dump = dump_key(path)
+        dump = re.search(r"/\.prevue/projects/([^/]+)/", path)
         if dump:
-            return dump
+            return dump[1]
         root = repo_root(path)
         if root:
             return repo_key(root)
@@ -96,7 +92,7 @@ def target_of(paths):
     for path in paths:
         if not os.path.isfile(path):
             continue
-        if os.path.normcase(str(path)).endswith(".json") and dump_key(path):
+        if "/.prevue/projects/" in path and path.endswith(".json"):
             value = object_of(read(Path(path)))
             if value:
                 return value.get("project", ""), value.get("variant", "")
@@ -174,7 +170,7 @@ class Seats:
         return rows
 
     def alive(self, ports=None, clean=False):
-        return server_records.scan(str(self.directory), ports=ports, boot=host.boot_time(), clean=clean)
+        return server_records.scan(str(self.directory), ports=ports, boot=server_records.boot_time(), clean=clean)
 
     def unreachable(self, ports=None):
         previous = {seat.port for seat in self.unauthenticated()}
@@ -187,8 +183,8 @@ class Seats:
             if state != "server" or auth.claimed(self.directory, port):
                 continue
             pid = read(self.directory / f"server-{port}.pid").strip()
-            command = host.command_of(int(pid)) if pid.isdecimal() else None
-            if not command or host.processes.signal0(int(pid)) != "ok" or not server_records.ours(command, int(port)):
+            command = server_records.command_of(int(pid)) if pid.isdecimal() else None
+            if not command or server_records.signal0(int(pid)) != "ok" or not server_records.ours(command, int(port)):
                 continue
             project = re.search(r" --classpath .*?/\.prevue/projects/([^/]+)/", command)
             root = re.search(r" --root (.+?)(?= --[a-z]|\s*$)", command)

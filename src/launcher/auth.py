@@ -8,14 +8,15 @@ import re
 import secrets
 import shutil
 import socket
+import stat
 import sys
+import tempfile
 import time
 from urllib.parse import urlsplit
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from launcher import host
 from launcher.locations import DIST
 
 
@@ -29,24 +30,26 @@ def servers():
     return Path(os.environ.get("PREVUE_HOME") or Path.home() / ".prevue") / "servers"
 
 
-def private(folder, *, create=True):
-    host.permissions.ensure_directory(folder, private=True, create=create)
+def private(folder):
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    info = folder.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise PermissionError("Prevue authentication directory must be private")
     return folder
 
 
 def write(path, text):
-    temporary, output = host.permissions.private_output(path)
-    try:
-        with output:
-            output.write(text)
-        host.permissions.replace_file(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as output:
+        output.write(text)
+    os.replace(output.name, path)
 
 
 def trusted(directory):
     for parent in (directory.parent, directory):
-        host.permissions.ensure_directory(parent, private=False)
+        parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        info = parent.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+            raise PermissionError("Unsafe Prevue server directory")
     return directory
 
 
@@ -54,13 +57,11 @@ def auth_root(directory):
     return private(trusted(directory) / "auth")
 
 
-def read_private_file(path):
-    host.permissions.check_private_file(path)
-    return host.permissions.read_text(path)
-
-
 def secret(path):
-    key = read_private_file(path)
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o600:
+        raise PermissionError("Unsafe Prevue authentication file")
+    key = path.read_text()
     if not re.fullmatch("[a-f0-9]{64}", key):
         raise ValueError("Invalid Prevue credential")
     return key
@@ -68,11 +69,13 @@ def secret(path):
 
 def current(directory, port):
     root = auth_root(directory)
-    name = read_private_file(root / str(int(port))).strip()
+    name = (root / str(int(port))).read_text().strip()
     if not re.fullmatch(str(int(port)) + "-[a-f0-9]{32}", name):
         raise ValueError("Invalid Prevue session")
     folder = root / name
-    return private(folder, create=False)
+    if not folder.is_dir():
+        raise FileNotFoundError(name)
+    return private(folder)
 
 
 def selected(directory, port):
@@ -109,8 +112,10 @@ def session(directory, port, target):
         if not re.fullmatch("[0-9]+-[a-f0-9]{32}", old.name) or old.is_symlink():
             continue
         try:
-            owner = int(host.permissions.read_text(old / "owner"))
-            if host.processes.signal0(owner) == "esrch" and not pending(old) and not pending(old, "respawn"):
+            owner = int((old / "owner").read_text())
+            os.kill(owner, 0)
+        except ProcessLookupError:
+            if not pending(old) and not pending(old, "respawn"):
                 shutil.rmtree(old, ignore_errors=True)
         except (OSError, ValueError):
             pass
@@ -139,9 +144,10 @@ def claimed(directory, port):
         if pending(folder) or pending(folder, "respawn"):
             return True
         try:
-            owner = int(host.permissions.read_text(folder / "owner"))
-            if host.processes.signal0(owner) != "esrch":
-                return True
+            os.kill(int((folder / "owner").read_text()), 0)
+            return True
+        except ProcessLookupError:
+            continue
         except (OSError, ValueError):
             return True
     return False
@@ -184,8 +190,6 @@ def request(directory, port, path, timeout, body=None, fail=False, consume=None)
         folder = current(directory, port)
         key = secret(folder / "cli")
     except (OSError, ValueError):
-        if host.port_known_unused(port):
-            return "", "000", 7
         try:
             with socket.create_connection(("127.0.0.1", port), timeout):
                 return rejected
@@ -221,9 +225,7 @@ def request(directory, port, path, timeout, body=None, fail=False, consume=None)
         return raw.decode("utf-8", "replace"), str(answer.status), 0
     except ConnectionRefusedError:
         return "", "000", 7
-    except socket.timeout:
-        return "", "000", 7 if host.port_known_unused(port) else 28
-    except PermissionError:
+    except (socket.timeout, PermissionError):
         return "", "000", 28
     except (OSError, HTTPException, ValueError, TypeError):
         return rejected

@@ -10,10 +10,8 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stdout
 from io import StringIO
-from pathlib import Path
 from unittest.mock import patch
 
 from cli_source import copy_client, sdk_argv
@@ -33,64 +31,7 @@ if os.environ.get("FAKE_BROKEN"):
 """, 1)
 
 
-@unittest.skipUnless(os.name == "nt", "uses the Windows background start gate")
-class WindowsBackground(unittest.TestCase):
-    def test_stop_mine_between_reservation_and_release_does_not_run_worker(self):
-        with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=1) as pool:
-            directory = Path(tmp)
-            record, log, runs, ran = (str(directory / name) for name in ("preparing.json", "log", "runs", "ran"))
-            owner, other = (str(directory / name) for name in ("installation", "other"))
-            launch, write = subprocess.Popen, os.write
-            supervisors = []
-            stopping = None
-
-            def launch_supervisor(*args, **kwargs):
-                if Path(record).exists():
-                    self.assertEqual(json.loads(Path(record).read_text(encoding="utf-8"))["root"], owner)
-                supervisor = launch(*args, **kwargs)
-                supervisors.append(supervisor)
-                return supervisor
-
-            def stop_before_release(fd, data):
-                nonlocal stopping
-                self.assertEqual(B.stop([record], root=other), ([], []))
-                stopping = pool.submit(B.stop, [record], root=owner)
-                deadline = time.monotonic() + 5
-                while not any(directory.glob("*.stop")) and not stopping.done() and time.monotonic() < deadline:
-                    time.sleep(0.01)
-                return write(fd, data)
-
-            with patch.object(B.subprocess, "Popen", side_effect=launch_supervisor), \
-                    patch.object(B.os, "write", side_effect=stop_before_release):
-                B.start(record, log, runs, "warmup", owner, "Preview.kt",
-                        [sys.executable, "-c", f"from pathlib import Path; Path({ran!r}).touch()"], tmp, B.show_call("Preview.kt"))
-            self.assertEqual(stopping.result(timeout=10), ([{"command": "warmup", "file": "Preview.kt"}], []))
-            for supervisor in supervisors:
-                supervisor.wait(timeout=5)
-            self.assertFalse(Path(ran).exists())
-            self.assertEqual(B.last_run(runs, "Preview.kt")["outcome"], "Stopped")
-
-
 class WorkerOutcomes(unittest.TestCase):
-    def test_worker_pipe_is_utf8_even_with_a_legacy_console(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            log = Path(tmp, "servers", "server-18999.log")
-            log.parent.mkdir()
-            log.write_text("한글 경로\n", encoding="utf-8")
-            env = dict(os.environ, PREVUE_HOME=tmp, PYTHONIOENCODING="cp949")
-            output = subprocess.check_output(worker_argv(Call(tmp), "log", {}, "18999"), env=env)
-            self.assertEqual(output.decode("utf-8").strip(), "한글 경로")
-
-    def test_reservation_winner_finishes_before_the_loser_can_retry(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            record, log, runs = (str(Path(tmp, name)) for name in ("preparing.json", "log", "runs"))
-            following = B.show_call("Preview.kt", "example.Preview", tmp)
-            with patch.object(B.host.processes, "start_background", side_effect=[False, True]):
-                reply, code = B.start(record, log, runs, "warmup", tmp, "Preview.kt", ["gradle"], tmp, following)
-            expected = ("Preparing", 1) if B.host.WINDOWS else ("Started", 0)
-            self.assertEqual((reply["outcome"], code), expected)
-            self.assertEqual(reply["nextCall"], {"tool": "show", "arguments": {"target": "example.Preview", "project": tmp}})
-
     def test_background_child_outputs_choice_outcome(self):
         from launcher import worker
 

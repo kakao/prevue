@@ -7,12 +7,10 @@ import shutil
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(__file__))
 from cli_source import SRC as _SRC
-import ntpath
-from launcher import host, jdk_rule  # noqa: E402
+from launcher import jdk_rule  # noqa: E402
 from test_plan import fake_jdk  # noqa: E402
 
 
@@ -110,18 +108,6 @@ class RepoBuilds(unittest.TestCase):
         self.assertEqual(jdk_rule.choose(ds, None)[0], JBR)
         ds = jdk_rule.repo_builds(self.dir, "/w/repo", before=self.at("09:40:00"))
         self.assertEqual(jdk_rule.choose(ds, None)[0], HOMEBREW)
-
-    def test_windows_daemon_matches_root_and_subdirectory_but_not_sibling(self):
-        self.log(76560, r"C:\Java\jdk", [
-            ("2026-09-28T09:35:00", r"c:\workspace\my app"),
-            ("2026-09-28T09:40:00", r"C:\WORKSPACE\My App\app\.\feature"),
-            ("2026-09-28T09:45:00", r"C:\WORKSPACE\My App-old\app"),
-        ], self.at("09:50:00"))
-        repo = "C:/Workspace/My App/"
-        with patch.object(host, "BUILD_PATHS", ntpath):
-            self.assertEqual(jdk_rule.repo_builds(self.dir, repo), [(76560, self.at("09:40:00"), r"C:\Java\jdk")])
-            self.assertEqual(jdk_rule.repo_builds(self.dir, repo, before=self.at("09:38:00")),
-                             [(76560, self.at("09:35:00"), r"C:\Java\jdk")])
 
     def test_기준_시각이_없으면_가장_최근_빌드(self):
         self.log(76560, HOMEBREW, [("2026-09-28T09:35:00", "/w/repo")], self.at("12:54:00"))

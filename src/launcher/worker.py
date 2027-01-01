@@ -44,8 +44,6 @@ def interrupted(_signal, _frame):
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
-    sys.stderr.reconfigure(encoding="utf-8")
     signal.signal(signal.SIGTERM, interrupted)
     try:
         sys.exit(main(json.loads(sys.argv[1])))

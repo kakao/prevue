@@ -14,13 +14,16 @@ import os
 import re
 import subprocess
 
-from launcher import host
-
 LIB = re.compile(r"^lib-[0-9a-f]+$")
 ENV_SPOTS = ("server/prevue-env", "daemon/daemon/build/prevue-env", "plugin/build/prevue-env", "build/prevue-env")
 # 외부: Claude Code 는 판올림하면 옛 판 폴더에 이 파일을 남기고 나중에 지운다 — 깔린 판이 아니다.
 ORPHANED = ".orphaned_at"
 ENV_LIB = re.compile(r'^PREVUE_LIB="(.*)"\s*$', re.M)
+
+
+def size_mb(path):
+    out = subprocess.run(["du", "-sk", path], capture_output=True, text=True).stdout.split()
+    return round(int(out[0]) / 1024) if out else None
 
 
 def running_cmdlines():
@@ -81,5 +84,5 @@ def copies(toolchain, own, installed, cmdlines):
         marks = {path + "/", real + "/"}
         if cmdlines is not None and any(m in c for c in cmdlines for m in marks):
             used.append("running server")
-        out.append({"path": path, "mb": host.size_mb(path), "usedBy": used, "deletable": cmdlines is not None and not used})
+        out.append({"path": path, "mb": size_mb(path), "usedBy": used, "deletable": cmdlines is not None and not used})
     return out

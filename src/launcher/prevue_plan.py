@@ -11,7 +11,6 @@ import time
 
 from launcher.jdk_rule import ROOT_BUILD_FILES, build_fingerprint, jdk_error
 from launcher import prevue_background as background
-from launcher.host import build_path, repo_key
 from launcher.locations import HELP
 
 SCHEMA = 3
@@ -20,6 +19,11 @@ PROJECTS = os.path.join(os.path.expanduser("~"), ".prevue", "projects")
 
 VARIANT_DIRS = ("compile_symbol_list javac runtime_library_classes_jar runtime_library_classes_dir compile_library_classes_jar "
                 "built_in_kotlinc packaged_res merged_res classes").split()
+
+
+def repo_key(repo):
+    """저장소 루트 → ~/.prevue/projects 아래의 키. bash repo_key 와 같은 문자열이다."""
+    return repo.lstrip("/").replace("/", "_")
 
 
 _layouts = {}
@@ -51,17 +55,15 @@ def module_dir(repo, module):
 
 def module_of(repo, path):
     """가장 가까운 build.gradle 이 그 파일의 모듈이다. 판단이 아니라 위치다. 저장소 루트까지 없으면 None."""
-    by_dir = {os.path.normcase(os.path.normpath(v)): k for k, v in module_layout(repo).items() if k != ":"}
-    root = os.path.normcase(os.path.abspath(repo))
+    by_dir = {v: k for k, v in module_layout(repo).items() if k != ":"}
     d = os.path.abspath(path)
     if not os.path.isdir(d):
         d = os.path.dirname(d)
-    while d != os.path.dirname(d) and os.path.normcase(d) != root:
-        key = os.path.normcase(d)
-        if key in by_dir:
-            return by_dir[key]
+    while d != "/" and d != repo:
+        if d in by_dir:
+            return by_dir[d]
         if os.path.isfile(os.path.join(d, "build.gradle.kts")) or os.path.isfile(os.path.join(d, "build.gradle")):
-            return ":" + os.path.relpath(d, repo).replace(os.sep, ":")
+            return ":" + os.path.relpath(d, repo).replace("/", ":")
         d = os.path.dirname(d)
     return None
 
@@ -218,14 +220,6 @@ def dump_path(projects, repo, module, variant):
     return os.path.join(projects, repo_key(repo), "%s-%s.json" % (module.lstrip(":").replace(":", "_"), variant))
 
 
-def module_output(path, directory, fallback):
-    path = os.path.normcase(os.path.normpath(path)).replace(os.sep, "/")
-    if directory:
-        directory = os.path.normcase(os.path.normpath(directory)).replace(os.sep, "/")
-        return path.startswith(directory + "/build/")
-    return os.path.normcase(fallback).replace(os.sep, "/") in path
-
-
 def dump_why(path):
     """못 쓰는 이유. 쓸 수 있으면 None.
 
@@ -244,7 +238,8 @@ def dump_why(path):
         return "taken with an old schema — take it again"
     mod = d.get("project", "").strip(":").replace(":", "/")
     at = (d.get("moduleDirs") or {}).get(d.get("project"))
-    own = [q for q in d.get("projectClassPath", []) if module_output(q, at, "/%s/build/" % mod)] or d.get("projectClassPath", [])
+    own = [q for q in d.get("projectClassPath", [])
+           if (q.startswith(at + "/build/") if at else "/%s/build/" % mod in q)] or d.get("projectClassPath", [])
     if own and not any(os.path.exists(q) for q in own):
         return "the outputs it points to are gone — if you cleaned, run setup again"
     changed = build_files_changed(path, d)
@@ -255,7 +250,7 @@ def dump_why(path):
 
 def build_files(repo, module):
     """저장소 상대 경로 목록. 없는 파일도 싣는다 — 새로 생긴 것도 바뀐 것이다."""
-    mod = os.path.relpath(module_dir(repo, module), repo).replace(os.sep, "/") if module.strip(":") else ""
+    mod = os.path.relpath(module_dir(repo, module), repo) if module.strip(":") else ""
     own = [mod + "/build.gradle.kts", mod + "/build.gradle"] if mod else []
     return own + list(ROOT_BUILD_FILES)
 
@@ -297,8 +292,7 @@ def build_files_changed(path, d):
         repo = d["repo"]
         return [rel for rel in build_files(repo, module) if _digest(os.path.join(repo, rel)) != marks.get(rel)]
     mark = "/%s/build/" % module.strip(":").replace(":", "/")
-    paths = (q.replace(os.sep, "/") for q in d.get("projectClassPath", []))
-    roots = [q[:q.index(mark)] for q in paths if mark in q]
+    roots = [q[:q.index(mark)] for q in d.get("projectClassPath", []) if mark in q]
     if not roots:
         return []
     repo, at = roots[0], os.path.getmtime(path)
@@ -331,7 +325,8 @@ def _app_holds(projects_dir, module):
         app = d.get("project")
         if app:
             at = (d.get("moduleDirs") or {}).get(module)
-            holds[app] = holds.get(app, False) or any(module_output(q, at, seg) for q in d.get("projectClassPath", []))
+            holds[app] = holds.get(app, False) or any(q.startswith(at + "/build/") if at else seg in q
+                                                      for q in d.get("projectClassPath", []))
     return holds
 
 
@@ -345,8 +340,8 @@ def dump_hosts(path, repo, module):
     except Exception:
         return False
     d = module_dir(repo, module)
-    dirs = {d, os.path.realpath(d)}
-    return any(any(module_output(q, p, "") for p in dirs) and os.path.exists(q) for q in cp)
+    pres = {d + "/build/", os.path.realpath(d) + "/build/"}
+    return any(any(q.startswith(p) for p in pres) and os.path.exists(q) for q in cp)
 
 
 def remembered(projects_dir, module):
@@ -628,10 +623,9 @@ def codex_sandbox(env):
     m = re.search(r"^\[sandbox_workspace_write\][ \t]*$(.*?)(?=^\[|\Z)", text, re.M | re.S)
     body = (m.group(1) if m else "") + "\n" + "\n".join(re.findall(r"^sandbox_workspace_write\.(.*)$", text, re.M))
     net = re.search(r"^\s*network_access\s*=\s*true\b", body, re.M) is not None
-    prevue_home = os.path.join(home, ".prevue").replace(os.sep, "/")
+    prevue_home = os.path.join(home, ".prevue")
     roots = re.search(r"^\s*writable_roots\s*=\s*\[(.*?)\]", body, re.M | re.S)
-    writable = roots is not None and any(r.replace(os.sep, "/").rstrip("/") in (prevue_home, "~/.prevue")
-                                         for r in re.findall(r'"([^"]*)"', roots.group(1)))
+    writable = roots is not None and any(r.rstrip("/") in (prevue_home, "~/.prevue") for r in re.findall(r'"([^"]*)"', roots.group(1)))
     s = {"agent": "codex", "networkDisabled": True, "configured": net and writable, "config": cfg}
     if net and writable:
         s["restartNeeded"] = True
@@ -664,12 +658,8 @@ def restart_stale(text, file=""):
         return []
     reasons = [k for k in RESTART_STALE if k in stale]
     compile_error = stale.get("compile")
-    remedy = compile_error.get("remedyCall") if isinstance(compile_error, dict) else None
-    arguments = remedy.get("arguments") if isinstance(remedy, dict) else None
-    target = arguments.get("file") if isinstance(arguments, dict) else None
-    if file and isinstance(target, str) and remedy == call("doctor", file=target):
-        if target == file or (os.name == "nt" and build_path(target) == build_path(file)):
-            reasons.append("compile")
+    if file and isinstance(compile_error, dict) and compile_error.get("remedyCall") == call("doctor", file=file):
+        reasons.append("compile")
     return reasons
 
 
@@ -685,7 +675,7 @@ def release_of(root):
     판이 같으면 같은 태그에서 받은 같은 코드다. 개발 체크아웃 · 워크트리 · --plugin-dir 은 이 모양이 아니라 경로로만 같다.
     agy 는 판 없는 폴더(~/.gemini/config/plugins/<폴더>)에 깔고 마켓플레이스 설치에만 installed_version.json 을 남긴다 —
     로컬 폴더에서 깐 것은 개발본일 수 있어 경로로만 같다."""
-    real = os.path.realpath(root).replace(os.sep, "/")
+    real = os.path.realpath(root)
     m = re.search(r"/plugins/cache/prevue/prevue/([^/]+)$", real)
     if m:
         return m.group(1)

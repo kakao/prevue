@@ -8,7 +8,6 @@ import tempfile
 import time
 
 from launcher import prevue_plan as plan
-from launcher.host import android_env, gradle_command
 from launcher.locations import DUMP_INIT
 from launcher.runtime import NO_GRADLEW, ResultError, err, fail
 from launcher.seats import absolute, repo_key, repo_root
@@ -58,23 +57,19 @@ class Warmup:
             Path(output).parent.mkdir(parents=True, exist_ok=True)
             props += [f"-Dprevue.project.{i}={module}", f"-Dprevue.variant.{i}={variant}", f"-Dprevue.out.{i}={output}"]
             tasks.append(f"{module}:prevueDumpClasspath")
-        wrapper = gradle_command(self.repo)
-        env = android_env(JAVA_HOME=self.java or os.environ.get("JAVA_HOME", ""))
-        with tempfile.TemporaryDirectory() as tmp, open(Path(tmp) / "gradle.log", "wb") as log:
-            timing = str(Path(tmp) / "timing")
-            Path(timing).touch()
+        with tempfile.NamedTemporaryFile() as timing, tempfile.NamedTemporaryFile() as log:
             start = now_ms()
             try:
                 code = subprocess.run(
-                    [wrapper, "--init-script", str(DUMP_INIT), *props, f"-Dprevue.timing={timing}",
+                    ["./gradlew", "--init-script", str(DUMP_INIT), *props, f"-Dprevue.timing={timing.name}",
                      *tasks, "--no-configuration-cache", "-Dorg.gradle.isolated-projects=false", "-q"],
-                    cwd=self.repo, env=env,
+                    cwd=self.repo, env=dict(os.environ, JAVA_HOME=self.java or os.environ.get("JAVA_HOME", "")),
                     stdout=log, stderr=log).returncode
             except OSError as cause:
                 code = 127 if cause.errno == errno.ENOENT else 126
                 log.write((str(cause) + "\n").encode())
                 log.flush()
-            elapsed = plan.gradle_run(timing, start, now_ms(), code, str(self.runs), self.java,
+            elapsed = plan.gradle_run(timing.name, start, now_ms(), code, str(self.runs), self.java,
                                       ["|".join(t) for t in targets], log.name, self.repo)
             output = Path(log.name).read_text(errors="replace")
         self.calls += 1
