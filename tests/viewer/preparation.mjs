@@ -171,7 +171,8 @@ try {
     board:{...current.board,groups:[]},busy:false,stale:[{head:'Gradle',why:['Platform.kt']}]})})()`);
   await done();
   await check(`!document.querySelector('#viewer>main').inert && document.querySelector('#staleBar[data-open]')?.textContent.includes('Platform.kt')
-    && !document.querySelector('[data-part=card]')`, '클래스가 없는 보드는 첫 그림을 기다리지 않고 빌드 안내만 표시');
+    && getComputedStyle(document.querySelector('#status')).display==='none'
+    && !document.querySelector('[data-part=card]')`, '클래스가 없는 보드는 첫 그림을 기다리지 않고 실패 표시 없이 빌드 안내만 표시');
   hold = false;
   await Promise.all(held.splice(0).map(requestId => send('Fetch.continueRequest', { requestId })));
   hold = true;
