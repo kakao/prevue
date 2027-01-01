@@ -159,8 +159,8 @@ export function dumpPath(projects: string, repo: string, module: string, variant
   return join(projects, repoKey(repo), modulePath(module).replaceAll('/', '_') + '-' + variant + '.json');
 }
 
-function buildFiles(repo: string, module: string) {
-  const mod = modulePath(module) ? relative(repo, moduleDir(repo, module)) : '';
+function buildFiles(repo: string, module: string, directory?: string) {
+  const mod = modulePath(module) ? relative(repo, directory || moduleDir(repo, module)) : '';
   return [...(mod ? [mod + '/build.gradle.kts', mod + '/build.gradle'] : []), ...rootBuildFiles];
 }
 
@@ -171,7 +171,7 @@ function digest(path: string) {
 export function stampBuildFiles(dump: string, repo: string, since = Infinity) {
   const data = JSON.parse(readFileSync(dump, 'utf8'));
   data.repo = repo;
-  data.buildFiles = Object.fromEntries(buildFiles(repo, data.project || '').map(name => {
+  data.buildFiles = Object.fromEntries(buildFiles(repo, data.project || '', data.moduleDirs?.[data.project]).map(name => {
     const path = join(repo, name);
     const stat = statSync(path, { throwIfNoEntry: false });
     return [name, stat?.isFile() && stat.mtimeMs > since ? 'changed-during-warmup' : digest(path)];

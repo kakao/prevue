@@ -1,9 +1,9 @@
 import { spawn } from 'node:child_process';
 import {
-  appendFileSync, closeSync, mkdirSync, mkdtempSync, openSync, renameSync, rmSync, statSync, writeFileSync,
+  appendFileSync, closeSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, renameSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import {
   absolute, call, type Data, fail, NO_GRADLEW, objectOf, read, repoKey, repoRoot, type Result, ResultError,
 } from './common.ts';
@@ -23,8 +23,14 @@ function colon(name: string) {
   return name ? ':' + name.replace(/^:+/, '') : '';
 }
 
-function nonempty(path: string) {
-  return Boolean(statSync(path, { throwIfNoEntry: false })?.size);
+function dumpError(path: string, module: string, variant: string) {
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (!stat?.isFile() || !stat.size) return 'The dump is empty — check that ' + module + ' has the android extension';
+  const data = objectOf(read(path));
+  if (data.schema !== 3 || data.project !== module || data.variant !== variant || !Array.isArray(data.classPath)) {
+    return 'Invalid classpath dump for ' + module + ' / ' + variant;
+  }
+  return '';
 }
 
 function gradleWhy(log: string) {
@@ -140,6 +146,8 @@ export class Warmup {
   private java: string;
   private source: string;
   private combined = '';
+  private readonly drafts = new Map<string, string>();
+  private readonly directories: string[] = [];
   private calls = 0;
   private ms = 0;
 
@@ -201,9 +209,13 @@ export class Warmup {
 
   private async gradle(targets: Target[]) {
     const properties: string[] = [], tasks: string[] = [];
+    const drafts: string[] = [];
     for (const [i, [module, variant, output]] of targets.entries()) {
       mkdirSync(dirname(output), { recursive: true });
-      properties.push('-Dprevue.project.' + i + '=' + module, '-Dprevue.variant.' + i + '=' + variant, '-Dprevue.out.' + i + '=' + output);
+      const directory = mkdtempSync(join(dirname(output), '.prevue-dump-'));
+      this.directories.push(directory);
+      drafts.push(join(directory, 'dump.json'));
+      properties.push('-Dprevue.project.' + i + '=' + module, '-Dprevue.variant.' + i + '=' + variant, '-Dprevue.out.' + i + '=' + drafts[i]);
       tasks.push(module + ':prevueDumpClasspath');
     }
     const dir = mkdtempSync(join(tmpdir(), 'prevue-gradle-'));
@@ -229,9 +241,11 @@ export class Warmup {
         closeSync(fd);
       }
       const log = read(path);
+      const error = code ? '' : targets.map(([module, variant], i) => dumpError(drafts[i], module, variant)).find(Boolean);
+      if (!code && !error) targets.forEach(([, , output], i) => this.drafts.set(output, drafts[i]));
       this.calls++;
-      this.ms += recordBuild(timing, start, code, this.runs, this.java, targets, log, this.repo);
-      return { code, log };
+      this.ms += recordBuild(timing, start, error ? 1 : code, this.runs, this.java, targets, log, this.repo);
+      return { code, log, error };
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -239,10 +253,10 @@ export class Warmup {
 
   private async dump(module: string, variant: string, output: string, given: boolean): Promise<DumpFailure | undefined> {
     process.stderr.write('prevue: calling Gradle once in ' + this.repo + ' (' + module + ' / ' + variant + ')\n');
-    const { code, log } = await this.gradle([[module, variant, output]]);
+    const { code, log, error } = await this.gradle([[module, variant, output]]);
     if (log) process.stderr.write(log);
     if (code) return dumpFailure(log, module, variant, given, this.resources, this.file, this.repo);
-    if (!nonempty(output)) return { response: { ok: false, error: 'The dump is empty — check that ' + module + ' has the android extension' } };
+    if (error) return { response: { ok: false, error } };
   }
 
   private async dumpPrimary() {
@@ -262,19 +276,17 @@ export class Warmup {
   }
 
   private provider() {
-    if (objectOf(read(this.out)).resourceApkPath) return '';
+    if (objectOf(read(this.drafts.get(this.out)!)).resourceApkPath) return '';
     const folder = dirname(this.out);
     if (this.resources) {
-      const provider = colon(this.resources);
-      remember(folder, this.module, provider);
-      return provider;
+      return colon(this.resources);
     }
     const rows = resourceApks(this.repo);
     const [provider, , options] = pickProvider(rows, this.module, folder);
     if (provider) return provider;
     const left = options.length ? options : settingsModules(this.repo).filter(name => name !== this.module);
     throw new ResultError(chooseApp(this.repo, this.file, this.module, left, {
-      variant: this.variant, classpath: this.out, resourceApks: rows.filter(row => left.includes(row.module)),
+      variant: this.variant, resourceApks: rows.filter(row => left.includes(row.module)),
       error: "this module has no resource APK — choose which module's resources to draw with via resourcesFrom",
     }), 2);
   }
@@ -286,8 +298,8 @@ export class Warmup {
     if (this.combined) {
       combinedModule = colon(this.resources);
       combinedOutput = this.output(combinedModule, this.combined);
-      const { code, log } = await this.gradle([[this.module, this.variant, this.out], [combinedModule, this.combined, combinedOutput]]);
-      together = code === 0 && nonempty(this.out) && nonempty(combinedOutput);
+      const { code, log, error } = await this.gradle([[this.module, this.variant, this.out], [combinedModule, this.combined, combinedOutput]]);
+      together = code === 0 && !error;
       if (together) process.stderr.write(log);
       else process.stderr.write("prevue: couldn't take both at once — taking them one by one\n");
     }
@@ -306,20 +318,49 @@ export class Warmup {
     return output;
   }
 
-  async run(): Promise<Result> {
+  private publish(resources: string) {
+    const primary = this.drafts.get(this.out)!;
+    if (!resources) return renameSync(primary, this.out);
+    const draft = this.drafts.get(resources)!;
+    const backup = join(dirname(draft), 'previous');
+    const previous = lstatSync(resources, { throwIfNoEntry: false });
+    if (previous) linkSync(resources, backup);
+    renameSync(draft, resources);
+    try {
+      renameSync(primary, this.out);
+    } catch (error) {
+      if (previous) renameSync(backup, resources);
+      else rmSync(resources);
+      throw error;
+    }
+  }
+
+  private async refreshDumps() {
     const start = Date.now();
-    const resources = await this.takeDumps();
+    try {
+      const resources = await this.takeDumps();
+      if (resources && resolve(resources) === resolve(this.out)) fail('The two dumps need separate paths', 1);
+      const outputs = [resources, this.out].filter(Boolean);
+      for (const output of outputs) stampBuildFiles(this.drafts.get(output)!, this.repo, start);
+      this.publish(resources);
+      if (resources && this.resources) remember(dirname(this.out), this.module, colon(this.resources));
+      return resources;
+    } catch (error) {
+      if (error instanceof ResultError) throw error;
+      fail('Could not prepare classpath dumps — ' + error, 1);
+    } finally {
+      for (const directory of this.directories) rmSync(directory, { recursive: true, force: true });
+    }
+  }
+
+  async run(): Promise<Result> {
+    const resources = await this.refreshDumps();
     if (this.java) {
       mkdirSync(dirname(this.runs), { recursive: true });
       writeFileSync(join(dirname(this.runs), 'gradle-jdk'), this.java + '\n');
     }
     const existing = await this.launcher.seats.anyRepoServers(repoKey(this.repo));
     const { stop, others } = warmupServers(existing, this.module, this.variant, this.launcher.root, this.file);
-    for (const dump of [this.out, resources].filter(Boolean)) {
-      try { stampBuildFiles(dump, this.repo, start); } catch (error) {
-        process.stderr.write("prevue: couldn't write build file fingerprints to " + dump + ' — ' + error + '\n');
-      }
-    }
     for (const port of stop) await this.launcher.restart(port, repoKey(this.repo));
     for (const port of stop) await this.launcher.awaitExit(port);
     const data = objectOf(read(this.out));

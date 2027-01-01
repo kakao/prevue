@@ -1,4 +1,4 @@
-import { globSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, globSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -498,9 +498,11 @@ for (const index of [0, 1]) {
   if (variant === 'androidMain') fail(':library is a KMP module — it is drawn from the dump of the Android app module ' +
     '— apps that include it: ' + mode);
   if (mode === 'retry' && variant === 'debug') fail('debug variant candidates: demoDebug');
+  if (mode === 'missing' || (mode === 'missing-app' && project === ':app')) continue;
   if (mode === 'empty') { fs.writeFileSync(values['out.' + index], ''); continue; }
   fs.writeFileSync(values['out.' + index], JSON.stringify({
     schema: 3, project, variant, classPath: mode === 'incomplete' ? undefined : [],
+    moduleDirs: mode === 'relocated' ? { [project]: process.env.HOME + '/repository/custom' } : undefined,
     resourceApkPath: project === ':app' || mode === 'own' || mode === 'incomplete' ? '/app.apk' : '',
   }));
 }
@@ -615,17 +617,71 @@ it('tries a KMP dump before trusting a host, then uses known app outputs without
   expect(await run()).toMatchObject([{ module: ':app', gradle: { calls: 1 } }, 0]);
 });
 
-it('restarts a previous server even if the new dump cannot form a response', async () => {
-  const launcher = simulatedBuild('incomplete');
+it('only replaces a dump and restarts its server when this Gradle call writes a complete dump', async () => {
+  const launcher = simulatedBuild('missing');
   vi.mocked(launcher.seats.anyRepoServers).mockResolvedValue([
     '1\t' + JSON.stringify({ root: launcher.root, module: ':library', variant: 'debug' }),
   ]);
   const restart = vi.spyOn(launcher, 'restart').mockResolvedValue(undefined);
-  vi.spyOn(launcher, 'awaitExit').mockResolvedValue(true);
-  await expect(launcher.run('warmup', { file, variant: 'debug' }, '')).rejects.toThrow();
+  const wait = vi.spyOn(launcher, 'awaitExit').mockResolvedValue(true);
+  const run = () => launcher.run('warmup', { file, variant: 'debug' }, '');
+  const path = dumpPath(projects, repo, ':library', 'debug');
+  expect(await run()).toMatchObject([{ ok: false }, 1]);
+  expect(existsSync(path)).toBe(false);
+  write(path);
+  expect(await run()).toMatchObject([{ ok: false }, 1]);
+  expect(existsSync(path)).toBe(true);
+  expect(read(path)).toBe('');
+  saveDump(':library', 'debug', { classPath: ['old.jar'], resourceApkPath: 'old.apk', buildFiles: {} });
+  const previous = read(path);
+  for (const mode of ['missing', 'empty', 'incomplete']) {
+    vi.stubEnv('GRADLE_TEST_MODE', mode);
+    expect(await run()).toMatchObject([{ ok: false }, 1]);
+    expect(read(path)).toBe(previous);
+  }
+  expect(restart).not.toHaveBeenCalled();
+  expect(wait).not.toHaveBeenCalled();
+  vi.stubEnv('GRADLE_TEST_MODE', 'own');
+  expect(await run()).toMatchObject([{ ok: true, classpath: path, stoppedServers: [1] }, 0]);
+  expect(objectOf(read(path))).toMatchObject({ classPath: [], resourceApkPath: '/app.apk', repo });
   expect(restart).toHaveBeenCalledExactlyOnceWith('1', repoKey(repo));
+  expect(wait).toHaveBeenCalledExactlyOnceWith('1');
 });
 
+it('preserves both previous dumps when the combined and separate provider builds omit the app', async () => {
+  const launcher = simulatedBuild('missing-app');
+  write(join(repo, 'app/build/intermediates/javac/devDebug/output'));
+  const library = saveDump(':library', 'debug', { classPath: ['old.jar'] });
+  const app = saveDump(':app', 'devDebug', { classPath: [], resourceApkPath: 'old.apk' });
+  const previous = [read(library), read(app)];
+  expect(await launcher.run('warmup', { file, variant: 'debug', resourcesFrom: ':app' }, '')).toMatchObject([
+    { ok: false, error: expect.stringContaining(':app') }, 1,
+  ]);
+  expect([read(library), read(app)]).toEqual(previous);
+  expect(launcher.seats.anyRepoServers).not.toHaveBeenCalled();
+});
+
+it('restores the previous provider if the primary output cannot be replaced', async () => {
+  const launcher = simulatedBuild();
+  const out = join(home, 'directory');
+  mkdirSync(out);
+  write(join(repo, 'app/build/intermediates/javac/devDebug/output'));
+  const app = saveDump(':app', 'devDebug', { classPath: [], resourceApkPath: 'old.apk' });
+  const previous = read(app);
+  expect(await launcher.run('warmup', { file, out, variant: 'debug', resourcesFrom: ':app' }, '')).toMatchObject([
+    { ok: false, error: expect.stringContaining('Could not prepare') }, 1,
+  ]);
+  expect(read(app)).toBe(previous);
+  expect(launcher.seats.anyRepoServers).not.toHaveBeenCalled();
+});
+
+it('fingerprints a relocated module from the new dump before publishing it', async () => {
+  const launcher = simulatedBuild('relocated');
+  write(join(repo, 'custom/build.gradle.kts'), 'plugins {}');
+  const [, code] = await launcher.run('warmup', { project: repo, module: ':app', variant: 'debug' }, '');
+  expect(code).toBe(0);
+  expect(objectOf(read(dumpPath(projects, repo, ':app', 'debug'))).buildFiles['custom/build.gradle.kts']).toEqual(expect.any(String));
+});
 
 it('uses absolute daemon build times across zones and ignores unrelated, malformed or post-compile entries', () => {
   const java17 = install('old', '17'), java21 = install('recent', '21');
