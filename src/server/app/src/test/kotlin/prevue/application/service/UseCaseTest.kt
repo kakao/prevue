@@ -1043,6 +1043,8 @@ class UseCaseTest {
                 assertTrue(ws.now.board!!.cards.all { it.result == null })
             }
             assertTrue(fx.compiler.compiled.isEmpty())
+            assertThrows<PhraseException> { runBlocking { uc.tabs.showPreview("test") } }
+            assertNull(uc.tabs.catchUp("status"))
             uc.hotReload.applySave(listOf(fx.libFile.path), "test")
             val other = BuildChange(own = listOf(BuildOutput(fx.libOut.absolutePath)), outputsExist = true)
             uc.externalBuilds.applyBuild(other, done = false)

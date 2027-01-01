@@ -441,6 +441,7 @@ class BrowserPresenterTest {
         val state = now()
         assertEquals(shared.canonicalPath, state.board?.file)
         assertTrue(state.board!!.groups.isEmpty())
+        assertNull(state.who)
         assertEquals(1, state.stale.size)
         assertFalse(state.busy)
         assertNull(state.boardNote)

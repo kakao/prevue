@@ -3,10 +3,8 @@ package prevue.application.service
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import prevue.domain.model.Blocker
 import prevue.domain.model.PhraseException
 import prevue.domain.model.ensure
-import prevue.domain.model.orBlocked
 import prevue.domain.model.phrase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
@@ -82,7 +80,7 @@ class Tabs @Inject internal constructor(
     }
 
     suspend fun showPreview(by: String): ShowResult = ws.exclusive { ed ->
-        live.show(ed, ws.now.current.orBlocked(Blocker.NothingShown), by)
+        live.show(ed, live.drawablePreview(), by)
     }
 
     suspend fun trackFiles(created: Collection<SourceId>, deleted: Collection<SourceId>, by: String = "watch"): Unit = ws.exclusive { ed ->
@@ -175,7 +173,10 @@ class Tabs @Inject internal constructor(
         ed.update { state -> state.withTab(tab).copy(board = board, current = shown, renderModules = state.renderModules + file.module) }
         compiled.batch?.let { recordOpenCompile(ed, it, compiled.startedNs, shown, by) }
         if (board.needsGradleBuild) {
-            ed.update { it.copy(work = null, lastShown = null, lastResult = null, lastResultRound = null, boardFill = null) }
+            ed.update {
+                it.copy(work = null, lastShown = null, lastResult = null, lastResultRound = null, boardFill = null,
+                    shownBy = "", shownAt = "", postures = null)
+            }
             return OpenResult.Held(WaitResult.BoardDone(board, 0, ws.now.stale, interactive = false, asidesEnded = false))
         }
         return showFocus(ed, board, opening.pick.interactive, by, since)
