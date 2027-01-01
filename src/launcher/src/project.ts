@@ -155,8 +155,12 @@ export function resourceVariant(repo: string, module: string, want: string) {
   return pickFresh(moduleDir(repo, module), names).variant || pick(names)[0] || want;
 }
 
+export function moduleDump(folder: string, module: string, variant: string) {
+  return join(folder, modulePath(module).replaceAll('/', '_') + '-' + variant + '.json');
+}
+
 export function dumpPath(projects: string, repo: string, module: string, variant: string) {
-  return join(projects, repoKey(repo), modulePath(module).replaceAll('/', '_') + '-' + variant + '.json');
+  return moduleDump(join(projects, repoKey(repo)), module, variant);
 }
 
 function buildFiles(repo: string, data: Data) {
@@ -205,12 +209,14 @@ function moduleOutputs(data: Data, module: string): string[] {
   return (data.projectClassPath || []).filter((entry: string) => at ? entry.startsWith(at + '/build/') : entry.includes(marker));
 }
 
-export function missingJar(data: Data): string | undefined {
-  const entries = new Set([...data.classPath ?? [], ...data.compileClassPath ?? [],
-    ...Object.values(data.moduleCompileClassPaths ?? {}).flat()]);
+export function jarProblem(data: Data) {
+  const entries = new Set([data.classPath, data.compileClassPath, ...Object.values(data.moduleCompileClassPaths ?? {})].flat());
   for (const path of entries) {
-    if (typeof path === 'string' && path.endsWith('.jar') && !statSync(path, { throwIfNoEntry: false })?.isFile()) return path;
+    if (typeof path === 'string' && path.endsWith('.jar') && !statSync(path, { throwIfNoEntry: false })?.isFile()) {
+      return 'missing JAR: ' + path;
+    }
   }
+  return '';
 }
 
 export function dumpWhy(path: string) {
@@ -221,8 +227,8 @@ export function dumpWhy(path: string) {
   const own = moduleOutputs(data, data.project || '');
   const outputs = own.length ? own : data.projectClassPath || [];
   if (outputs.length && !outputs.some(existsSync)) return 'the outputs it points to are gone — if you cleaned, run setup again';
-  const jar = missingJar(data);
-  if (jar) return 'missing JAR: ' + jar;
+  const problem = jarProblem(data);
+  if (problem) return problem;
   if (!data.includedBuildFiles && Object.keys(data.kmpSourceRoots ?? {}).some(key => !data.moduleDirs?.[key])) {
     return 'missing included build file fingerprints — take it again';
   }

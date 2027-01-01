@@ -300,6 +300,22 @@ it.each(['classPath', 'compileClassPath', 'moduleCompileClassPaths'])('rejects o
   expect(dumpWhy(dump)).toBe('');
 });
 
+it('checks the dependency dump chosen by the host variant before falling back to the app', () => {
+  apk('app', 'prodDebug');
+  write(join(repo, 'app/build/intermediates/classes/prodDebug/output'));
+  write(join(repo, 'library/build/intermediates/classes/debug/output'));
+  const output = write(join(repo, 'library/build/compiled.jar'));
+  saveDump(':app', 'prodDebug', { classPath: [output] });
+  const dependency = saveDump(':library', 'prodDebug', { compileClassPath: [join(home, 'missing.jar')] });
+  const inspect = () => plan(repo, ':library', file, true, '', projects)[0];
+  expect(inspect()).toMatchObject({
+    dumpOutdated: dependency, classpath: null,
+    nextCall: call('warmup', { file, project: repo, module: ':library', variant: 'prodDebug', resourcesFrom: ':app' }),
+  });
+  rmSync(dependency);
+  expect(inspect()).toMatchObject({ ok: true, host: ':app' });
+});
+
 it('marks the selected resource provider as outdated when its JAR disappears', () => {
   apk('app');
   saveDump(':library');

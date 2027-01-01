@@ -89,6 +89,7 @@ async function setup(t: TestContext) {
   const { port } = address;
   const options = { plugin, port };
   const input = { classpath: join(home, 'dump.json'), noOpen: true };
+  writeFileSync(input.classpath, '{"schema":3}');
   function run(args: string[], code: number, cwd = home) {
     const result = spawnSync(process.execPath, args, { cwd, env, timeout: 20000, encoding: 'utf8' });
     assert.ifError(result.error);
