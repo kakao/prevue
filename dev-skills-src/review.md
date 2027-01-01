@@ -46,7 +46,7 @@ android --no-metrics docs fetch "<kb:// url>"   # 그 문서 전문
 
 ## 등급 분류 패턴
 
-`review` 스킬의 분류기(`scripts/review_tier.py`)가 이 블록을 읽는다. 형식과 규칙 순서는 그 스크립트 머리말이 갖는다.
+`review` 스킬의 ‘등급 분류’ 절에서 지정한 분류기가 이 블록을 읽는다. 형식과 규칙 순서는 그 분류기에서 확인한다.
 
 - **건너뛰기는 경로로 박는다** — Prevue에서는 `*.md`가 곧 동작이다(`skills-src/*/SKILL.md` · `dev-skills-src/` · `AGENTS.md`). 사람용 요약(README 두 벌)과 그림(`assets/`) · 이슈 양식만 건너뛴다. `CHANGELOG.md`는 건너뛰지 않는다 — `.github/workflows/release.yml`이 GitHub Release 본문을 여기서 뽑고 `tools/sync-version.sh`가 판 제목을 검사한다.
 - **가벼운 파일은 두지 않는다** — `src/server/`의 빌드 파일은 버전 핀을 갖고, 그것을 가볍다고 내리면 위험한 diff가 medium으로 빠진다.
