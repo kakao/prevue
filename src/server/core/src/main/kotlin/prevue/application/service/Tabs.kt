@@ -277,6 +277,8 @@ class Tabs @Inject internal constructor(
         }
     }
 
+    internal fun moduleOf(preview: PreviewSpec): String = preview.file?.let(sources::source)?.module ?: ws.graph.home
+
     internal suspend fun afterBuild(ed: WorkspaceEditor, board: Board): PreviewSpec? {
         val source = board.file.id
         val previewsNow = sources.modifiedAt(source)?.let { previews.inFile(source) }

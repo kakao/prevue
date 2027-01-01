@@ -16,7 +16,6 @@ import prevue.domain.model.BuildChange
 import prevue.application.port.Compiler
 import prevue.domain.model.FailureKind
 import prevue.application.port.GalleryShots
-import prevue.application.port.SourceFileRepository
 
 @SingleIn(AppScope::class)
 class ExternalBuilds @Inject internal constructor(
@@ -28,7 +27,6 @@ class ExternalBuilds @Inject internal constructor(
     private val boards: Boards,
     private val tabs: Tabs,
     private val gallery: GalleryShots,
-    private val sources: SourceFileRepository,
 ) {
     suspend fun applyBuild(change: BuildChange, done: Boolean): ExternalResult = ws.exclusive { ed ->
         if (change.resources.isNotEmpty())
@@ -75,7 +73,7 @@ class ExternalBuilds @Inject internal constructor(
                 return ExternalResult.Noted(ws.now.stale)
             }
         } else {
-            val owner = previous.file?.let(sources::source)?.module ?: ws.graph.home
+            val owner = tabs.moduleOf(previous)
             val className = previous.fqn.substringBeforeLast('.')
             if (!compiler.hasClass(owner, className))
                 return pending(ed, change, previous, phrase("stale.classMissing", "class" to className))
