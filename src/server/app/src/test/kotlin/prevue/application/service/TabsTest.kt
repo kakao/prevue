@@ -636,7 +636,9 @@ class TabsTest {
         val seed = fx.previewFile("Other")
         fx.compiler.built = mapOf(":app" to minOf(seed.lastModified(), file.lastModified()) - 60_000)
         fx.compiler.unbuilt = setOf("demo.PlatformKt")
-        ws.noteCreated(listOf(file.observedSource().id, seed.observedSource().id), emptyList())
+        val created = listOf(file.observedSource(), seed.observedSource())
+        uc.sourceFiles.update(created, emptyList())
+        ws.noteCreated(created.map { it.id }, emptyList())
         runBlocking { uc.tabs.openPreview("demo.PlatformKt.Platform0", null, emptyMap(), "test") }
         assertEquals(listOf(listOf(seed)), fx.compiler.compiled.toList())
         assertTrue(fx.renderer.asides.isEmpty() && fx.renderer.shown.isEmpty())
