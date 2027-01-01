@@ -21,6 +21,7 @@ import prevue.server.fake.observedSource
 
 class StaleAnswerTest {
     private val fx = Fixture(previews = 2)
+    private val shared = fx.previewFile("Shared", 1)
     private val strings = fx.valuesFile(xml("A"))
     private val served = fx.served { fx.graph(hooks = it, resources = FakeResourceValues(hashMapOf(ResourceKey("string", "title", "") to "A"))) }
     private val uc = served.graph.also { it.resourcePatches.rememberValues() }
@@ -60,12 +61,12 @@ class StaleAnswerTest {
 
     @Test fun `첫 열기에 빠진 시드를 알리고 고쳐 저장하면 모든 카드가 최신으로 돌아온다`() {
         fx.file.writeText(fx.file.readText().replace("Card0() {}", "Card0() { Shared0() }"))
-        val shared = fx.previewFile("Shared", 1)
         val built = System.currentTimeMillis() + 10_000
         shared.setLastModified(built + 1_000)
         fx.compiler.built = mapOf(":app" to built)
         fx.compiler.broken = setOf(shared)
         runBlocking { uc.watchers.noteBehindBuild() }
+        assertEquals(setOf(shared.observedSource().id), uc.workspace.now.newFiles)
 
         val answer = show()
         assertEquals(listOf("false", "BoardDone", "1", "true", "null"), verdict(answer))

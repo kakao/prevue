@@ -55,9 +55,9 @@ class FailedSourcesTest {
         val built = System.currentTimeMillis() + 10_000
         other.setLastModified(built + 1_000)
         fx.compiler.built = mapOf(":app" to built)
+        uc.workspace.noteCreated(listOf(half.observedSource().id), emptyList())
         runBlocking { uc.watchers.noteBehindBuild() }
         half.setLastModified(built + 2_000)
-        uc.workspace.noteCreated(listOf(half.observedSource().id), emptyList())
         fx.compiler.broken = setOf(half, other)
 
         repeat(2) {
