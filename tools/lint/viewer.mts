@@ -12,7 +12,9 @@ function installed(folder: string) {
     const pkg = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'));
     let entry = pkg.exports?.['.'] ?? pkg.exports;
     while (entry && typeof entry === 'object') entry = entry.default || entry.import;
-    return statSync(join(folder, entry || pkg.main || 'index.js')).isFile();
+    const path = join(folder, entry || pkg.main || 'index.js');
+    if (statSync(path, {throwIfNoEntry: false})?.isFile()) return true;
+    return !entry && !!pkg.main && statSync(path + '.js', {throwIfNoEntry: false})?.isFile();
   } catch {
     return false;
   }

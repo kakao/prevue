@@ -23,6 +23,10 @@ test('다운로드가 불완전하거나 누락된 패키지를 확인한다', a
     files[`node_modules/${name}/lib/index.mjs`] = '';
   }
   checkDependencies(tree(t, files));
+  files['node_modules/jszip/package.json'] = '{"main":"./lib/index"}';
+  assert.throws(() => checkDependencies(tree(t, files)), /jszip/);
+  files['node_modules/jszip/lib/index.js'] = '';
+  checkDependencies(tree(t, files));
   checkDependencies();
   const missing = {...files};
   delete missing['node_modules/stylelint/package.json'];
