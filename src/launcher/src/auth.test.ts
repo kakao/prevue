@@ -1,11 +1,12 @@
+import { Socket } from 'node:net';
 import { createHmac, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { afterEach, beforeEach, expect, it } from 'vitest';
-import { AuthenticationFailed, cancelRestarts, request, secret, session, write } from './auth.ts';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { AuthenticationFailed, cancelRestarts, request, secret, session, trusted, write } from './auth.ts';
 
 let home: string;
 let directory: string;
@@ -147,4 +148,21 @@ it.each(['stream', 'broken'] as const)('forwards only verified frames from a %s 
   const result = await request(directory, port, '/frames', 1, undefined, false, body => { frames.push(body.toString()); });
   expect(result).toEqual(mode === 'stream' ? ['', '200', 0] : ['', '401', 22]);
   expect(frames).toEqual(mode === 'stream' ? ['first', 'second'] : ['first']);
+});
+
+it('requires a private preparation parent and distinguishes denied connections from bad authentication', async () => {
+  const folder = join(home, 'preparations/request');
+  trusted(folder);
+  expect(statSync(join(home, 'preparations')).mode & 0o777).toBe(0o700);
+  chmodSync(join(home, 'preparations'), 0o770);
+  expect(() => trusted(folder)).toThrow(AuthenticationFailed);
+  publish(9601);
+  const socket = vi.spyOn(Socket.prototype, 'connect').mockImplementation(() => {
+    throw Object.assign(new Error('permission denied'), { code: 'EPERM' });
+  });
+  try {
+    expect(await request(directory, 9601, '/status', 1)).toEqual(['', '000', 28]);
+  } finally {
+    socket.mockRestore();
+  }
 });

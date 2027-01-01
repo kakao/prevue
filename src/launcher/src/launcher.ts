@@ -130,8 +130,11 @@ export class Launcher extends Server {
   }
 
   private async start(given: Data, port: string, key: string): Promise<Result> {
-    const scope = new Set([port]);
-    if (!this.call.preparation && !keyOfStatus(await this.seats.status(port, 2, true)) && !(await this.seats.unreachable(scope)).length) {
+    const unreachable = () => {
+      const records = this.seats.ports().filter(p => Number(p) === Number(port));
+      return this.seats.unreachable(new Set([port, ...records]));
+    };
+    if (!this.call.preparation && !keyOfStatus(await this.seats.status(port, 2, true)) && !(await unreachable()).length) {
       this.requireRuntime();
       return this.preparation('start', port, given);
     }
@@ -162,7 +165,7 @@ export class Launcher extends Server {
           await this.awaitExit(previous);
         }
       }
-      if ((await this.seats.unreachable(scope)).length) return [blockedAt(port), 3];
+      if ((await unreachable()).length) return [blockedAt(port), 3];
       if ((await this.seats.checkedRequest(port, '/server', 2))[2] !== 7) {
         fail('Port is occupied or cannot be authenticated. Check the Prevue installation and version.', 3);
       }

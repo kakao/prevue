@@ -7,17 +7,17 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 usage() { echo "사용법: sh tools/bake-plugin.sh <출력 폴더> | --check [<구운 폴더>]" >&2; exit 2; }
 
 bake() {
-  python3 "$ROOT/tools/lint/node_version.py" || exit 1
+  sh "$ROOT/tools/lint/node_version.sh" || exit 1
   OUT="$1"
   mkdir -p "$OUT"
   OUT="$(cd "$OUT" && pwd)"
   [ "$OUT" = "$ROOT/plugin" ] && PINNED=1
-  J="$(python3 "$ROOT/tools/lint/gradle_jdk.py")"
+  J="$(node "$ROOT/tools/lint/gradle_jdk.mts")"
   [ -n "$J" ] && export JAVA_HOME="$J"
   (cd "$ROOT/src/server" && ./gradlew -q ${GRADLE_FLAGS:-} bakePlugin -PbakeTo="$OUT" ${PINNED:+-Pprevue.bakeJavac=21} -Pkotlin.compiler.execution.strategy=in-process)
   [ -x "$ROOT/node_modules/.bin/vite" ] || { echo "뷰어를 구울 node_modules 가 없다 — npm ci" >&2; exit 1; }
   node "$ROOT/src/clients/viewer/build.mjs" --out "$OUT/viewer" >/dev/null
-  python3 "$ROOT/tools/bake-client.py" "$OUT"
+  node "$ROOT/tools/bake-client.mts" "$OUT"
 }
 
 case "${1:-}" in
@@ -41,7 +41,7 @@ case "${1:-}" in
       diff -rq -x .gradle -x build -x '*.jar' "$TMP/$part" "$WANT/$part" || FAIL=1
       for jar in $(cd "$TMP/$part" && find . -name '*.jar'); do
         [ -f "$WANT/$part/$jar" ] || { echo "Only in $TMP/$part: $jar"; FAIL=1; continue; }
-        python3 "$ROOT/tools/jar-entries.py" "$TMP/$part/$jar" "$WANT/$part/$jar" || { echo "$part/$jar 의 항목이 다르다"; FAIL=1; }
+        node "$ROOT/tools/jar-entries.mts" "$TMP/$part/$jar" "$WANT/$part/$jar" || { echo "$part/$jar 의 항목이 다르다"; FAIL=1; }
       done
       for jar in $(cd "$WANT/$part" && find . -name '*.jar' -not -path './.gradle/*' -not -path './build/*'); do
         [ -f "$TMP/$part/$jar" ] || { echo "Only in $WANT/$part: $jar"; FAIL=1; }

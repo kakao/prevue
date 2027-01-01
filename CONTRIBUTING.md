@@ -12,7 +12,7 @@ Use the Node.js version in `.node-version` for development. Run these commands f
 
 The SDK uses neither DOM nor Node.js APIs. The viewer and agent can import the SDK.
 The MCP server, agent and launcher run on Node.js 24 or later. `sh tools/bake-plugin.sh build/plugin` bundles them with their dependencies.
-Development tools and tests still use Python.
+Emscripten uses Python internally when rebuilding the native export module.
 
 ## Submitting Pull Requests
 

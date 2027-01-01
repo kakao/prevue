@@ -27,10 +27,7 @@ if (gradle.parent != null) {
     rootProject {
         // detekt 플러그인을 buildscript 에 실으면 compileKotlin 의 구현 클래스패스가 바뀌어, 평소 빌드와 번갈아 돌 때마다
         // 서로 전체를 다시 컴파일하며 build/classes 를 덮어썼다 — 도중의 통합 테스트 JVM 이 클래스를 잃었다. 산출물을 따로 둔다.
-        // 자리는 lint.py 가 -Pprevue.lintBuildDir 로 넘긴다 — 보고서 · 실행 기록 경로와 한 곳에서 맞춘다
         layout.buildDirectory.set(layout.projectDirectory.dir(providers.gradleProperty("prevue.lintBuildDir").get()))
-        // 층 모듈도 같은 규칙으로 본다 — 산출물은 루트 린트 디렉터리 아래 프로젝트 경로로 가른다(lint.py 의 detekt_reports).
-        // 이름의 끝 칸으로 가르면 끝 이름이 같은 두 모듈(:a:infra · :b:infra)이 한 자리를 덮어쓴다
         subprojects {
             layout.buildDirectory.set(rootProject.layout.projectDirectory.dir(
                 providers.gradleProperty("prevue.lintBuildDir").get() + "/" + path.removePrefix(":").replace(":", "/")))
@@ -85,10 +82,6 @@ if (gradle.parent != null) {
                 (getProperty("ignoreFailures") as Property<Boolean>).set(true)
                 (getProperty("config") as ConfigurableFileCollection).setFrom(config)
             }
-            // 심은 위반(lint.py 가 -Pprevue.layerSeeds 로 넘긴다)은 :core 의 전용 태스크 detektLayerSeeds 로 돈다 —
-            // 같은 실행 · 같은 판 · 같은 설정 파일이라 판을 올렸을 때 말없이 죽은 갈래가 드러난다. detektMain 에 얹지 않는 것은
-            // 그 태스크에 baseline · excludes 가 생기면 심은 위반이 삼켜지거나 떨어지기 때문이다. detektMain 에서는 타입 해석 입력만 잇는다.
-            // 경로 한정은 절대 경로라 저장소 밖 자리에서도 같은 뜻이다. 이 모듈 이름이 바뀌어 태스크가 없으면 lint.py 가 멈춘다
             if (path == ":core") {
                 val main = tasks.getByName("detektMain")
                 @Suppress("UNCHECKED_CAST")

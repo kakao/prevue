@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,6 +23,24 @@ afterEach(async () => {
   vi.unstubAllEnvs();
   await stop([record]);
   rmSync(home, { recursive: true, force: true });
+});
+
+it('keeps the worker choice outcome and uses the environment port for unassigned starts', () => {
+  const run = (command: string) => spawnSync(process.execPath, ['--input-type=module', '-e', `
+    import { Launcher } from './launcher.ts';
+    Launcher.prototype.run = async (command, args, port) => command === 'start'
+      ? [{ ok: true, port }, 0]
+      : [{ ok: false, nextCall: { tool: 'warmup', choose: 'variant' } }, 2];
+    await import('./worker.ts');
+  `, 'worker', JSON.stringify({ command, arguments: {} })], {
+    cwd: import.meta.dirname, encoding: 'utf8', env: { ...process.env, HOME: home, PREVUE_HOME: home, PREVUE_PORT: '18999' },
+  });
+  const warmup = run('warmup');
+  expect(warmup.status, warmup.stderr).toBe(2);
+  expect(objectOf(warmup.stdout)).toMatchObject({ outcome: 'NeedsChoice', exitCode: 2 });
+  const start = run('start');
+  expect(start.status, start.stderr).toBe(0);
+  expect(objectOf(start.stdout)).toMatchObject({ ok: true, port: '18999', exitCode: 0 });
 });
 
 function begin(code: string) {

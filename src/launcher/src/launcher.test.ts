@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { Server as NetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -7,7 +8,7 @@ import { read, repoKey } from './common.ts';
 import { Launcher } from './launcher.ts';
 import { archiveLog, cacheArgs, copyJars } from './process.ts';
 import { reason, serverFlags } from './server.ts';
-import { baked, copies, toolchain } from './toolchain.ts';
+import { baked, copies, paths, toolchain } from './toolchain.ts';
 import { sandboxResponse } from './runtime.ts';
 
 let home: string;
@@ -209,6 +210,16 @@ it('separates the sandbox preflight from commands that can inspect existing reco
   vi.stubEnv('ANTIGRAVITY_AGENT', '');
   for (const name of ['warmup', 'setup']) expect(await sandboxResponse(name)).toMatchObject({ needsEscalation: true });
   expect(await sandboxResponse('doctor')).toBeUndefined();
+  vi.stubEnv('ANTIGRAVITY_AGENT', '1');
+  expect(await sandboxResponse('doctor')).toBeUndefined();
+  const listen = vi.spyOn(NetServer.prototype, 'listen').mockImplementation(function (this: NetServer) {
+    queueMicrotask(() => this.emit('error', Object.assign(new Error('denied'), { code: 'EPERM' })));
+    return this;
+  });
+  expect(await sandboxResponse('doctor')).toMatchObject({ needsEscalation: true, error: expect.stringContaining('agy') });
+  vi.stubEnv('ANTIGRAVITY_AGENT', '');
+  expect(await sandboxResponse('doctor')).toBeUndefined();
+  expect(listen).toHaveBeenCalledTimes(1);
 });
 
 it('preserves the original result when an abort signal is present', async () => {
@@ -235,3 +246,198 @@ it('cancels a foreground child even when it ignores TERM and outlives its worker
   const pid = Number(read(marker));
   await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), { timeout: 5000 });
 }, 20_000);
+
+it('sweeps old AOT leftovers, preserving recent files and an active trainer until its command changes', () => {
+  vi.stubEnv('PREVUE_AOT', '1');
+  put(join(home, 'release'), 'JAVA_VERSION="25"');
+  const dir = join(home, 'aot');
+  const cache = () => cacheArgs(home, ['-Xmx1g'], dir);
+  const lock = cache().lock!;
+  const output = lock.replace(/\.training$/, '.aot.tmp');
+  put(join(lock, 'pid'), '12345');
+  const ps = join(home, 'bin/ps');
+  vi.stubEnv('PATH', dirname(ps) + ':' + process.env.PATH);
+  put(ps, '#!/bin/sh\necho "java -XX:AOTCacheOutput=' + output + '"');
+  const old = join(dir, 'old.aot.tmp'), recent = join(dir, 'recent.aot.tmp');
+  for (const path of [output, old, recent]) {
+    for (const suffix of ['', '.config']) {
+      put(path + suffix);
+      if (path !== recent) utimesSync(path + suffix, 100, 100);
+    }
+  }
+  expect(cache().flags).toEqual([]);
+  for (const suffix of ['', '.config']) {
+    expect(existsSync(old + suffix)).toBe(false);
+    expect(existsSync(output + suffix)).toBe(true);
+    expect(existsSync(recent + suffix)).toBe(true);
+  }
+  put(ps, '#!/bin/sh\necho unrelated');
+  expect(cache().lock).toBe(lock);
+  for (const suffix of ['', '.config']) expect(existsSync(output + suffix)).toBe(false);
+});
+
+it('keeps JVM training output and stack frames out of boot failure diagnostics', () => {
+  const noise = ['Temporary AOTConfiguration recorded', 'Launching child process', 'Picked up JAVA_TOOL_OPTIONS: options',
+    'Reading AOTConfiguration', '[0.5s][warning][aot] skipped', '[0.03s][error  ][aot] unable', '[1.0s][info   ][cds] done',
+    'AOTCache creation is complete', 'Removed temporary AOT configuration'].join('\n');
+  expect(reason(noise)).toBe('');
+  expect(reason('bootstrap\n\tat call\n' + noise)).toBe('bootstrap');
+  const log = launcher.logPath('24001');
+  put(log, noise);
+  expect(launcher.failures('24001')).toBe(false);
+  for (const failure of ['서버 실패', '서버 시작·실행 실패', '포트를 열지 못했다']) {
+    const line = '[prevue 1:00:00] ' + failure + ': details';
+    put(log, line + '\nother\n' + noise);
+    expect(reason(read(log))).toBe(line);
+    expect(launcher.failures('24001')).toBe(true);
+  }
+});
+
+it('protects installed and running library copies even across legacy layouts and ignores orphaned versions', () => {
+  const toolchain = join(home, '.prevue/toolchain');
+  expect(copies(toolchain, '', new Set(), '')).toEqual([]);
+  const lib = (n: number) => join(toolchain, 'lib-' + n);
+  const install = (dir: string, spot: string, n: number) => {
+    put(join(dir, spot, 'prevue-env'), 'PREVUE_LIB="$HOME/.prevue/toolchain/lib-' + n + '"');
+  };
+  vi.stubEnv('CLAUDE_CONFIG_DIR', join(home, 'claude'));
+  vi.stubEnv('CODEX_HOME', join(home, 'codex'));
+  const cache = join(home, 'claude/plugins/cache/prevue/prevue');
+  for (const [n, spot] of ['daemon/daemon/build', 'plugin/build', 'build'].entries()) install(join(cache, String(n)), spot, n);
+  install(join(home, 'codex/plugins/cache/prevue/prevue/1.0'), 'server', 3);
+  const agy = join(home, '.gemini/config/plugins');
+  install(join(agy, 'market'), 'server', 4);
+  put(join(agy, 'market/bin/prevue'));
+  install(join(agy, 'other'), 'server', 5);
+  install(join(cache, 'removed'), 'server', 6);
+  put(join(cache, 'removed/.orphaned_at'));
+  install(project, 'server', 7);
+  for (let n = 0; n < 10; n++) mkdirSync(lib(n), { recursive: true });
+  put(join(toolchain, 'lib-dead'));
+  mkdirSync(join(toolchain, 'layoutlib-17'));
+  const ps = join(home, 'bin/ps');
+  vi.stubEnv('PATH', dirname(ps) + ':' + process.env.PATH);
+  put(ps, '#!/bin/sh\nprintf "\\377\\n"\necho "java -cp ' + lib(8) + '/a.jar"\necho "node paths ' + lib(9) + '"');
+  const inspect = () => paths(project, project, launcher.projects).libCopies;
+  const installed = ['installed plugin'];
+  expect(inspect().map(item => item.usedBy)).toEqual([
+    installed, installed, installed, installed, installed, [], [], ['this plugin'], ['running server'], [],
+  ]);
+  expect(inspect().filter(item => item.deletable).map(item => item.path)).toEqual([lib(5), lib(6), lib(9)]);
+  put(ps, '#!/bin/sh\nexit 1');
+  expect(inspect().some(item => item.deletable)).toBe(false);
+});
+
+class Installation extends Launcher {
+  override readonly dist = join(home, 'distribution');
+  override readonly root = join(home, 'plugin');
+  override readonly checkout: string = '';
+  override begin = vi.fn(async () => {});
+}
+
+function installation(source = false) {
+  const java = join(home, 'java');
+  const sdk = join(home, 'android');
+  vi.stubEnv('PREVUE_JDK', java);
+  vi.stubEnv('JAVA_HOME', java);
+  vi.stubEnv('ANDROID_HOME', sdk);
+  put(join(java, 'bin/java'));
+  put(join(java, 'release'), 'JAVA_VERSION="25"');
+  put(join(sdk, 'platforms/android-37/android.jar'));
+  const preparation = join(home, 'preparation');
+  put(join(preparation, 'state.json'), '{}');
+  const args = { cwd: project, preparation, lang: 'ko' };
+  class Checkout extends Installation {
+    override readonly checkout = join(home, 'checkout');
+  }
+  const local = source ? new Checkout(args) : new Installation(args);
+  put(join(local.root, 'VERSION'), '2');
+  put(join(local.dist, 'VERSION'), '1');
+  put(join(local.dist, 'server/prevue-env'),
+    'PREVUE_COMPILER="$DIST/compiler"\nPREVUE_LAYOUTLIB="$DIST/layoutlib"\nPREVUE_LIB="$DIST/lib-a"\n');
+  vi.spyOn(local.seats, 'status').mockResolvedValue('');
+  vi.spyOn(local.seats, 'repoServers').mockResolvedValue([]);
+  vi.spyOn(local.seats, 'unreachable').mockResolvedValue([]);
+  return local;
+}
+
+function fill(local: Installation) {
+  for (const name of ['compiler', 'layoutlib', 'lib-a']) mkdirSync(join(local.dist, name), { recursive: true });
+}
+
+it('stops before invoking Gradle or launching Java when dependencies or the SDK are missing', async () => {
+  const local = installation();
+  const missing = [{ missing: ['toolchain'], nextCall: { tool: 'setup', arguments: { background: true } } }, 3];
+  expect(local.plan(file)[0].toolchain).toBe(false);
+  expect(await local.run('start', {}, '24001')).toMatchObject(missing);
+  fill(local);
+  expect(local.plan(file)[0].toolchain).toBe(true);
+  rmSync(join(local.dist, 'lib-a'), { recursive: true });
+  expect(await local.run('start', {}, '24001')).toMatchObject(missing);
+  fill(local);
+  rmSync(join(home, 'android'), { recursive: true });
+  const classpath = join(home, 'dump.json');
+  expect(await local.run('start', { classpath }, '24001')).toMatchObject([{ missing: ['sdk'] }, 3]);
+  put(join(home, 'java/release'), 'JAVA_VERSION="17"\nJAVA_VERSION="25"');
+  expect(await local.run('setup', {}, '')).toMatchObject([{ missing: ['jdk'], jdkVersion: '17' }, 3]);
+  expect(local.begin).not.toHaveBeenCalled();
+});
+
+it('distinguishes offline cache misses from other Gradle failures and checks the downloaded directories', async () => {
+  const local = installation();
+  const script = join(local.dist, 'toolchain/gradlew');
+  const setup = () => local.run('setup', { offline: true }, '');
+  put(script, '#!/bin/sh\necho "No cached version available for offline mode"\nexit 1');
+  expect(await setup()).toMatchObject([{ missing: ['toolchain'], nextCall: { tool: 'setup' } }, 1]);
+  put(script, '#!/bin/sh\necho "other"\nexit 1');
+  const [failure, code] = await setup();
+  expect(code).toBe(1);
+  expect(failure).toMatchObject({ error: expect.stringContaining('Gradle output') });
+  expect(failure).not.toHaveProperty('nextCall');
+  put(script, '#!/bin/sh\nexit 0');
+  expect(await setup()).toMatchObject([{ error: expect.stringContaining('missing') }, 1]);
+  put(script, '#!/bin/sh\necho "$JAVA_HOME $*" > ../command\nmkdir -p ../compiler ../layoutlib ../lib-a');
+  expect(await setup()).toEqual([{ ok: true, toolchain: true, alreadyHad: false }, 0]);
+  expect(read(join(local.dist, 'command')).trim()).toBe(join(home, 'java') + ' -q syncToolchain --offline');
+  expect(await local.run('setup', {}, '')).toEqual([{ ok: true, toolchain: true, alreadyHad: true }, 0]);
+  expect(read(join(local.dist, 'command')).trim()).toBe(join(home, 'java') + ' -q syncToolchain');
+});
+
+it('bakes a source checkout before downloading and serves its latest version on start', async () => {
+  const local = installation(true);
+  put(join(local.checkout, 'tools/bake-plugin.sh'), 'echo "$GRADLE_FLAGS" > "$1/baked"');
+  put(join(local.dist, 'toolchain/gradlew'), '#!/bin/sh\ntest -f ../baked || exit 1\nmkdir -p ../compiler ../layoutlib ../lib-a');
+  expect(await local.run('setup', { offline: true }, '')).toMatchObject([{ ok: true }, 0]);
+  expect(read(join(local.dist, 'baked')).trim()).toBe('--offline');
+  vi.spyOn(local.seats, 'checkedRequest').mockResolvedValueOnce(['', '000', 7]).mockResolvedValueOnce(['{}', '200', 0]);
+  expect(await local.run('start', { classpath: file }, '24001')).toEqual(['{}', 0]);
+  expect(read(join(local.dist, 'VERSION'))).toBe('2');
+});
+
+it.each([undefined, 'example.CardPreview'])('draws %s exactly once on startup with the chosen resources and card arguments', async name => {
+  const local = installation();
+  fill(local);
+  const classpath = join(home, 'library.json');
+  put(classpath, JSON.stringify({ project: ':app', variant: 'debug' }));
+  const resourcesClasspath = join(home, 'app.json');
+  const doctor = vi.spyOn(local, 'doctor').mockResolvedValue([{
+    missing: ['server'], classpath, resourcesFrom: ':app', resourcesClasspath,
+  }, 1]);
+  const response = { ok: true, exitCode: 0, outcome: 'BoardDone', tab: 'opened', cards: [] };
+  const request = vi.spyOn(local.seats, 'checkedRequest').mockResolvedValueOnce(['', '000', 7])
+    .mockResolvedValueOnce([JSON.stringify(response), '200', 0]);
+  const args = { file, name, timeout: 15, index: 2, params: { theme: 'dark' } };
+  expect(await local.startFor(args, '24001')).toMatchObject([
+    { ...response, viewer: 'http://127.0.0.1:24001/?lang=ko' }, 0, '24001',
+  ]);
+  expect(local.begin).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    classpath, file, resourcesFrom: resourcesClasspath, show: (name || file) + '#2',
+  }), expect.anything(), '24001');
+  expect(request.mock.calls.map(([, path]) => path)).toEqual(['/server', '/show']);
+  expect(JSON.parse(request.mock.calls[1][3]!)).toEqual({
+    target: name || file, index: 2, params: args.params, timeout: 15, by: 'agent', detail: false,
+  });
+  doctor.mockResolvedValue([{ missing: ['dump', 'server'], dumpOutdated: classpath, classpath }, 1]);
+  expect(await local.startFor(args, '24001')).toMatchObject([{ missing: ['dump', 'server'] }, 3, null]);
+  expect(local.begin).toHaveBeenCalledTimes(1);
+});

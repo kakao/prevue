@@ -58,7 +58,7 @@ gh pr list --base main --head develop --state open --json number,url
 **스킬 평가.** 아래 두 명령으로 평가 입력의 변경을 확인한다. 매니페스트에서 버전만 바뀐 줄은 제외한다.
 
 ```sh
-git diff --name-only v$M origin/develop -- skills-src src/contract src/mcp src/clients/agent src/launcher tests/evals tools/skill-eval.sh tools/skill-eval-claude.py tools/skill-eval-codex.py tools/skill_eval_common.py tools/skill_eval_usage.py plugin/bin/prevue-mcp plugin/.mcp.json tools/bake-client.py tools/gen-agents.sh
+git diff --name-only v$M origin/develop -- skills-src src/contract src/mcp src/clients/agent src/launcher tests/evals tools/skill-eval.sh 'tools/skill-eval-*.mts' plugin/bin/prevue-mcp plugin/.mcp.json tools/bake-client.mts tools/bundle-client.mjs tools/gen-agents.sh
 git diff --name-only -I '^[[:space:]]*"version": "[^"]*",?$' v$M origin/develop -- plugin/.claude-plugin/plugin.json plugin/.codex-plugin/plugin.json
 ```
 
@@ -111,8 +111,8 @@ R=kakao/prevue
 st() { gh api repos/$R/statuses/$H -f context="스킬 평가" -f state="$1" -f description="$2"; }
 st pending "Claude · Codex 평가 중"
 sh tools/skill-eval.sh
-python3 tools/skill-eval-codex.py
-python3 tools/skill-eval-codex.py --clean    # 끝나면 Codex 캐시에 둔 평가 플러그인을 지운다
+node tools/skill-eval-codex.mts
+node tools/skill-eval-codex.mts --clean    # 끝나면 Codex 캐시에 둔 평가 플러그인을 지운다
 gh pr comment <N> --body "<에이전트별 통과 수 · 실패한 케이스의 채점기와 이유 · 비용>"
 ```
 

@@ -137,8 +137,8 @@ tasks.register<Test>("integrationTest") {
         }
     }
     dependsOn("installPrevue")
-    val jdkFind = rootDir.resolve("../launcher/jdk_find.py").canonicalPath
-    val jdkFound = providers.exec { commandLine("python3", jdkFind) }.standardOutput.asText
+    val jdkFind = rootDir.resolve("../../tools/integration-jdk.mts").canonicalPath
+    val jdkFound = providers.exec { commandLine("node", jdkFind) }.standardOutput.asText
     maxHeapSize = "2g"
     jvmArgs(
         "-XX:+UseG1GC", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=30", "-XX:G1PeriodicGCInterval=30000", "-Djava.awt.headless=true",
