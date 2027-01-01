@@ -110,7 +110,7 @@ class PreviewCatalog @Inject internal constructor(
             val listed = catalog.value.byFile[file.id]?.fqns
             if (previews.all { listed?.get(it.functionName) == it.fqn }) return
             runCatchingCancellable { scan(file) }
-                .getOrElse { e -> System.err.println("[prevue] ${file.name}의 프리뷰 목록을 갱신하지 못했다: $e"); false }
+                .getOrElse { failure -> System.err.println("[prevue] ${file.name}의 프리뷰 목록을 갱신하지 못했다: $failure"); false }
         }
         if (changed) ws.emit(WorkspaceEvent.PreviewFilesChanged)
     }
