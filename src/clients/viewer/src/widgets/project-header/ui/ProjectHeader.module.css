@@ -1,5 +1,5 @@
 .app { position: relative; flex: 0 0 auto; min-width: 0; display: flex; align-items: flex-start; gap: var(--space-8); margin: var(--space-4) var(--space-4) var(--space-12); }
-/* 그림 시작 — 앱 아이콘 · 이니셜 타일. 반경이 아이콘 문법이라 날값 린트가 색만 본다(D-97) */
+/* 그림 시작 — 앱 아이콘 · 이니셜 타일. 반경이 아이콘 문법이라 날값 린트가 색만 본다 */
 .icon, .tile { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 6.3px; box-shadow: 0 0 0 1px var(--outline-variant), var(--elevation-1); }
 .tile { display: grid; place-items: center; color: var(--on-avatar); font: var(--type-title-small); }
 /* 그림 끝 */

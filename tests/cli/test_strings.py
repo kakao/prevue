@@ -1,4 +1,4 @@
-"""뷰어 사전 두 벌(viewer/strings/*.json) — 키와 {자리}가 같아야 언어를 바꿔도 빈 키나 채우지 못한 자리가 뜨지 않는다(D-109)."""
+"""언어를 바꿔도 빈 문구가 뜨지 않도록 뷰어 사전의 키와 {자리}를 영어 사전과 대조한다."""
 import json
 import re
 from pathlib import Path

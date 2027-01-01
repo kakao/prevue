@@ -1,4 +1,4 @@
-"""층 규칙(detekt, D-150)의 includes 가 본체 파일을 고르는지 — 못 고르는 glob 은 그 규칙이 말없이 통과한다."""
+"""층 규칙(detekt)의 includes 가 본체 파일을 고르는지 — 못 고르는 glob 은 그 규칙이 말없이 통과한다."""
 
 import os
 import sys

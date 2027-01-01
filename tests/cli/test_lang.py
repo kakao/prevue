@@ -1,4 +1,4 @@
-"""뷰어 언어 --lang(D-110) — 에이전트가 show · open 에 준 언어가 다음 명령과 뷰어 주소에 실리는가. 실행: python3 -m unittest discover -s tests/cli
+"""뷰어 언어 --lang — 에이전트가 show · open 에 준 언어가 다음 명령과 뷰어 주소에 실리는가. 실행: python3 -m unittest discover -s tests/cli
 """
 
 import io

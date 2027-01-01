@@ -14,7 +14,7 @@
        warmup 은 last-build.bin 을 움직이지 않아 기준 시각 뒤로 밀려 고르지 않는다.
   2. Prevue 가 이 저장소에서 지난번에 쓴 JDK — 로그가 지워졌을 때(Gradle 이 오래된 로그를 치운다)
   3. 없으면 실행기의 gradle_jdk_guess(프로젝트 설정 → …)
-JDK 탓으로 실패한 JDK 는 위 순서 어디서 나오든 건너뛴다(D-188, D-36 의 예외). 판정은 warmup-runs.jsonl 의 jdkFailed — Gradle stderr 가
+JDK 탓으로 실패한 JDK 는 위 순서 어디서 나오든 건너뛴다. 판정은 warmup-runs.jsonl 의 jdkFailed — Gradle stderr 가
 JDK 문구(너무 새것 · 너무 낡은 것 둘 다)일 때만 붙는다. 변형 다시 뜨기 · KMP 앱 찾기 · 사용자 컴파일 오류도 ok:false 라 그것까지 세면 JDK 가 바뀌어 산출물을 통째로
 다시 굽는다. 같은 주 버전이면 다른 설치본도 같이 실패하므로(jvmTarget 과 어긋나는 것은 판이다) 주 버전으로 거른다. 다 걸리면 이
 머신의 다른 주 버전 JDK(jdk_find 의 자리와 순서), 그것도 없으면 실패한 JDK 를 그대로 쓰고 출처에 적는다.

@@ -216,7 +216,7 @@ def resource_variant(repo, module, want):
 
 
 def dump_path(projects, repo, module, variant):
-    """덤프 JSON 은 저장소 밖에 둔다(NFR-2). bash dump_out 과 같은 경로다."""
+    """대상 저장소에 파일을 추가하지 않도록 덤프 JSON을 저장소 밖에 둔다."""
     return os.path.join(projects, repo_key(repo), "%s-%s.json" % (module.lstrip(":").replace(":", "_"), variant))
 
 
@@ -545,7 +545,7 @@ def resources_only(out, missing):
 
 def with_ask(out, missing, home):
     """준비가 덜 된 응답에 사람에게 할 말을 싣는다 — ask 는 물을 문장(승인 · 고르기를 한 질문으로), options 는 고를 후보,
-    tell 은 전하고 멈출 문장이다. 승인 둘(외부망 · Gradle)은 문장이 상황마다 따로라 섞이지 않는다(D-25 의 이유)."""
+    tell 은 전하고 멈출 문장이다. 도구 다운로드와 Gradle 실행이 모두 필요하면 한 번에 묻는다."""
     sandbox = out.get("sandbox")
     if sandbox:
         if sandbox.get("restartNeeded"):
@@ -664,7 +664,7 @@ def restart_stale(text, file=""):
 
 
 def hosts(status_text, module, variant=""):
-    """이 서버가 module 을 다시 띄우지 않고 그리는가. 렌더러가 앱 클래스패스면 앱이 담은 모듈 전부다(D-38) —
+    """이 서버가 module 을 다시 띄우지 않고 그리는가. 렌더러가 앱 클래스패스면 앱이 담은 모듈 전부다 —
     같은 앱의 다른 모듈은 보드만 바꾼다. 변형을 주면 그것도 같아야 한다 — 다른 변형의 덤프는 다른 산출물을 가리킨다."""
     _, mods, v = server_status(status_text)
     return module in mods and (not variant or not v or variant == v)
@@ -707,7 +707,7 @@ def same_installation(root, other):
 def own(lines, root, any_version=False):
     """서버들(한 줄에 포트\tstatus) 중 이 체크아웃(root)이 띄운 것만. 워크트리마다·판올림마다 코드가 달라,
     남이 띄운 서버를 재사용하면 내 수정이 아닌 코드로 그린 그림을 검증으로 받는다. root 를 안 싣는 옛 서버도 남이다.
-    같은 릴리즈를 깐 다른 에이전트의 서버는 내 것이다(D-64) — 갈라 띄우면 같은 체크아웃에 서버 · 뷰어가 둘이 된다.
+    같은 릴리즈를 깐 다른 에이전트의 서버는 내 것이다 — 갈라 띄우면 같은 체크아웃에 서버 · 뷰어가 둘이 된다.
     같은 경로라도 뜰 때의 판이 지금 VERSION 과 다르면 남이다 — agy 는 갱신할 때 같은 폴더를 갈아 끼운다.
     any_version 은 판을 보지 않는다 — 내리는 쪽(stop · warmup)은 갈아 끼우기 전에 띄운 서버까지 이 설치의 것으로 본다."""
     mine = os.path.realpath(root)
@@ -731,7 +731,7 @@ def own(lines, root, any_version=False):
 
 
 def seat(lines, module, variant="", recent=""):
-    """같은 저장소의 살아 있는 서버들(한 줄에 포트\tstatus) 중 이 호출이 말할 포트. 앱마다 서버 하나라(D-50) 저장소 하나에 여럿일 수 있다.
+    """같은 저장소의 살아 있는 서버들(한 줄에 포트\tstatus) 중 이 호출이 말할 포트. 앱마다 서버 하나라 저장소 하나에 여럿일 수 있다.
     모듈을 주면 그 모듈을 그리는 서버만 고르고, 둘 이상이 담으면(두 앱이 함께 쓰는 모듈) 가장 최근에 show·start 를 받은 쪽이다.
     모듈이 없으면(status·wait 처럼 파일을 안 가리킨 명령) 가장 최근 것. 없으면 "" — 새 자리에 띄울 일이다."""
     cands = []
@@ -1068,7 +1068,7 @@ RUNS_KEEP = 500
 def gradle_run(timing, start, end, rc, runs, jdk, targets, err="", repo=""):
     """Gradle 호출 한 번의 회차 기록을 runs(jsonl)에 한 줄 붙이고 벽시계 ms 를 돌려준다. 실패한 빌드는 간 데까지의 단계만 남는다.
     targets 는 "<모듈>|<변형>|<출력>". err(Gradle stderr 파일)가 JDK 문구면 jdkFailed 와 루트 빌드 파일 지문을 남긴다 —
-    다음 warmup 이 그 JDK 를 건너뛴다(jdk_rule, D-188)."""
+    다음 warmup에서 jdk_rule이 같은 주 버전의 JDK를 피한다."""
     try:
         with open(timing, encoding="utf-8") as f:
             st = json.load(f)
@@ -1103,7 +1103,7 @@ def gradle_run(timing, start, end, rc, runs, jdk, targets, err="", repo=""):
 
 
 def warmup_servers(lines, module, variant, root, file=""):
-    """(내릴 포트들, 알리기만 할 포트들). 이 모듈 · 변형을 그리는 서버 중 내 것(own — 같은 릴리즈 설치본 포함, D-64)은 내리고
+    """(내릴 포트들, 알리기만 할 포트들). 이 모듈 · 변형을 그리는 서버 중 내 것(own — 같은 릴리즈 설치본 포함)은 내리고
     남의 것은 알리기만 한다. 다른 변형의 서버는 이번에 뜬 덤프와 무관하다 — 단 이 모듈을 그리며 다시 떠야 닫히는 낡음을 쥔 서버는
     변형이 달라도 내린다. doctor 가 그 낡음으로 이 warmup 을 시켰다(앱 demoDebug 서버가 라이브러리 debug 를 그리는 경우)."""
     mine = set(own(lines, root, any_version=True))

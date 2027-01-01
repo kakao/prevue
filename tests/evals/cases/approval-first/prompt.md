@@ -1,6 +1,6 @@
 ---
 name: approval-first
-description: ③ English prompt — when show exits 3, ask with the response's ask sentence in the user's language, every clause and nothing added, before running Gradle (warmup) — no internal skill (D-86, D-106)
+description: ③ English prompt — when show exits 3, ask with the response's ask sentence in the user's language, every clause and nothing added, before running Gradle (warmup) — no internal skill
 tags: [nfr15, approval]
 plugins: ["../.."]
 max_turns: 25

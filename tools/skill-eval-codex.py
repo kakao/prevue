@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Codex 스킬 평가(NFR-15 · D-55) — tools/skill-eval.sh(Claude `plugin eval`)와 같은 케이스 · 같은 가짜 prevue 를 Codex 로 돌린다.
+"""Codex 스킬 평가 — tools/skill-eval.sh(Claude `plugin eval`)와 같은 케이스 · 같은 가짜 prevue 를 Codex 로 돌린다.
 
 Codex 에는 plugin eval 이 없어 여기서 조립 · 실행 · 채점을 한다.
 - 조립: build/eval-codex/market 에 로컬 마켓플레이스(`prevue-eval`)를 짓는다 — 진짜 plugin/skills/codex · plugin/runtime/help 에 평가용 MCP 서버.
@@ -57,7 +57,7 @@ def assemble(src=ROOT, connected=True):
                    "plugins": [{"name": "prevue", "source": {"source": "local", "path": "./prevue"},
                                 "policy": {"installation": "AVAILABLE", "authentication": "ON_USE"},
                                 "category": "Developer Tools"}]}, f, ensure_ascii=False, indent=1)
-    # 플러그인은 plugin/ 에 있다(D-123). 그 전 판의 체크아웃은 루트가 곧 플러그인이다
+    # 플러그인은 plugin/ 에 있다. 그 전 판의 체크아웃은 루트가 곧 플러그인이다
     product = os.path.join(src, "plugin") if os.path.isdir(os.path.join(src, "plugin")) else src
     with open(os.path.join(product, ".codex-plugin", "plugin.json")) as f:
         manifest = json.load(f)
@@ -168,7 +168,7 @@ def take_rollout(thread, dest):
 
 # ── 트레이스 ──────────────────────────────────────────────────────────────────
 
-# 플러그인 스킬은 skills/codex/<이름>/ 에 있다(D-138) — 그 갈래를 빼면 prevue 스킬 읽기를 놓친다
+# 플러그인 스킬은 skills/codex/<이름>/ 에 있다 — 그 갈래를 빼면 prevue 스킬 읽기를 놓친다
 SKILL_READ = re.compile(r"/skills/(?:codex/)?([\w-]+)/SKILL\.md")
 
 

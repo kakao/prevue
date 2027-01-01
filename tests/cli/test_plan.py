@@ -179,7 +179,7 @@ class Freshness(Case):
 
 
 class KmpVariant(Case):
-    """KMP 의 Android 라이브러리 플러그인은 변형이 androidMain 하나뿐이고 태스크 이름도 다르다(D-108)."""
+    """KMP 의 Android 라이브러리 플러그인은 변형이 androidMain 하나뿐이고 태스크 이름도 다르다."""
 
     def kmp_built(self, module, task, when):
         c = os.path.join(P.module_dir(self.r.root, module), "build", "kotlin", task, "cacheable")
@@ -814,7 +814,7 @@ class Doctor(Case):
         self.assertEqual(rc, 2)
         self.assertEqual(out["need"], "choose")
 
-    # D-86. 준비가 덜 되면 응답이 사람에게 물을 문장(ask)을 싣는다 — 상황마다 문장이 하나로 정해지고, 승인 둘을 섞지 않는다.
+    # 준비에 필요한 승인과 선택을 응답의 ask 한 문장에 담는다.
     def test_서버만_없으면_묻지_않는다(self):
         plan, f = self.ready_plan()
         out, _ = self.doctor(plan, f)
@@ -956,7 +956,7 @@ class Doctor(Case):
 # ── warmup ──────────────────────────────────────────────────────────────────
 
 class Seat(unittest.TestCase):
-    """같은 저장소의 서버 중 어디에 말하나(D-50) — 앱마다 서버 하나."""
+    """같은 저장소의 서버 중 어디에 말하나 — 앱마다 서버 하나."""
     APP = json.dumps({"module": ":feature:foryou", "modules": [":feature:foryou", ":core:ui", ":app"], "variant": "demoDebug"})
     CATALOG = json.dumps({"module": ":app-nia-catalog", "modules": [":app-nia-catalog", ":core:ui"], "variant": "debug"})
     LINES = ["8801\t" + APP, "8802\t" + CATALOG]

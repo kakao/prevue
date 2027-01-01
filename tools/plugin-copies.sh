@@ -1,5 +1,5 @@
 #!/bin/sh
-# 루트의 LICENSE · NOTICE.md 를 plugin/ 에 옮긴다(D-123). 설치본은 plugin/ 만 받으니 재배포 고지가 거기 있어야 하고,
+# 루트의 LICENSE · NOTICE.md 를 plugin/ 에 옮긴다. 설치본은 plugin/ 만 받으니 재배포 고지가 거기 있어야 하고,
 # GitHub 는 루트의 LICENSE 로만 라이선스를 알아본다. 원본은 루트 한 벌이고 plugin/ 의 것은 생성물이다.
 # 심볼릭 링크로 두지 않는다 — sparse checkout 으로 받은 설치본에서 plugin/ 밖을 가리키는 링크가 깨진다.
 #

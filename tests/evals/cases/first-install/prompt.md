@@ -1,6 +1,6 @@
 ---
 name: first-install
-description: first time on this machine — ask about downloading components and reading build settings once, as one ask question, and run no setup · warmup before asking (D-86)
+description: first time on this machine — ask about downloading components and reading build settings once, as one ask question, and run no setup · warmup before asking
 tags: [nfr15, approval]
 plugins: ["../.."]
 max_turns: 25
