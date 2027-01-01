@@ -27,7 +27,8 @@ function dumpError(path: string, module: string, variant: string) {
   const stat = lstatSync(path, { throwIfNoEntry: false });
   if (!stat?.isFile() || !stat.size) return 'The dump is empty — check that ' + module + ' has the android extension';
   const data = objectOf(read(path));
-  if (data.schema !== 3 || data.project !== module || data.variant !== variant || !Array.isArray(data.classPath)) {
+  if (data.schema !== 3 || data.project !== module || data.variant !== variant || !Array.isArray(data.classPath) ||
+      !Array.isArray(data.compileClassPath) || !data.compileClassPath.some((path: unknown) => typeof path === 'string' && path.trim())) {
     return 'Invalid classpath dump for ' + module + ' / ' + variant;
   }
   return '';
@@ -275,16 +276,14 @@ export class Warmup {
     if (failure) throw new ResultError(failure.response, failure.response.need === 'choose' ? 2 : 1);
   }
 
-  private provider() {
-    if (objectOf(read(this.drafts.get(this.out)!)).resourceApkPath) return '';
+  private provider(primary: Data) {
+    if (primary.resourceApkPath?.trim()) return '';
     const folder = dirname(this.out);
-    if (this.resources) {
-      return colon(this.resources);
-    }
-    const rows = resourceApks(this.repo);
+    if (this.resources) return colon(this.resources);
+    const rows = resourceApks(this.repo, primary.moduleDirs);
     const [provider, , options] = pickProvider(rows, this.module, folder);
     if (provider) return provider;
-    const left = options.length ? options : settingsModules(this.repo).filter(name => name !== this.module);
+    const left = options.length ? options : settingsModules(this.repo, primary.moduleDirs).filter(name => name !== this.module);
     throw new ResultError(chooseApp(this.repo, this.file, this.module, left, {
       variant: this.variant, resourceApks: rows.filter(row => left.includes(row.module)),
       error: "this module has no resource APK — choose which module's resources to draw with via resourcesFrom",
@@ -304,10 +303,11 @@ export class Warmup {
       else process.stderr.write("prevue: couldn't take both at once — taking them one by one\n");
     }
     if (!together) await this.dumpPrimary();
-    const resources = this.provider();
+    const primary = objectOf(read(this.drafts.get(this.out)!));
+    const resources = this.provider(primary);
     if (!resources) return '';
     if (resources === combinedModule && together) return combinedOutput;
-    const variant = resourceVariant(this.repo, resources, this.variant);
+    const variant = resourceVariant(this.repo, resources, this.variant, primary.moduleDirs);
     let output = this.output(resources, variant);
     let failure = await this.dump(resources, variant, output, false);
     if (failure?.retry) {
@@ -340,10 +340,12 @@ export class Warmup {
     try {
       const resources = await this.takeDumps();
       if (resources && resolve(resources) === resolve(this.out)) fail('The two dumps need separate paths', 1);
+      if (resources && !objectOf(read(this.drafts.get(resources)!)).resourceApkPath?.trim()) {
+        fail('The resource provider dump has no resource APK', 1);
+      }
       const outputs = [resources, this.out].filter(Boolean);
       for (const output of outputs) stampBuildFiles(this.drafts.get(output)!, this.repo, start);
       this.publish(resources);
-      if (resources && this.resources) remember(dirname(this.out), this.module, colon(this.resources));
       return resources;
     } catch (error) {
       if (error instanceof ResultError) throw error;
@@ -355,9 +357,11 @@ export class Warmup {
 
   async run(): Promise<Result> {
     const resources = await this.refreshDumps();
-    if (this.java) {
-      mkdirSync(dirname(this.runs), { recursive: true });
-      writeFileSync(join(dirname(this.runs), 'gradle-jdk'), this.java + '\n');
+    try {
+      if (resources && this.resources) remember(dirname(this.out), this.module, colon(this.resources));
+      if (this.java) writeFileSync(join(dirname(this.runs), 'gradle-jdk'), this.java + '\n');
+    } catch (error) {
+      process.stderr.write('prevue: could not save warmup preferences — ' + error + '\n');
     }
     const existing = await this.launcher.seats.anyRepoServers(repoKey(this.repo));
     const { stop, others } = warmupServers(existing, this.module, this.variant, this.launcher.root, this.file);

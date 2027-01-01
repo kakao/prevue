@@ -502,8 +502,9 @@ for (const index of [0, 1]) {
   if (mode === 'empty') { fs.writeFileSync(values['out.' + index], ''); continue; }
   fs.writeFileSync(values['out.' + index], JSON.stringify({
     schema: 3, project, variant, classPath: mode === 'incomplete' ? undefined : [],
-    moduleDirs: mode === 'relocated' ? { [project]: process.env.HOME + '/repository/custom' } : undefined,
-    resourceApkPath: project === ':app' || mode === 'own' || mode === 'incomplete' ? '/app.apk' : '',
+    compileClassPath: mode === 'no-compile' ? [] : ['compile.jar'],
+    moduleDirs: mode === 'relocated' ? { ':app': process.env.HOME + '/repository/custom' } : undefined,
+    resourceApkPath: (project === ':app' && mode !== 'no-apk') || mode === 'own' || mode === 'incomplete' ? '/app.apk' : '',
   }));
 }
 `);
@@ -634,7 +635,7 @@ it('only replaces a dump and restarts its server when this Gradle call writes a 
   expect(read(path)).toBe('');
   saveDump(':library', 'debug', { classPath: ['old.jar'], resourceApkPath: 'old.apk', buildFiles: {} });
   const previous = read(path);
-  for (const mode of ['missing', 'empty', 'incomplete']) {
+  for (const mode of ['missing', 'empty', 'incomplete', 'no-compile']) {
     vi.stubEnv('GRADLE_TEST_MODE', mode);
     expect(await run()).toMatchObject([{ ok: false }, 1]);
     expect(read(path)).toBe(previous);
@@ -648,14 +649,14 @@ it('only replaces a dump and restarts its server when this Gradle call writes a 
   expect(wait).toHaveBeenCalledExactlyOnceWith('1');
 });
 
-it('preserves both previous dumps when the combined and separate provider builds omit the app', async () => {
-  const launcher = simulatedBuild('missing-app');
+it.each(['missing-app', 'no-apk'])('preserves both dumps when the provider is unusable (%s)', async mode => {
+  const launcher = simulatedBuild(mode);
   write(join(repo, 'app/build/intermediates/javac/devDebug/output'));
   const library = saveDump(':library', 'debug', { classPath: ['old.jar'] });
   const app = saveDump(':app', 'devDebug', { classPath: [], resourceApkPath: 'old.apk' });
   const previous = [read(library), read(app)];
   expect(await launcher.run('warmup', { file, variant: 'debug', resourcesFrom: ':app' }, '')).toMatchObject([
-    { ok: false, error: expect.stringContaining(':app') }, 1,
+    { ok: false, error: expect.stringMatching(/:app|resource APK/) }, 1,
   ]);
   expect([read(library), read(app)]).toEqual(previous);
   expect(launcher.seats.anyRepoServers).not.toHaveBeenCalled();
@@ -677,10 +678,43 @@ it('restores the previous provider if the primary output cannot be replaced', as
 
 it('fingerprints a relocated module from the new dump before publishing it', async () => {
   const launcher = simulatedBuild('relocated');
-  write(join(repo, 'custom/build.gradle.kts'), 'plugins {}');
-  const [, code] = await launcher.run('warmup', { project: repo, module: ':app', variant: 'debug' }, '');
+  const build = write(join(repo, 'custom/build.gradle.kts'), 'plugins {}');
+  utimesSync(build, 1, 1);
+  const out = join(home, 'external.json');
+  const [, code] = await launcher.run('warmup', { project: repo, module: ':app', variant: 'debug', out }, '');
   expect(code).toBe(0);
-  expect(objectOf(read(dumpPath(projects, repo, ':app', 'debug'))).buildFiles['custom/build.gradle.kts']).toEqual(expect.any(String));
+  expect(dumpWhy(out)).toBe('');
+  write(build, 'plugins { java }');
+  expect(dumpWhy(out)).toContain('custom/build.gradle.kts');
+});
+
+it('finds the first resource APK and variant through the unpublished primary layout', async () => {
+  const launcher = simulatedBuild('relocated');
+  apk('custom', 'demoDebug');
+  write(join(repo, 'custom/build/intermediates/javac/demoDebug/output'));
+  expect(await launcher.run('warmup', { file, variant: 'debug' }, '')).toMatchObject([
+    { ok: true, resourcesClasspath: dumpPath(projects, repo, ':app', 'demoDebug') }, 0,
+  ]);
+});
+
+it('keeps the published pair usable if the provider preference cannot be saved', async () => {
+  const launcher = simulatedBuild();
+  const out = join(home, 'external.json');
+  mkdirSync(join(home, 'resources-from.json'));
+  expect(await launcher.run('warmup', { file, out, variant: 'debug', resourcesFrom: ':app' }, '')).toMatchObject([
+    { ok: true, classpath: out, resourcesClasspath: dumpPath(projects, repo, ':app', 'debug') }, 0,
+  ]);
+});
+
+it('excludes overlapping foreground and background warmups until the first finishes', async () => {
+  const launcher = simulatedBuild('own');
+  const args = { file, variant: 'debug' };
+  const first = launcher.run('warmup', args, '');
+  for (const background of [false, true]) {
+    expect(await launcher.run('warmup', { ...args, background }, '')).toMatchObject([{ outcome: 'Preparing' }, 1]);
+  }
+  expect(await first).toMatchObject([{ ok: true }, 0]);
+  expect(existsSync(launcher.preparing(repoKey(repo)))).toBe(false);
 });
 
 it('uses absolute daemon build times across zones and ignores unrelated, malformed or post-compile entries', () => {
