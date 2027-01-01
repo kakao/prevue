@@ -372,8 +372,10 @@ it('checks both running dumps and ignores an unused module dump', async () => {
   const directory = local.seats.directory;
   const port = '24001';
   const primary = join(home, 'lib.json'), provider = join(home, 'provider.json');
-  const folder = session(directory, port, JSON.stringify([local.root, primary, provider, key]));
+  const folder = session(directory, port, JSON.stringify([local.seats.root, primary, provider, key]));
   write(join(directory, 'auth', port), folder.split('/').at(-1)!);
+  expect(local.seats.activeDumps(port, key)).toEqual([primary, provider]);
+  expect(local.seats.activeDumps(port, 'other')).toEqual([]);
   vi.spyOn(local.seats, 'choose').mockResolvedValue(port);
   const state = { overlay: join(local.projects, key, 'overlay'), module: ':lib', modules: [':lib', ':app'] };
   vi.mocked(local.seats.status).mockResolvedValue(JSON.stringify(state));
