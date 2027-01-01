@@ -135,6 +135,7 @@ class McpDistribution(unittest.TestCase):
                     replies = [json.loads(line) for line in done.stdout.splitlines()]
                     results = {reply["id"]: reply["result"] for reply in replies}
                     self.assertEqual(results[1]["protocolVersion"], "2025-06-18")
+                    self.assertEqual(results[1]["serverInfo"]["version"], (REPO / "plugin/VERSION").read_text().strip())
                     self.assertEqual(results[2]["tools"], prevue_mcp.TOOLS)
                     self.assertIn("failedPreparing", results[3]["content"][0]["text"])
                     self.assertTrue(results[4]["isError"])

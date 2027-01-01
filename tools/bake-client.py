@@ -23,6 +23,9 @@ def copy_client(repo, output):
 
 
 def bake(repo, output):
+    version = output / "VERSION"
+    if version.is_symlink() or version.exists() and not version.is_file():
+        raise ValueError(f"Cannot replace output version: {version}")
     for part in PARTS:
         target = output / part
         if target.is_symlink() or target.exists() and not target.is_dir():
@@ -49,6 +52,9 @@ def bake(repo, output):
             legacy.unlink()
         elif legacy.exists():
             shutil.rmtree(legacy)
+        source = repo / "plugin/VERSION"
+        if source.resolve() != version.resolve():
+            shutil.copy2(source, version)
 
 
 if __name__ == "__main__":
