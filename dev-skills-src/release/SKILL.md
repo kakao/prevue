@@ -25,7 +25,7 @@ git pull --ff-only origin develop
 ## 1. 어디서부터인가
 
 ```sh
-ver() { { git show "$1:plugin/VERSION" 2>/dev/null || git show "$1:VERSION"; } | tr -d ' \n'; }   # plugin/ 로 옮기기 전 판은 루트에 있다(D-123)
+ver() { { git show "$1:plugin/VERSION" 2>/dev/null || git show "$1:VERSION"; } | tr -d ' \n'; }   # plugin/ 로 옮기기 전 판은 루트에 있다
 D=$(ver origin/develop); M=$(ver origin/main)
 git rev-parse -q --verify "refs/tags/v$M"                       # main 버전의 태그
 gh pr list --base main --head develop --state open --json number,url
@@ -90,7 +90,7 @@ git diff --name-only -I '^[[:space:]]*"version": "[^"]*",?$' v$M origin/develop 
 printf '%s\n' 0.11.0 > plugin/VERSION
 sh tools/sync-version.sh            # 매니페스트 셋 · CHANGELOG 제목([Unreleased] → [0.11.0] — 날짜) · plugin/ 의 고지 사본. README 배지는 Release를 읽는 동적 배지다
 sh tools/sync-version.sh --check
-sh tools/bake-plugin.sh plugin      # 배포물을 굽는다 — plugin/server · plugin/toolchain · plugin/viewer · plugin/bin · plugin/runtime · plugin/skills(D-254). JDK 21 툴체인과 루트의 node_modules 가 든다
+sh tools/bake-plugin.sh plugin      # 배포물을 굽는다 — plugin/server · plugin/toolchain · plugin/viewer · plugin/bin · plugin/runtime · plugin/skills. JDK 21 툴체인과 루트의 node_modules 가 든다
 sh tools/bake-plugin.sh --check
 git add plugin
 git diff HEAD --stat                # plugin/VERSION · plugin/.claude-plugin/plugin.json · plugin/.codex-plugin/plugin.json · plugin/.antigravity-plugin/plugin.json · CHANGELOG.md · 구운 plugin/server · plugin/toolchain · plugin/viewer · plugin/bin · plugin/runtime · plugin/skills와 이전 plugin/cli 삭제, 루트 고지가 바뀌었으면 plugin/LICENSE · plugin/NOTICE.md 뿐이다

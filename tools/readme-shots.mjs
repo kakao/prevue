@@ -386,7 +386,7 @@ function gifSink() {
 
 /**
  * 작업 공간에 들어가 손이 하는 일을 GIF 로 — 1x, 세로로 긴 프리뷰에 맞춘 좁은 창(README 네 칸 폭).
- * 무대 아래 조작 독(D-167)은 그대로 둔다 — 단일 뷰가 지금 어떻게 생겼는지도 그림이 보인다.
+ * 무대 아래 조작 독은 그대로 둔다 — 단일 뷰가 지금 어떻게 생겼는지도 그림이 보인다.
  */
 async function interactiveGif(c, name, repo, file, fn, act) {
   const url = await viewer(repo, [file]);
@@ -878,7 +878,7 @@ const SCENES = {
   },
   // 크기 · 기기 — 인셋 영역 보기를 켠 채 기기만 바꿔, 기기마다 SafeArea 가 달라지고 화면이 그 안에 다시 서는 것을 보인다.
   // 인셋 보기는 크기 · 자세를 바꿔도 켜진 채다(session.ts insetScope). 녹화 전에 S26 · 인셋 켬을 맞추고 S26 으로 끝내 반복이 이어진다.
-  // 기기 목록은 독의 메뉴 안이라(D-167) 메뉴 버튼을 먼저 누른다 — 고르면 메뉴는 닫힌다. 메뉴의 iPhone Duo 는 펼친 채로 열려
+  // 기기 목록은 독의 메뉴 안이라 메뉴 버튼을 먼저 누른다 — 고르면 메뉴는 닫힌다. 메뉴의 iPhone Duo 는 펼친 채로 열려
   // 커버로 바로 고를 길이 없다 — 그림이 서자마자 접어 펼친 화면을 짧게 지난다. 고를 때마다 그림이 서기를 기다린다.
   async devices(c) {
     const pick = async (h, sel, after = 2000) => { await h.tapEl("#pnSum", 450); await h.tapEl(`#pnPick [data-sel="${sel}"]`, 300); await c.until(FOCUS, 20_000); await sleep(pace(after)); };

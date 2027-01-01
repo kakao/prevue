@@ -13,7 +13,7 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtTypeReference
 
 class ThreadDevice(config: Config) :
-    Rule(config, "공유 상태는 액터나 StateFlow 스냅숏으로 두고, 스레드 장치는 JVM · 라이브러리 경계에만 둔다(D-89)"),
+    Rule(config, "공유 상태는 액터나 StateFlow 스냅숏으로 두고, 스레드 장치는 JVM · 라이브러리 경계에만 둔다"),
     RequiresAnalysisApi {
     override fun visitAnnotationEntry(annotationEntry: KtAnnotationEntry) {
         super.visitAnnotationEntry(annotationEntry)

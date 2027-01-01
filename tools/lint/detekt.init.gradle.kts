@@ -29,7 +29,7 @@ if (gradle.parent != null) {
         // 서로 전체를 다시 컴파일하며 build/classes 를 덮어썼다 — 도중의 통합 테스트 JVM 이 클래스를 잃었다. 산출물을 따로 둔다.
         // 자리는 lint.py 가 -Pprevue.lintBuildDir 로 넘긴다 — 보고서 · 실행 기록 경로와 한 곳에서 맞춘다
         layout.buildDirectory.set(layout.projectDirectory.dir(providers.gradleProperty("prevue.lintBuildDir").get()))
-        // 층 모듈(D-139)도 같은 규칙으로 본다 — 산출물은 루트 린트 디렉터리 아래 프로젝트 경로로 가른다(lint.py 의 detekt_reports).
+        // 층 모듈도 같은 규칙으로 본다 — 산출물은 루트 린트 디렉터리 아래 프로젝트 경로로 가른다(lint.py 의 detekt_reports).
         // 이름의 끝 칸으로 가르면 끝 이름이 같은 두 모듈(:a:infra · :b:infra)이 한 자리를 덮어쓴다
         subprojects {
             layout.buildDirectory.set(rootProject.layout.projectDirectory.dir(

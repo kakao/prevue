@@ -47,11 +47,10 @@ def read_layers(properties):
 # lint.sh 는 사용자의 cwd 에서 부른다 — 저장소 루트로 옮기기(main) 전에 읽으므로 이 파일 기준으로 찾는다
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", PLUGIN, "gradle.properties"), encoding="utf-8") as _f:
     MODULES = read_layers(_f.read())
-# build-logic(D-140)의 convention plugin 도 제품 소스다.
+# build-logic의 convention plugin 도 제품 소스다.
 ROOTS = ("src/server/inbound/watcher/src/main/kotlin/", "src/server/app/src/main/kotlin/", "src/server/app/src/bridge/kotlin/", "src/server/build-logic/src/main/kotlin/") + tuple(
     "src/server/%s/src/main/kotlin/" % m for m in MODULES)
-# 옮기기 전의 자리 — src/server 앞(D-256), 헥사고날 두 원 앞(D-148), adapter 를 둘로 가르기 앞(D-141), :app 앞(D-140)과 plugin/daemon/ 앞(D-136), plugin/ 앞(D-123).
-# 그 판과 견주는 diff 에서 옮긴 파일의 옛 경로가 여기 있다
+# 모듈을 옮기기 전과 비교할 때도 git diff가 파일 이동을 감지하도록 이전 경로를 포함한다.
 OLD_ROOTS = ("src/server/api/src/main/kotlin/", "src/server/infra/src/main/kotlin/",
              "src/clients/watcher/src/main/kotlin/", "src/server/daemon/src/main/kotlin/", "src/server/daemon/src/bridge/kotlin/",
              "src/server/application/src/main/kotlin/", "src/server/infrastructure/src/main/kotlin/") + tuple("plugin/daemon/%s/src/main/kotlin/" % m for m in ("application", "infrastructure", "entity", "domain", "json", "adapter/infra", "adapter/entry", "app", "api", "infra") + MODULES) + (
@@ -276,7 +275,7 @@ LAYER_RULES = ("ForbiddenImport/", "ForbiddenMethodCall/")
 
 
 def layer_rule(name):
-    """층 규칙(D-150)은 ForbiddenImport · ForbiddenMethodCall 을 경로마다 따로 건 갈래다(`ForbiddenImport/controller`) — 갈래 이름으로 묶는다."""
+    """층 규칙은 ForbiddenImport · ForbiddenMethodCall 을 경로마다 따로 건 갈래다(`ForbiddenImport/controller`) — 갈래 이름으로 묶는다."""
     return "layer/" + name.split("/", 1)[1] if name.startswith(LAYER_RULES) else None
 
 

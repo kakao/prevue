@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""agy 스킬 평가(NFR-15 · D-55) — 공통 케이스와 가짜 prevue 를 agy -p 로 돌린다. 손으로 돌린다: python3 tools/skill-eval-agy.py [--case 이름] [--runs N]"""
+"""agy 스킬 평가 — 공통 케이스와 가짜 prevue 를 agy -p 로 돌린다. 손으로 돌린다: python3 tools/skill-eval-agy.py [--case 이름] [--runs N]"""
 
 import argparse
 import json

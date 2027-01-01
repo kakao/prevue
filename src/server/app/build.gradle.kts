@@ -4,7 +4,7 @@ import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
-// app — 조립(Main · 입구 묶기) · 브리지 · 테스트와 설치 산출물(prevue.jar · prevue-env). 루트(src/server)에는 빌드 파일만 둔다(D-140).
+// app — 조립(Main · 입구 묶기) · 브리지 · 테스트와 설치 산출물(prevue.jar · prevue-env). 루트(src/server)에는 빌드 파일만 둔다.
 // 바이트코드 17 고정과 코루틴 컴파일 판은 build-logic 의 convention plugin 이 건다.
 plugins {
     id("prevue.metro")
@@ -121,7 +121,7 @@ listOf("compileTestKotlin", "compileIntegrationTestKotlin").forEach { name ->
 val bakeTo: File = providers.gradleProperty("bakeTo").map { File(it).absoluteFile }
     .getOrElse(rootDir.resolve("../../build/plugin").normalize())
 
-// 픽스처는 플러그인 밖(저장소 루트)에 있다 — 설치본에 실리지 않는다(D-123)
+// 픽스처는 플러그인 밖(저장소 루트)에 있다 — 설치본에 실리지 않는다
 val pearlFixture: File = rootDir.resolve("../../fixtures/pearl").canonicalFile
 val pearlKmpFixture: File = rootDir.resolve("../../fixtures/pearl-kmp").canonicalFile
 val kmpLegacyFixture: File = rootDir.resolve("../../fixtures/kmp-legacy").canonicalFile

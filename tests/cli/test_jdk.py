@@ -99,7 +99,7 @@ class SetupJdk(JdkCase):
 
 
 class FoundJdk(JdkCase):
-    """PREVUE_JDK 없이 — 흔한 설치 자리를 찾는다(D-130). PREVUE_JDK_SEARCH 로 자리를 이 테스트의 폴더로 바꿔
+    """PREVUE_JDK 없이 — 흔한 설치 자리를 찾는다. PREVUE_JDK_SEARCH 로 자리를 이 테스트의 폴더로 바꿔
     이 머신의 진짜 설치본(AS · Homebrew)을 보지 않는다."""
 
     def doctor(self, jdk=None):

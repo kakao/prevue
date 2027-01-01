@@ -261,7 +261,7 @@ class Warmup(unittest.TestCase):
 
     def test_JDK_탓으로_실패한_JDK_를_다음_warmup_이_고르지_않는다(self):
         # DroidKaigi 2025: AS 가 동기화한 저장소라 config.properties 가 JBR 25 를 가리키고, 툴체인 없는 모듈이 jvmTarget 24 라 25 로는
-        # 빌드되지 않는다. 다음 warmup 은 이 머신의 다른 주 버전 JDK 로 간다(D-188)
+        # 빌드되지 않는다. 다음 warmup 은 이 머신의 다른 주 버전 JDK 로 간다
         r = self.repo()
         jbr = fake_jdk(os.path.join(self.tmp.name, "jbr"), "25.0.2")
         jdk21 = fake_jdk(os.path.join(self.tmp.name, "machine", "temurin-21"), "21.0.12")

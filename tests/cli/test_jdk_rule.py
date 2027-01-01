@@ -116,7 +116,7 @@ class RepoBuilds(unittest.TestCase):
 
 
 class FailedJdk(unittest.TestCase):
-    """JDK 탓으로 실패한 JDK 는 다음 warmup 이 건너뛴다(D-188). 가짜 warmup-runs.jsonl 과 가짜 JDK 로 본다."""
+    """JDK 탓으로 실패한 JDK 는 다음 warmup 이 건너뛴다. 가짜 warmup-runs.jsonl 과 가짜 JDK 로 본다."""
 
     def setUp(self):
         self.dir = tempfile.mkdtemp()

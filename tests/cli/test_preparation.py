@@ -286,7 +286,7 @@ else:
 
 
 class Reattach(unittest.TestCase):
-    """다시 띄울 때 보던 탭이 있으면 새 탭(준비 화면)을 열지 않는다(D-112)."""
+    """다시 띄울 때 보던 탭이 있으면 새 탭(준비 화면)을 열지 않는다."""
 
     def setUp(self):
         self.home = tempfile.mkdtemp()

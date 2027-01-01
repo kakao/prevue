@@ -1,6 +1,6 @@
 import java.util.zip.ZipFile
 
-// 대상 저장소에 파일을 추가하지 않고 모듈 클래스패스를 얻기 위해 --init-script로 외부 주입한다(NFR-2).
+// 대상 저장소에 파일을 추가하지 않고 모듈 클래스패스를 얻기 위해 --init-script로 외부 주입한다.
 // 산출물: prevue.dumps의 대상마다 그 출력 JSON. 렌더러의 RenderEnvironmentBootstrapper 인자와 1:1로 대응한다.
 
 fun esc(s: String) = s.replace("\\", "\\\\").replace("\"", "\\\"")
@@ -93,7 +93,7 @@ fun kmpAndroidRoots(m: KotlinModule?, variant: String, picked: java.util.functio
 fun kmpCompileTaskName(m: KotlinModule?, variant: String): String? =
     kmpAndroidCompilation(m, variant)?.let { runCatching { kmpCall(it, "getCompileKotlinTaskName") as String }.getOrNull() }
 
-// 새 모양 KMP 모듈은 android 확장이 없어 자기 덤프가 없다 — 그 모듈을 담은 앱의 덤프로 그린다(D-38). 실패 문구에 그 앱들과
+// 새 모양 KMP 모듈은 android 확장이 없어 자기 덤프가 없다 — 그 모듈을 담은 앱의 덤프로 그린다. 실패 문구에 그 앱들과
 // debug 계열 변형을 실어 CLI 가 Gradle 을 한 번 더 불러 앱을 뜨게 한다. 앱을 다른 곳에서 알 길이 없는 새 클론의 첫 warmup 이 이 길이다.
 // 프로젝트 의존을 따라가므로 평가된 프로젝트만 본다 — configure-on-demand 저장소에서는 앱이 평가 전이라 비어 있을 수 있다
 // (의존 쪽만 앞당겨 평가하므로 이 모듈을 쓰는 앱은 평가되지 않는다).

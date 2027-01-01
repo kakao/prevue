@@ -216,7 +216,7 @@ try {
       const cam = await evaluate(`(()=>{const c=document.querySelector('#ua .cam');return {opacity:Number(c.style.opacity),left:parseFloat(c.style.left),width:parseFloat(c.style.width),screen:document.querySelector('#ua .stage').getBoundingClientRect().width}})()`);
       assert.equal(cam.opacity>0, folded, name);
       if(folded) assert.equal(cam.left+cam.width/2>cam.screen/2, expected==='right', name);
-      // 커버 가로는 safearea.info Reserved Regions 의 시스템 자리가 카메라 모서리뿐이다 — 장면 카메라가 그 안에 든다(D-179 로 사이트의 좌우를 맞바꿨다).
+      // 커버 가로는 safearea.info Reserved Regions 의 시스템 자리가 카메라 모서리뿐이다 — 장면 카메라가 그 안에 든다(사이트의 좌우를 뷰어의 회전 방향에 맞춰 바꿨다).
       // 상태 표시가 시스템 자리 안인지는 DeviceChromeTest 가 본다.
       const lensAt = { 'duo-cover-landscape-left': [0, 0, 84, 82], 'duo-cover-landscape-right': [594, 384, 84, 82] }[name];
       if (lensAt) {
