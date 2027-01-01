@@ -1,5 +1,6 @@
 package prevue.application.service
 
+import prevue.domain.model.FailureKind
 import prevue.domain.model.GalleryShot
 import prevue.common.MonotonicClock
 import dev.zacsweers.metro.AppScope
@@ -73,12 +74,13 @@ class GalleryCards @Inject internal constructor(
 
     private suspend fun shoot(file: SourceId, specs: List<PreviewSpec>, index: Int): Sheet {
         val spec = specs[index]
-        gallery.fail(file, specs.size, index)
+        val failure = gallery.fail(file, specs.size, index)
         val t = monotonic.nowNs()
         val pending = engine.showAside(spec.copy(previewId = spec.previewId + SUFFIX))
         val why = try {
             val shot = live.shot(pending, null, t, BY)
             if (shot.out.ok && shot.out.image != null) return Sheet.Drawn(gallery.keep(file, specs.size, index, shot.out))
+            if (shot.out.failure == FailureKind.NOT_FOUND) failure.forget()
             shot.out.message
         } catch (e: Exception) {
             if (e is CancellationException) throw e

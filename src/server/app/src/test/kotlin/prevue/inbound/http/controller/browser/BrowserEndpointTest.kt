@@ -6,6 +6,7 @@ import app.cash.turbine.turbineScope
 import prevue.server.fake.testFile
 import prevue.server.fake.observedSource
 import prevue.outbound.bindings.SystemClocks
+import prevue.domain.model.FailureKind
 import prevue.domain.model.Verbatim
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -151,16 +152,57 @@ class BrowserEndpointTest {
         }
     }
 
+    @Test fun `빌드 전 누락은 다시 물어도 이유가 있고 소스를 건드리지 않아도 다시 그린다`() {
+        Fixture(previews = 3).use { own ->
+            val (port, graph) = own.served { own.graph(clock = SystemClocks.wall, hooks = it) }
+            own.renderer.asideFailureKind = FailureKind.NOT_FOUND
+            own.renderer.asideFails = "클래스 없음"
+            repeat(2) {
+                val body = card(own.file.path, port).second as Map<*, *>
+                assertTrue(front(body).isEmpty())
+                assertEquals("클래스 없음", body["failure"])
+            }
+            own.renderer.asideFails = null
+            assertEquals(3, front(card(own.file.path, port).second).size)
+            graph.entryPoints.stopInputs()
+        }
+    }
+
+    @Test fun `재시작 뒤 목록이 재요청을 막지 않고 빌드 전에 누락된 장만 다시 그린다`() {
+        Fixture(previews = 3).use { own ->
+            val (port, graph) = own.served { own.graph(clock = SystemClocks.wall, hooks = it) }
+            own.renderer.asideFailureKind = FailureKind.NOT_FOUND
+            own.renderer.asideFails = "클래스 없음"
+            own.renderer.asideFailsIf = { it.functionName == "Card1" }
+            val body = card(own.file.path, port).second as Map<*, *>
+            assertEquals(listOf("Card0", "Card2"), front(body).map { it["name"] })
+            assertEquals("클래스 없음", body["failure"])
+            graph.entryPoints.stopInputs()
+
+            own.renderer.asideFails = null
+            val (next, restarted) = own.served { own.graph(clock = SystemClocks.wall, hooks = it) }
+            runBlocking { restarted.watchers.indexPreviewFiles() }
+            val files = (request("GET", "/preview-files.json", null, next).second as Map<*, *>)["files"] as List<*>
+            assertNull(files.map { it as Map<*, *> }.single { it["path"] == own.file.path }["shots"])
+            val before = own.renderer.asides.size
+            assertEquals(listOf("Card0", "Card1", "Card2"), front(card(own.file.path, next).second).map { it["name"] })
+            assertEquals(listOf("Card1@gallery"), own.renderer.asides.drop(before).map { it.previewId })
+            restarted.entryPoints.stopInputs()
+        }
+    }
+
     @Test fun `그리다 서버가 죽은 장은 실패로 남아 다음에는 건너뛴다`() {
         Fixture(previews = 4).use { own ->
             val (port, graph) = own.served { own.graph(clock = SystemClocks.wall, hooks = it) }
             own.renderer.asideThrows = { it.functionName == "Card2" }
             assertTrue(card(own.file.path, port).first >= 500, "그리던 장에서 렌더러가 죽는다")
+            graph.entryPoints.stopInputs()
+            val (next, restarted) = own.served { own.graph(clock = SystemClocks.wall, hooks = it) }
             own.renderer.asideThrows = null
             val before = own.renderer.asides.size
-            assertEquals(listOf("Card0", "Card1", "Card3"), front(card(own.file.path, port).second).map { it["name"] })
+            assertEquals(listOf("Card0", "Card1", "Card3"), front(card(own.file.path, next).second).map { it["name"] })
             assertEquals(listOf("Card3@gallery"), own.renderer.asides.drop(before).map { it.previewId })
-            graph.entryPoints.stopInputs()
+            restarted.entryPoints.stopInputs()
         }
     }
 
