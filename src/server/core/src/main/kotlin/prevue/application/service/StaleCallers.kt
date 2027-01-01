@@ -56,7 +56,7 @@ internal class StaleCallers(
     suspend fun compileWithNew(ed: WorkspaceEditor, files: List<SourceId>, before: Map<SourceId, String?> = literals.read(files)): Batch {
         val (newer, built) = waiting(files)
         val fresh = holdExpectActual(ed, newer)
-        ed.forgetNew(built)
+        ed.resolveSources(built)
         val again = failedBefore(ed).filter { it !in files && it !in fresh }
         val added = fresh + again
         val first = files + added
@@ -72,14 +72,18 @@ internal class StaleCallers(
         val rest = first - broken.toSet()
         val second = compileAll(rest, texts)
         if (!second.ok) return failed(ed, first, seen, c)
-        val left = broken.filter { it in again }
-        return done(ed, rest, seen, second, left.takeIf { it.isNotEmpty() }?.let { files ->
-            Unresolved(files.associateWith { seen[it] ?: 0L }, c.copy(files = files.map { it.location }, sourceIds = files))
-        })
+        val seeds = ws.now.seedFiles
+        val left = broken.filter { it in again || it in seeds }
+        if (left.isEmpty()) return done(ed, rest, seen, second)
+        val paths = left.map { it.location }
+        val failure = c.copy(files = paths, sourceIds = left)
+        val error = FreshnessPolicy.firstError(paths, c.messages) ?: c.messages
+        ed.markFailed(left, StaleReasons.compileFailed(ws.nowInstant(), paths, error, c.hint))
+        return done(ed, rest, seen, second, Unresolved(left.associateWith { seen[it] ?: 0L }, failure))
     }
 
     private fun failed(ed: WorkspaceEditor, files: List<SourceId>, seen: Map<WatchedId, Long>, result: CompileResult): Batch {
-        ed.markFailed(files)
+        ed.markFailed(files, StaleReasons.compileFailed(ws.nowInstant(), files.map { it.location }, result.messages, result.hint))
         return Batch(files, seen, result)
     }
 
@@ -87,7 +91,7 @@ internal class StaleCallers(
         val (waiting, gone) = ws.now.failedSources.partition { file ->
             sources.modifiedAt(file)?.let { FreshnessPolicy.newerThanBuild(it, compiler.builtAt(sources.source(file).module)) } == true
         }
-        if (gone.isNotEmpty()) ed.forgetFailed(gone)
+        if (gone.isNotEmpty()) ed.resolveSources(gone)
         return waiting
     }
 
@@ -97,7 +101,6 @@ internal class StaleCallers(
 
     fun recordUnresolved(ed: WorkspaceEditor, left: Unresolved, preview: PreviewSpec, by: String, atMs: Long) {
         val result = left.result
-        ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(ws.nowInstant(), result.files, result.messages, result.hint))
         val failed = ReloadResult.CompileFailed(preview, result, ws.now.stale, result.ms, by, timing = null, read = left.read)
         ed.update { it.copy(lastCompileFailure = failed, lastCompileFailureAtMs = atMs) }
     }
@@ -122,8 +125,7 @@ internal class StaleCallers(
         } ?: next
         ed.markStale(StaleReasons.EXPECT_ACTUAL, why)
         ed.markCompiled(seen(held))
-        ed.forgetNew(held)
-        ed.forgetFailed(held)
+        ed.resolveSources(held)
         return code
     }
 
@@ -158,8 +160,7 @@ internal class StaleCallers(
     private suspend fun compiledFrom(id: SourceId): Long? = ws.now.compiledMtime[id]?.first ?: compiler.overlaid(id)
 
     private suspend fun done(ed: WorkspaceEditor, batch: List<SourceId>, seen: Map<WatchedId, Long>, c: CompileResult, left: Unresolved? = null): Batch {
-        ed.forgetNew(batch)
-        ed.forgetFailed(batch)
+        ed.resolveSources(batch)
         val keys: Set<WatchedId> = batch.toSet() + left?.read?.keys.orEmpty()
         return Batch(batch, seen.filterKeys { it in keys }, c, left)
     }

@@ -18,6 +18,7 @@ data class WorkspaceState(
     val lastRenderNs: Long = 0L,
     val compiledMtime: Map<WatchedId, Pair<Long, Long>> = emptyMap(),
     val newFiles: Set<SourceId> = emptySet(),
+    val seedFiles: Set<SourceId> = emptySet(),
     val failedSources: Set<SourceId> = emptySet(),
     val openedAtMs: Long = 0L,
     val lastCompileFailure: ReloadResult.CompileFailed? = null,
@@ -123,7 +124,10 @@ data class WorkspaceState(
         return copy(failedSources = left, lastCompileFailure = failure)
     }
 
-    fun withCreated(added: List<SourceId>, gone: Set<SourceId>): WorkspaceState = copy(newFiles = (newFiles + added) - gone)
+    fun withCreated(added: List<SourceId>, gone: Set<SourceId>, seeded: Boolean): WorkspaceState = copy(
+        newFiles = (newFiles + added) - gone,
+        seedFiles = if (seeded) seedFiles + added else seedFiles - gone,
+    )
 }
 
 data class AsideRound(val epoch: BoardEpoch, val gen: Int, val focus: Int, val postures: Long?, val shown: ScreenSize?)

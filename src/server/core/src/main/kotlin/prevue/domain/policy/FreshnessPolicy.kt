@@ -18,6 +18,9 @@ object FreshnessPolicy {
             paths.any { it == file || it.endsWith("/$file") } && duplicateErrors.any(text::startsWith)
         }
 
+    fun firstError(paths: Collection<String>, messages: String): String? =
+        messages.lineSequence().firstOrNull { ": error:" in it && blamed(paths, it).isNotEmpty() }
+
     fun blamed(paths: Collection<String>, messages: String): Set<String> {
         val at = messages.lineSequence().filter { ": error:" in it }.map { it.substringBefore(':') }.filter { it.isNotBlank() }.toSet()
         return paths.filter { p -> at.any { p == it || p.endsWith("/$it") } }.toSet()
