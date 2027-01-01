@@ -60,10 +60,10 @@ class PrevueServerTest {
         try {
             val folder = File(root, "9876-" + "aa".repeat(16)).apply { mkdir() }
             Files.setPosixFilePermissions(folder.toPath(), PosixFilePermissions.fromString("rwx------"))
-            for (key in listOf("cli", "viewer", "viewer.html")) {
+            for (key in listOf("agent", "viewer", "viewer.html")) {
                 val path = File(folder, key).toPath()
                 Files.createFile(path, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
-                Files.writeString(path, if (key == "cli") "ab".repeat(32) else "cd".repeat(32))
+                Files.writeString(path, if (key == "agent") "ab".repeat(32) else "cd".repeat(32))
             }
             fun start(): PrevueServer {
                 val session = SessionFiles(folder, 9876, SystemClocks.monotonic)
