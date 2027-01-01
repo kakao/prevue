@@ -1,30 +1,34 @@
 import { createStore } from 'zustand/vanilla';
 
-type Listing<T> = { ready: boolean; files: T[] };
+export type FileListFailure = 'index' | 'load';
+export type Listing<T> = { ready: boolean; files: T[]; failure?: FileListFailure };
+type State<T> = { ready: boolean; files: T[] | null; failure?: FileListFailure };
+
+export function fileListMessage(failure: FileListFailure | undefined, ready: boolean) {
+  if (failure) return failure === 'index' ? 'quickopen.indexFailed' : 'quickopen.loadFailed';
+  return ready ? 'quickopen.none' : 'quickopen.loading';
+}
+
 export type FileListSource<T> = {
   subscribe(listener: () => void): () => void;
-  getState(): { ready: boolean; files: T[] | null };
+  getState(): State<T>;
   refresh(): void;
 };
 
 export function createPreviewFiles<T>(request: () => Promise<Listing<T>>) {
-  const store = createStore<{ ready: boolean; files: T[] | null }>(() => ({ ready: false, files: null }));
+  const store = createStore<State<T>>(() => ({ ready: false, files: null }));
   let pending: Promise<Listing<T>> | undefined;
   let current: Listing<T> | undefined;
 
   function load() {
     if (pending) return pending;
-    const next = request();
+    const next = request().catch((): Listing<T> => ({ ready: false, files: [], failure: 'load' }));
     pending = next;
     next.then(result => {
       if (pending !== next) return;
       pending = undefined;
       current = result.ready ? result : undefined;
       store.setState(result, true);
-    }, () => {
-      if (pending !== next) return;
-      pending = current = undefined;
-      store.setState({ ready: true, files: [] }, true);
     });
     return next;
   }

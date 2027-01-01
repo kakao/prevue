@@ -30,11 +30,13 @@ it('retries incomplete and failed lists and ignores an old failure after invalid
   await list.load();
   const show = vi.fn();
   list.watchReady(show)();
-  await expect(list.load()).rejects.toThrow('offline');
+  const failed = { ready: false, files: [], failure: 'load' };
+  expect(await list.load()).toEqual(failed);
+  expect(list.getState()).toEqual(failed);
   list.watchReady(show)();
   await list.load();
   fail(new Error('late'));
-  await expect(old).rejects.toThrow('late');
+  expect(await old).toEqual(failed);
   expect(list.getState()).toEqual({ ready: true, files: ['new'] });
   expect(request).toHaveBeenCalledTimes(4);
 });

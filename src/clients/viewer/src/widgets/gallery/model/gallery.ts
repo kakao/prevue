@@ -1,4 +1,5 @@
 import { createStore } from 'zustand/vanilla';
+import type { FileListFailure, Listing } from '../../../entities/preview-files';
 import { sectionsOf, type CardAnswer, type PreviewFile, type Section } from './cards';
 import { createCardRequests } from './requests';
 
@@ -8,12 +9,13 @@ export type GalleryState = {
   over: { tab: string | null; scroll: number } | null;
   sections: Section[] | null;
   ready: boolean;
+  failure?: FileListFailure;
   sheet: Sheet | null;
 };
 export type GalleryModel = ReturnType<typeof createGallery>;
 
 export function createGallery({ loadFiles, askCard }: {
-  loadFiles(): Promise<{ ready: boolean; files: PreviewFile[] }>;
+  loadFiles(): Promise<Listing<PreviewFile>>;
   askCard(path: string): Promise<CardAnswer | null>;
 }) {
   const cards = createCardRequests(askCard);
@@ -27,15 +29,17 @@ export function createGallery({ loadFiles, askCard }: {
 
   async function load() {
     const n = ++loads;
-    const listed = await loadFiles().catch(() => null);
+    const { ready, files, failure } = await loadFiles();
     if (n !== loads) return;
-    const { ready, files } = listed ?? { ready: true, files: [] };
-    const sections = sectionsOf(files);
-    if (listed) {
-      cards.update(sections.flatMap(s => s.cards.map(c => c.file)), entering);
-      if (ready) entering = false;
+    if (failure) {
+      setState({ ready: false, sections: null, failure });
+      setSheet(null);
+      return;
     }
-    setState({ ready, sections });
+    const sections = sectionsOf(files);
+    cards.update(sections.flatMap(s => s.cards.map(c => c.file)), entering);
+    if (ready) entering = false;
+    setState({ ready, sections, failure: undefined });
     const { sheet } = getState();
     if (!sheet) return;
     if (files.some(f => f.path === sheet.path)) cards.first(sheet.path);

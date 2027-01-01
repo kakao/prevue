@@ -27,6 +27,8 @@ const WIDE = files[4].path;
 let inFlight = 0, delay = 120, brokenImage = null, slowImage = null, serverDown = true, filesReady = true, filesAsked = 0;
 const { promise: firstCards, resolve: answerCards } = Promise.withResolvers();
 const lastImage = Promise.withResolvers();
+const failedIndex = JSON.parse(await readFile(join(root, 'src/server/app/src/test/contract/preview-files.failed.json'), 'utf8')).example;
+let initialList = 'pending';
 const filesReply = () => previewFilesReply('gallery', { ready: filesReady, files: filesReady ? files : [], composables: [] });
 filesReply();
 const streams = new Set();
@@ -66,7 +68,14 @@ const server = createServer(async (request, response) => {
     response.end(JSON.stringify({ ok: true }));
     push(boardOf(file));
   } else if (path === '/preview-files.json' || path === '/project-files.json') {
-    if (path === '/preview-files.json') filesAsked++;
+    if (path === '/preview-files.json') {
+      filesAsked++;
+      if (initialList === 'offline') return response.writeHead(503).end(JSON.stringify({ ok: false }));
+      if (initialList === 'failed') return response.writeHead(200).end(JSON.stringify(failedIndex));
+      if (initialList) return response.writeHead(200).end(JSON.stringify(previewFilesReply('gallery', {
+        ready: initialList === 'empty', files: [], composables: [],
+      })));
+    }
     response.setHeader('Content-Type', 'application/json');
     response.end(JSON.stringify(path === '/preview-files.json' ? filesReply() : { files: {} }));
   } else if (path.startsWith('/viewer/')) {
@@ -106,6 +115,33 @@ try {
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__errors=[];addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));` });
   await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
 
+  await until(`document.querySelector('#galleryView')?.hidden===false && document.querySelector('#galleryView [data-gallery=note]')`);
+  for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'k', code: 'KeyK', modifiers: 4 });
+  const bothSay = async (text, reason) => {
+    await until(`document.querySelector('#galleryView [data-gallery=note]')?.textContent===${JSON.stringify(text)}
+      && document.querySelector('#qoIn')?.textContent===${JSON.stringify(text)}`);
+    await check(`!document.querySelector('#qoIn [role=option], #galleryView [data-gallery=card]')`, reason);
+  };
+  await bothSay('Finding Preview files…', '첫 색인 중에는 갤러리와 빠른 열기가 함께 기다린다');
+  initialList = 'failed';
+  notifyFiles();
+  await bothSay('Could not index Preview files', '첫 색인 실패를 두 화면에 알린다');
+  await check(`!document.querySelector('#railAll .rail-all-n')`, '첫 색인 실패를 0건으로 세지 않는다');
+  await send('Input.insertText', { text: 'Screen' });
+  await key('Enter');
+  await check(`document.querySelector('#qoIn').textContent==='Could not index Preview files' && !document.querySelector('#qoSheet').hidden`, '검색 중에도 실패를 표시하고 파일을 열지 않는다');
+  initialList = 'offline';
+  notifyFiles();
+  await bothSay('Could not load the Preview file list', 'HTTP 오류는 색인 실패와 구별한다');
+  await key('Escape');
+  initialList = 'empty';
+  notifyFiles();
+  await bothSay('No Preview files in this app can be opened', '성공한 빈 목록은 두 화면에서 실패를 걷는다');
+  initialList = null;
+  notifyFiles();
+  await until(`document.querySelector('#qoIn [role=option]')`);
+  await key('Escape');
+  await until(`document.querySelector('#qoSheet').hidden`);
   await until(`document.querySelector('#galleryView')?.hidden===false && document.querySelectorAll('#galleryView [data-gallery=card]').length===${files.length}`);
   await check(`document.querySelector('#boardView').hidden && !document.querySelector('#startView')`, '탭 0개면 갤러리가 시작 화면');
   await check(`document.querySelector('#railAll').classList.contains('on') && document.querySelector('#railAll').getAttribute('aria-current')==='page'`, '갤러리에 있는 동안 레일 「모든 Preview」가 고른 줄');
