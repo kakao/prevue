@@ -18,7 +18,7 @@ internal class PreparedOutput(val output: File, val marker: File, val stamp: Str
     }.getOrDefault(false)
 
     companion object {
-        fun read(data: Any?): List<PreparedOutput> = (data as? Map<*, *>).orEmpty().map { (path, value) ->
+        fun read(records: Any?): List<PreparedOutput> = (records as? Map<*, *>).orEmpty().map { (path, value) ->
             val record = value as Map<*, *>
             val inputs = (record["sources"] as Map<*, *>).entries.associate { (file, hash) -> file as String to hash as String }
             PreparedOutput(File(path as String), File(record["marker"] as String), record["stamp"] as String, inputs)
