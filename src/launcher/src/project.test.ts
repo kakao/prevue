@@ -233,6 +233,21 @@ it('uses recorded defaults only before observing variants, and asks if only rele
   }), 2]);
 });
 
+it('checks the output of each Kotlin compilation before reusing a dump after an external build', () => {
+  const jar = write(join(repo, 'library/build/output.jar'));
+  const marker = write(join(repo, 'app/build/META-INF/app.kotlin_module'));
+  for (const path of [jar, marker]) utimesSync(path, 10, 10);
+  const sourceFingerprints = Object.fromEntries([jar, marker].map(path => [path, { marker: path, stamp: '10000000000' }]));
+  const dump = saveDump(':library', 'debug', { sourceFingerprints });
+  stampBuildFiles(dump, repo);
+  expect(dumpWhy(dump)).toBe('');
+  utimesSync(jar, 9, 9);
+  expect(dumpWhy(dump)).toContain('Kotlin outputs changed');
+  utimesSync(jar, 10, 10);
+  rmSync(marker);
+  expect(dumpWhy(dump)).toContain('Kotlin outputs changed');
+});
+
 it('invalidates unreadable, obsolete and cleaned dumps and checks new, deleted and mid-build settings', () => {
   const own = write(join(repo, 'library/build/output.jar'));
   const dump = () => saveDump(':library', 'debug', { projectClassPath: [own, file] });

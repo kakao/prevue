@@ -1,4 +1,7 @@
 import java.util.zip.ZipFile
+import org.gradle.api.internal.GradleInternal
+import org.gradle.internal.hash.DefaultStreamHasher
+import org.gradle.internal.hash.FileHasher
 
 // 대상 저장소에 파일을 추가하지 않고 모듈 클래스패스를 얻기 위해 --init-script로 외부 주입한다.
 // 산출물: prevue.dumps의 대상마다 그 출력 JSON. 렌더러의 RenderEnvironmentBootstrapper 인자와 1:1로 대응한다.
@@ -242,36 +245,48 @@ gradle.projectsEvaluated { stamp("configuredAt") }
 var graph: List<Task> = emptyList()
 val kotlinInputs = sharedMap<java.util.function.Supplier<Map<String, String>>>("prevue.kotlinInputs")
 
-fun fingerprint(file: File): String? = runCatching {
-    java.util.Base64.getEncoder().encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(file.readBytes()))
+fun fingerprint(file: File, cached: FileHasher? = null): String? = runCatching {
+    val bytes = file.readBytes()
+    if (cached != null && cached.hash(file) != DefaultStreamHasher().hash(bytes.inputStream())) return null
+    java.util.Base64.getEncoder().encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(bytes))
 }.getOrNull()
+
+fun destDir(task: Task?): File? = task?.let {
+    runCatching { (kmpCall(it, "getDestinationDirectory") as DirectoryProperty).get().asFile }.getOrNull()
+}
 
 gradle.taskGraph.whenReady {
     graph = allTasks
     stamp("graphTasks", allTasks.size.toLong())
     stamp("graphAt")
-    allTasks.filter { it.name.startsWith("compile") && (it.name.contains("Kotlin") || it.name == "compileAndroidMain") }
-        .groupBy { it.project.projectDir.absolutePath }
-        .forEach { (dir, tasks) ->
-            val task = tasks.singleOrNull() ?: return@forEach
-            val inputs = runCatching { (kmpCall(task, "getSources") as FileCollection).files }.getOrNull() ?: return@forEach
+    val compilers = allTasks.filter { it.name.startsWith("compile") && (it.name.contains("Kotlin") || it.name == "compileAndroidMain") }
+        .mapNotNull { task ->
+            val output = destDir(task) ?: return@mapNotNull null
+            val inputs = runCatching { (kmpCall(task, "getSources") as FileCollection).files }.getOrNull() ?: return@mapNotNull null
             val before = inputs.filter { it.extension == "kt" && it.isFile }.associate { it.canonicalPath to fingerprint(it).orEmpty() }
-            kotlinInputs[dir] = java.util.function.Supplier {
+            val sources = java.util.function.Supplier {
                 val state = task.state
                 if (state.executed && state.failure == null && (!state.skipped || state.upToDate || state.skipMessage == "FROM-CACHE")) before else emptyMap()
             }
-        }
+            kotlinInputs[output.absolutePath] = sources
+            task to sources
+        }.toMap()
+    allTasks.filter { it.name == "jar" || (it.name.startsWith("bundle") && it.name.contains("Jar")) }.forEach { bundle ->
+        val inputs = getDependencies(bundle).mapNotNull(compilers::get).singleOrNull() ?: return@forEach
+        bundle.outputs.files.files.filter { it.extension == "jar" }.forEach { kotlinInputs[it.absolutePath] = inputs }
+    }
 }
 
 fun sourceFingerprints(outputs: List<String>): String {
+    val cached = (gradle as GradleInternal).services.get(FileHasher::class.java)
     val entries = outputs.mapNotNull { output ->
-        val inputs = kotlinInputs[output.substringBeforeLast("/build/")]?.get() ?: return@mapNotNull null
+        val inputs = kotlinInputs[output]?.get() ?: return@mapNotNull null
         val file = File(output)
         val marker = if (file.isDirectory) File(file, "META-INF").listFiles()?.firstOrNull { it.extension == "kotlin_module" }
             else file.takeIf { it.extension == "jar" && it.name != "R.jar" }
         if (marker == null || !marker.isFile || inputs.isEmpty()) return@mapNotNull null
-        val stamp = java.nio.file.Files.getLastModifiedTime(marker.toPath()).toString()
-        val stable = inputs.mapValues { (path, hash) -> if (fingerprint(File(path)) == hash) hash else "" }
+        val stamp = java.nio.file.Files.getLastModifiedTime(marker.toPath()).to(java.util.concurrent.TimeUnit.NANOSECONDS).toString()
+        val stable = inputs.mapValues { (path, hash) -> if (fingerprint(File(path), cached) == hash) hash else "" }
         """"${esc(output)}": {"marker": "${esc(marker.path)}", "stamp": "$stamp", "sources": ${dict(stable)}}"""
     }
     return entries.joinToString(",", "{", "}")
@@ -432,12 +447,6 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
         // 옮겨간 것을 몰라 앱 모듈 프리뷰가 전부 죽었고(0.2.1), ASM 이 통과시킨 R 사본이 진짜 R.jar 를
         // 이겨 첫 렌더가 죽었다(0.4.1). 돌려 놓고 안 물어본 것이 원인이었다.
         // destinationDirectory 는 Gradle 의 AbstractCompile 이 가진 것이라 AGP 타입 없이 읽을 수 있다.
-        fun destDir(t: Task?): File? = t?.let { task ->
-            runCatching {
-                val m = task.javaClass.methods.first { it.name == "getDestinationDirectory" && it.parameterCount == 0 }
-                (m.invoke(task) as DirectoryProperty).get().asFile
-            }.getOrNull()
-        }
         val kotlinOut = destDir(kotlinTask)
         val javacOut = destDir(javacTask)
         val kotlinAsked = kotlinTask == null || kotlinOut != null

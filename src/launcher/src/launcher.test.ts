@@ -375,6 +375,8 @@ it('requires warmup for old module and app dumps even when starting by path', as
   put(classpath, '{"schema":4}');
   put(resourcesFrom, '{"schema":3}');
   expect(await local.run('start', { classpath, resourcesFrom }, '24001')).toMatchObject([{ missing: ['dump'] }, 3]);
+  put(resourcesFrom, JSON.stringify({ schema: 4, sourceFingerprints: { jar: { marker: file, stamp: '1' } } }));
+  expect(await local.run('start', { classpath, resourcesFrom }, '24001')).toMatchObject([{ missing: ['dump'], error: expect.stringContaining('outputs changed') }, 3]);
   expect(local.begin).not.toHaveBeenCalled();
 });
 

@@ -242,6 +242,12 @@ def dump_why(path):
            if (q.startswith(at + "/build/") if at else "/%s/build/" % mod in q)] or d.get("projectClassPath", [])
     if own and not any(os.path.exists(q) for q in own):
         return "the outputs it points to are gone — if you cleaned, run setup again"
+    for record in d.get("sourceFingerprints", {}).values():
+        try:
+            if str(os.stat(record["marker"]).st_mtime_ns) != record["stamp"]:
+                return "Kotlin outputs changed after warmup — take the dump again"
+        except (KeyError, OSError):
+            return "Kotlin outputs are missing — take the dump again"
     changed = build_files_changed(path, d)
     if changed:
         return "build files changed after the dump (%s) — take it again" % ", ".join(changed)

@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import * as bg from './background.ts';
 import { call, type Data, fail, NO_FREE_SEAT, objectOf, read, repoKey, repoRoot, type Result, ResultError, workerArgv } from './common.ts';
 import * as prep from './prepare.ts';
-import { dumpSchema } from './project.ts';
+import { dumpSchema, outputsChanged } from './project.ts';
 import { terminateGroup } from './process.ts';
 import { blockedAt } from './runtime.ts';
 import { hosts, keyOfStatus, serverStatus, startPaths, targetOf } from './seats.ts';
@@ -160,6 +160,9 @@ export class Launcher extends Server {
         fail(`That seat (${port}) has another app's server drawing ${current} — call show with the absolute file path as target`, 3);
       }
     } else {
+      if (outputsChanged(dump) || (resources && outputsChanged(resources))) {
+        return [{ ok: false, missing: ['dump'], error: 'Kotlin outputs changed. Run warmup again to confirm the build inputs.' }, 3];
+      }
       this.requireRuntime();
       if (module && key) {
         const overlay = '/overlay/' + module.replace(/^:+/, '').replaceAll(':', '_') + '"';

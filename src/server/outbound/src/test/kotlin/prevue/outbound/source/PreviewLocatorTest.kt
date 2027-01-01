@@ -43,7 +43,7 @@ class PreviewLocatorTest {
         val source = screensAt("same", System.currentTimeMillis() + 86_400_000)
         val classes = classPath.map(::File).first { File(it, "prevue/fixture/preview/ScreensKt.class").isFile }
         val marker = File(workDir.value, "output.jar").apply { writeText("v1") }
-        val stamp = Files.getLastModifiedTime(marker.toPath()).toString()
+        val stamp = Files.getLastModifiedTime(marker.toPath()).to(java.util.concurrent.TimeUnit.NANOSECONDS).toString()
         val output = PreparedOutput(classes, marker, stamp, mapOf(source.canonicalPath to source.sourceFingerprint()!!))
         val fingerprints = SourceFingerprints(File(workDir.value, "overlay"), listOf(output))
         val multi = MultiPreview(classPath, fingerprints)

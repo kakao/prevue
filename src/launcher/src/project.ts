@@ -205,6 +205,12 @@ function moduleOutputs(data: Data, module: string): string[] {
 
 export const dumpSchema = 4;
 
+export function outputsChanged(dump: Data): boolean {
+  const records: Record<string, Data> = dump.sourceFingerprints ?? {};
+  return Object.values(records).some(({ marker, stamp }) =>
+    !marker || statSync(marker, { throwIfNoEntry: false, bigint: true })?.mtimeNs.toString() !== stamp);
+}
+
 export function dumpWhy(path: string) {
   if (!path || !existsSync(path)) return 'missing';
   let data: Data;
@@ -213,6 +219,7 @@ export function dumpWhy(path: string) {
   const own = moduleOutputs(data, data.project || '');
   const outputs = own.length ? own : data.projectClassPath || [];
   if (outputs.length && !outputs.some(existsSync)) return 'the outputs it points to are gone — if you cleaned, run setup again';
+  if (outputsChanged(data)) return 'Kotlin outputs changed after warmup — take the dump again';
   const changed = changedFiles(path, data);
   return changed.length ? 'build files changed after the dump (' + changed.join(', ') + ') — take it again' : '';
 }

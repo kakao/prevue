@@ -14,7 +14,7 @@ internal fun File.sourceFingerprint(): String? = runCatchingCancellable { finger
 
 internal class PreparedOutput(val output: File, val marker: File, val stamp: String, val sources: Map<String, String>) {
     fun current(): Boolean = runCatchingCancellable {
-        Files.getLastModifiedTime(marker.toPath()).toString() == stamp
+        Files.getLastModifiedTime(marker.toPath()).to(java.util.concurrent.TimeUnit.NANOSECONDS).toString() == stamp
     }.getOrDefault(false)
 
     companion object {
