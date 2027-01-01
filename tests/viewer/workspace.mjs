@@ -164,7 +164,7 @@ try {
   assert(free.f.length > 5 && free.f.every(f => !f.masked) && !free.ring, `머리가 붙지 않은 복귀는 가리지 않음 ${free.f.length}`);
   console.log(`통과 ${++checked}: 묶음 머리가 붙지 않은 복귀는 틀을 가리지 않음`);
   // 붙은 머리 밑에만 걸친 카드는 화면 밖과 같다 — 틀이 머리 밑으로 다 사라지지 않게 페이드와 링
-  // 여백은 묶음 안에 둔다 — 이름표가 그림 위라(D-151) 한 장짜리 묶음은 그림 아래끝에서 끝나 머리도 함께 밀려 올라간다
+  // 여백은 묶음 안에 둔다 — 이름표가 그림 위라 한 장짜리 묶음은 그림 아래끝에서 끝나 머리도 함께 밀려 올라간다
   await evaluate(`(()=>{const sp=document.createElement('div');sp.id='__spacer';sp.style.height='2000px';document.querySelector('[data-part=card][data-i="0"]').closest('[data-part=group]').querySelector('[data-part=body]').append(sp);
     const s=document.querySelector('[data-part=card][data-i="0"] [data-part=stage]');scrollBy(0,s.getBoundingClientRect().bottom-${barH}-20)})()`); await pause(200);
   await check(`(()=>{const r=document.querySelector('[data-part=card][data-i="0"] [data-part=stage]').getBoundingClientRect(),h=document.querySelector('[data-part=card][data-i="0"]').closest('[data-part=group]').querySelector('[data-part=heading]').getBoundingClientRect();return r.bottom>${barH}&&r.bottom<h.bottom})()`, "카드가 붙은 머리 밑에만 걸침");
@@ -204,7 +204,7 @@ try {
   await click("[data-part=card] [data-part=open]"); await pending();
   hold = false;
   await Promise.all(held.splice(0).map(requestId => send("Fetch.failRequest", { requestId, errorReason: "Failed" })));
-  // 기본 언어는 영어이고 ?lang= 으로 바뀐다(D-110) — 문장을 박지 않고 페이지의 phrase 로 읽는다.
+  // 기본 언어는 영어이고 ?lang= 으로 바뀐다 — 문장을 박지 않고 페이지의 phrase 로 읽는다.
   const failed = await evaluate(`import('/js/strings.js').then(m=>m.phrase('workspace.loading.failed'))`);
   assert(failed && failed !== "workspace.loading.failed", `${await evaluate("document.documentElement.lang")} 사전에 workspace.loading.failed 가 없다`);
   await until(`document.querySelector('#workspaceLoadingText').textContent.includes(${JSON.stringify(failed)})`);
@@ -316,7 +316,7 @@ try {
   await until(`__requests.some(p=>p.endsWith('/touch'))`);
   checked++; console.log(`통과 ${checked}: 실패에서 복구하고 원래 크기로 되돌린 뒤 누를 수 있다`);
   await exit();
-  // D-155 — FQN 딥링크도 그 파일 보드 위의 한 장이다. 늘 조작이고 뒤로 버튼이 있으며, esc 가 그 파일 보드의 그 카드 자리로 돌아간다.
+  // FQN 딥링크도 그 파일 보드 위의 한 장이다. 늘 조작이고 뒤로 버튼이 있으며, esc 가 그 파일 보드의 그 카드 자리로 돌아간다.
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
   const boardFile = await evaluate(`__store.st.board.file`);
   await post("/show", { target: "com.example.pearl.feature.pearl.FilterScreenKt.DrinkFilterPreview", index: null, params: {}, by: "test" });
@@ -329,7 +329,7 @@ try {
   await until(`!document.querySelector('#boardView').hidden && __exits>${beforeEsc} && __store.st.screen==='board' && __store.st.board.file.endsWith('/FilterScreen.kt')`);
   await until(`!document.documentElement.classList.contains('vt-workspace') && !document.querySelector('.morph')`);
   await check(`__store.st.board.focus===${linked} && !!document.querySelector('[data-part=card][data-i="${linked}"]')`, "FQN 딥링크에서 esc — 그 파일 보드의 그 카드 자리로");
-  // I 는 보드에서 카드를 열고 한 장에서 닫는다 — 보기 · 조작을 바꾸는 뜻은 없다(D-155 ②).
+  // I 는 보드에서 카드를 열고 한 장에서 닫는다 — 보기 · 조작을 바꾸는 뜻은 없다.
   await post("/show", { target: "com.example.pearl.feature.pearl.FilterScreenKt.DrinkFilterPreview", index: null, params: {}, by: "test" });
   await until(`__store.st.screen==='focus' && __store.st.focus.interactive`);
   await ready();

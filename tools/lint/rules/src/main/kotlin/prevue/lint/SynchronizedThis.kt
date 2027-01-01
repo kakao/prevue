@@ -11,7 +11,7 @@ import org.jetbrains.kotlin.psi.KtPsiUtil
 import org.jetbrains.kotlin.psi.KtThisExpression
 
 class SynchronizedThis(config: Config) :
-    Rule(config, "synchronized(this) 대신 공유 상태를 액터나 StateFlow 스냅숏으로 둔다(D-89)"), RequiresAnalysisApi {
+    Rule(config, "synchronized(this) 대신 공유 상태를 액터나 StateFlow 스냅숏으로 둔다"), RequiresAnalysisApi {
     override fun visitCallExpression(expression: KtCallExpression) {
         super.visitCallExpression(expression)
         val arguments = expression.valueArguments

@@ -109,15 +109,15 @@ style:
     active: true
   UnusedImport:
     active: true
-  # 층 규칙(D-148 · D-150) — 모듈 방향은 Gradle 이 막고, 같은 모듈 안의 방향과 JDK 사용을 여기서 막는다.
+  # 층 규칙 — 모듈 방향은 Gradle 이 막고, 같은 모듈 안의 방향과 JDK 사용을 여기서 막는다.
   ForbiddenImport/core:
     active: true
     includes: ['**/prevue/application/**', '**/prevue/domain/**', '**/prevue/common/**']
     forbiddenImports:
-      - { value: 'java.awt.*', reason: &awt ':core는 AWT · javax 를 모른다 — 그림은 Bitmap 값으로 든다(D-139)' }
+      - { value: 'java.awt.*', reason: &awt ':core는 AWT · javax 를 모른다 — 그림은 Bitmap 값으로 든다' }
       - { value: 'javax.*', reason: *awt }
       - { value: 'java.io.*', reason: ':core는 JDK 파일 입출력을 모른다 — 파일 역할별 값과 포트로' }
-      - { value: 'java.nio.file.*', reason: &nio ':core는 파일 시스템을 모른다 — SourceFileRepository · PreviewRenderer 포트로(D-139)' }
+      - { value: 'java.nio.file.*', reason: &nio ':core는 파일 시스템을 모른다 — SourceFileRepository · PreviewRenderer 포트로' }
       - { value: 'kotlin.io.path.*', reason: *nio }
   ForbiddenImport/domain:
     active: true
@@ -278,7 +278,7 @@ style:
     active: true
     includes: ['**/src/main/**', '**/src/bridge/**']
     methods:
-      - { value: 'kotlinx.coroutines.runBlocking', reason: '스레드를 막고 코루틴을 기다린다 — suspend 로 잇는다. 막는 대기는 서버 입구(PrevueServer)에만 둔다(D-89)' }
+      - { value: 'kotlinx.coroutines.runBlocking', reason: '스레드를 막고 코루틴을 기다린다 — suspend 로 잇는다. 막는 대기는 서버 입구(PrevueServer)에만 둔다' }
 
 potential-bugs:
   active: true

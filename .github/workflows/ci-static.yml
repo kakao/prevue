@@ -34,7 +34,7 @@ jobs:
       - name: Check that both skill sets and CLAUDE.md are generated from source
         run: sh tools/gen-agents.sh --check
 
-      # The version commit syncs the copies (D-123), so only release PRs have them in sync.
+      # The release version commit syncs the notice copies. They may differ on develop.
       - name: Check that the plugin's notice copies match the originals
         if: ${{ github.base_ref == 'main' }}
         run: sh tools/plugin-copies.sh --check

@@ -44,7 +44,7 @@
   --gray-white-10: #ffffff1a;
   --gray-white-15: #ffffff26;
 
-  /* 원시값 — 의미 색. 파랑은 가리키기 · 조작 중에만 쓴다(D-93). */
+  /* 원시값 — 의미 색. 파랑은 가리키기 · 조작 중에만 쓴다. */
   --blue-light-50: #0074e2;
   --blue-light-50-alpha-10: #0074e21a;
   --blue-info-dark: #6d9cfe;
@@ -93,7 +93,7 @@
   --space-48: 48px;
   --space-64: 64px;
 
-  /* 역할 — 색. 이름은 Material 3를 잇는다(D-93). */
+  /* 역할 — 색. 이름은 Material 3를 잇는다. */
   color-scheme: light dark;
   --surface: light-dark(var(--gray-95), var(--gray-10));
   --surface-container: light-dark(var(--gray-100), var(--gray-15));
@@ -122,7 +122,7 @@
   --pick: light-dark(var(--blue-light-50), var(--blue-info-dark));
   --pick-container: light-dark(var(--blue-light-50-alpha-10), var(--blue-dark-75-alpha-24));
   --on-pick: light-dark(var(--gray-100), var(--gray-5));
-  /* 그림 위 표시(D-162) — 구조 테두리 · 손 아래 바탕과 선 · 고른 바탕(그림 위에 손이 있을 때 · 떠났을 때). --pick 하나를 섞는다.
+  /* 그림 위 표시 — 구조 테두리 · 손 아래 바탕과 선 · 고른 바탕(그림 위에 손이 있을 때 · 떠났을 때). --pick 하나를 섞는다.
      그림 색은 앱이 정해 대비 쌍에 넣지 않는다 — 짙은 그림 위에서는 3:1 아래다(고른 2px --pick 박스도 같다, 가리키기 카드 연결 2026-11-09). */
   --pick-outline: color-mix(in srgb, var(--pick) 35%, transparent);
   --pick-hover: color-mix(in srgb, var(--pick) 16%, transparent);
@@ -233,7 +233,7 @@
   --avatar-8: #919191;
   --on-avatar: var(--gray-100);
   /* 레일의 KMP 표식. Kotlin 브랜드 가이드가 로고를 다른 색 · 투명도로 바꾸지 못하게 해서
-     공식 단색판(kotlin_logos.zip, Kotlin Multiplatform/Secondary)의 검정 · 흰색만 쓴다(D-134). */
+     공식 단색판(kotlin_logos.zip, Kotlin Multiplatform/Secondary)의 검정 · 흰색만 쓴다. */
   --art-kmp: light-dark(#000, #fff);
   /* 작업 공간의 기기 몸체. 실제 기기 색이라 라이트 · 다크가 같다. */
   --device-body: #1d1d1f;

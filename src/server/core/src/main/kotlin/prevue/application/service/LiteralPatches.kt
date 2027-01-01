@@ -33,7 +33,7 @@ internal class LiteralPatches(private val monotonic: MonotonicClock, private val
         val plans = LinkedHashMap<SourceId, LiteralPolicy.Plan.Patch>()
         plan(texts, plans)?.let { return it }
         if (plans.isEmpty()) return if (same) Outcome.Same else Outcome.Compile("지금 그림에 실패가 있다 — 같은 내용의 저장은 다시 시도다")
-        if (!patch) return Outcome.Compile("인터랙티브 중이다 — 저장마다 처음부터 그린다(D-11)")
+        if (!patch) return Outcome.Compile("인터랙티브 중이다 — 저장마다 처음부터 그린다")
         patchAll(plans)?.let { return it }
         for ((path, plan) in plans) known[path] = Known(texts.getValue(path)!!, known.getValue(path).owner, plan.sites, epoch)
         val n = plans.values.sumOf { it.values.size }

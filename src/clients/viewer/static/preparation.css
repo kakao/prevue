@@ -12,7 +12,7 @@
   color: var(--on-surface-variant); font: var(--type-label-medium); user-select: none; }
 #preparation .prep-mark svg { width: var(--icon-medium); height: var(--icon-medium); }
 
-/* 그림 시작 — 자라는 골격: 칩 → 중립 한 장 → 형태별 골격과 쉬머 → 그림. 시간 · 모서리 · 간격은 그림 안무다(D-97) */
+/* 그림 시작 — 준비 화면의 칩이 기기 모양으로 자라므로 시간과 모서리, 간격은 그림에 맞춘다 */
 #preparation { --slot-h: min(50vh, 440px); }
 #preparation .prep-stage { position: absolute; left: 0; right: 0; top: max(24px, calc((100vh - var(--slot-h) - 150px) / 2));
   display: flex; flex-direction: column; align-items: center; gap: 32px; transition: translate var(--grow-dur) var(--grow-ease); }
