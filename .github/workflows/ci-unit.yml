@@ -42,7 +42,7 @@ jobs:
         run: sh tools/gen-viewer.sh
 
       - name: MCP, agent client and launcher unit tests
-        run: node --test tests/cli/*.test.mts
+        run: node --test tests/client/*.test.mts
 
       - name: Exercise the development MCP client and capture cleanup
         run: node --test tools/prevue-mcp.test.mjs tools/readme-shots.test.mjs

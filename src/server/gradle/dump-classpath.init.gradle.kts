@@ -95,7 +95,7 @@ fun kmpCompileTaskName(m: KotlinModule?, variant: String): String? =
     kmpAndroidCompilation(m, variant)?.let { runCatching { kmpCall(it, "getCompileKotlinTaskName") as String }.getOrNull() }
 
 // 새 모양 KMP 모듈은 android 확장이 없어 자기 덤프가 없다 — 그 모듈을 담은 앱의 덤프로 그린다. 실패 문구에 그 앱들과
-// debug 계열 변형을 실어 CLI 가 Gradle 을 한 번 더 불러 앱을 뜨게 한다. 앱을 다른 곳에서 알 길이 없는 새 클론의 첫 warmup 이 이 길이다.
+// debug 계열 변형을 실어 실행기가 Gradle 을 한 번 더 불러 앱을 뜨게 한다. 앱을 다른 곳에서 알 길이 없는 새 클론의 첫 warmup 이 이 길이다.
 // 프로젝트 의존을 따라가므로 평가된 프로젝트만 본다 — configure-on-demand 저장소에서는 앱이 평가 전이라 비어 있을 수 있다
 // (의존 쪽만 앞당겨 평가하므로 이 모듈을 쓰는 앱은 평가되지 않는다).
 // 테스트 구성(testImplementation · androidTestImplementation · commonTestImplementation …)만 뺀다 — 플레이버 이름에 든 test(latest)는 남긴다
@@ -340,7 +340,7 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
         val buildDir = p.layout.buildDirectory.get().asFile
 
         // 이 모듈에 실재하는 변형 이름 전부와, 빌드 파일이 isDefault 로 표시한 빌드 타입·플레이버.
-        // clean 한 저장소에서는 intermediates 가 없어 CLI 가 변형을 관찰할 수 없다 — 한 번 뜬 덤프가
+        // clean 한 저장소에서는 intermediates 가 없어 실행기가 변형을 관찰할 수 없다 — 한 번 뜬 덤프가
         // 그 이름들을 적어 두면 다음 모듈부터는 Gradle 없이 Android Studio 와 같은 규칙으로 찍을 수 있다.
         // isDefault 는 AGP DSL 의 속성이고 AGP 판마다 Boolean 이거나 Property 라 리플렉션으로 느슨하게 읽는다.
         val variantsKnown = p.configurations.names
@@ -522,7 +522,7 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
             val projectClassPath = classPath.filter { it.startsWith(repoRoot) }
             val compileClassPath = compileJarsSnapshot?.files.orEmpty().map { it.absolutePath }
             val kmpModuleCompileClassPaths = kmpModules.mapNotNull { (path, key) -> kmpCompileByPath[key]?.let { path to it } }.toMap()
-            // 못 모은 것을 "KMP 모듈이 없다"로 내면 CLI 가 앱 compileClassPath 로 대신 컴파일해 첫 저장이 unresolved reference 로 죽는다
+            // 못 모은 것을 "KMP 모듈이 없다"로 내면 서버가 앱 compileClassPath 로 대신 컴파일해 첫 저장이 unresolved reference 로 죽는다
             resolvedRoot?.orNull?.let { unseenKmpModules(it, variant) }?.takeIf { it.isNotEmpty() }?.let { unseen ->
                 error(
                     "$targetPath reaches KMP modules whose compile classpath wasn't collected: ${unseen.joinToString(", ")}\n" +

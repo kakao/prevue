@@ -167,7 +167,7 @@ class InfraIntegrationTest {
         val session = Files.createDirectory(dir.toPath().resolve("0-${hex(16)}"),
             PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
         val privateFile = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))
-        for (name in listOf("cli", "viewer")) {
+        for (name in listOf("agent", "viewer")) {
             Files.writeString(Files.createFile(session.resolve(name), privateFile), hex(32))
         }
         val builder = ProcessBuilder(args).redirectErrorStream(true).redirectOutput(output)

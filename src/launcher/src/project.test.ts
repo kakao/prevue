@@ -152,7 +152,7 @@ it('restarts only servers for this app and installation, including stale resourc
 });
 
 it('keeps an explicit variant and asks which KMP host to use when ambiguous', () => {
-  const log = read(join(import.meta.dirname, '../../../tests/cli/fixtures/gradle-variant-missing.txt'));
+  const log = read(join(import.meta.dirname, '../../../tests/client/fixtures/gradle-variant-missing.txt'));
   expect(dumpFailure(log, ':library', 'debug', false).retry).toBe('demoDebug');
   expect(dumpFailure(log, ':library', 'debug', true).retry).toBe('');
   const error = '* What went wrong:\n> :library is a KMP module — it is drawn from the dump of the Android app module ' +

@@ -1,7 +1,7 @@
 import { Socket } from 'node:net';
 import { createHmac, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -32,24 +32,78 @@ function publish(port: number, repo = '프로젝트') {
   return folder;
 }
 
-it('keeps CLI and viewer credentials private and consumes a matching Python restart exactly once', () => {
+it('creates only distinct private agent and viewer credentials', () => {
   const folder = publish(9601);
-  const cli = join(folder, 'cli');
   expect(statSync(folder).mode & 0o777).toBe(0o700);
-  expect(statSync(cli).mode & 0o777).toBe(0o600);
-  expect(secret(cli)).not.toBe(secret(join(folder, 'viewer')));
-  rmSync(join(folder, 'viewer'));
-  expect(() => secret(join(folder, 'viewer'))).toThrow(AuthenticationFailed);
+  expect(existsSync(join(folder, 'cli'))).toBe(false);
+  expect(secret(join(folder, 'agent'))).not.toBe(secret(join(folder, 'viewer')));
+  for (const name of ['agent', 'viewer']) {
+    const file = join(folder, name);
+    const info = statSync(file);
+    expect(info.mode & 0o777).toBe(0o600);
+    const uid = vi.spyOn(process, 'getuid').mockReturnValue(info.uid + 1);
+    try {
+      expect(() => secret(file)).toThrow(AuthenticationFailed);
+    } finally {
+      uid.mockRestore();
+    }
+    symlinkSync(file, file + '-link');
+    expect(() => secret(file + '-link')).toThrow(AuthenticationFailed);
+    chmodSync(file, 0o644);
+    expect(() => secret(file)).toThrow(AuthenticationFailed);
+    rmSync(file);
+    expect(() => secret(file)).toThrow(AuthenticationFailed);
+  }
+});
+
+it('migrates only a matching pending legacy session and consumes its restart once', () => {
+  const folder = publish(9601);
+  const agent = join(folder, 'agent');
+  const legacy = join(folder, 'cli');
+  const key = secret(agent);
+  const viewer = secret(join(folder, 'viewer'));
+  renameSync(agent, legacy);
   const previous = String.raw`["checkout", "app", null, "\ud504\ub85c\uc81d\ud2b8"]`;
   expect(readFileSync(join(folder, 'target'), 'utf8')).toBe(previous);
   write(join(folder, 'restart'), 'restart');
   expect(session(directory, '09601', 'different')).not.toBe(folder);
+  expect(existsSync(agent)).toBe(false);
   expect(session(directory, 9601, JSON.stringify(['checkout', 'app', null, '프로젝트']))).toBe(folder);
+  expect(secret(agent)).toBe(key);
+  expect(secret(join(folder, 'viewer'))).toBe(viewer);
+  expect(existsSync(legacy)).toBe(false);
   expect(session(directory, 9601, previous)).not.toBe(folder);
-  symlinkSync(cli, join(folder, 'link'));
-  expect(() => secret(join(folder, 'link'))).toThrow(AuthenticationFailed);
-  chmodSync(cli, 0o644);
-  expect(() => secret(cli)).toThrow(AuthenticationFailed);
+});
+
+it('keeps a restart retryable if recording the new owner fails during migration', () => {
+  const folder = publish(9601);
+  const target = readFileSync(join(folder, 'target'), 'utf8');
+  const owner = join(folder, 'owner');
+  const agent = join(folder, 'agent');
+  const key = secret(agent);
+  const viewer = secret(join(folder, 'viewer'));
+  renameSync(agent, join(folder, 'cli'));
+  write(join(folder, 'restart'), 'restart');
+  rmSync(owner);
+  mkdirSync(owner);
+  expect(() => session(directory, 9601, target)).toThrow();
+  expect(existsSync(join(folder, 'restart'))).toBe(true);
+  rmSync(owner, { recursive: true });
+  expect(session(directory, 9601, target)).toBe(folder);
+  expect(secret(agent)).toBe(key);
+  expect(secret(join(folder, 'viewer'))).toBe(viewer);
+  expect(existsSync(join(folder, 'restart'))).toBe(false);
+});
+
+it('rejects an unsafe legacy key before claiming a restart', () => {
+  const folder = publish(9601);
+  const legacy = join(folder, 'cli');
+  renameSync(join(folder, 'agent'), legacy);
+  chmodSync(legacy, 0o644);
+  write(join(folder, 'restart'), 'restart');
+  expect(() => session(directory, 9601, readFileSync(join(folder, 'target'), 'utf8'))).toThrow(AuthenticationFailed);
+  expect(existsSync(join(folder, 'restart'))).toBe(true);
+  expect(existsSync(join(folder, 'agent'))).toBe(false);
 });
 
 it('only revokes pending restarts in the requested project and preserves a recent respawn', () => {
@@ -115,7 +169,7 @@ async function listener(mode: 'normal' | 'close' | 'forged' | 'unsigned' | 'stre
   if (!address || typeof address === 'string') throw new Error('No listener');
   const port = address.port;
   const folder = publish(port);
-  write(join(folder, 'cli'), key.toString('hex'));
+  write(join(folder, 'agent'), key.toString('hex'));
   return { calls, sockets, port, folder };
 }
 
@@ -132,9 +186,29 @@ it('authenticates the local server and signed JSON response on one connection', 
 it.each(['close', 'forged'] as const)('never sends user data after a %s handshake', async mode => {
   const { port, calls, folder } = await listener(mode);
   expect(await request(directory, port, '/show', 1, 'private')).toEqual(['', '401', 22]);
-  chmodSync(join(folder, 'cli'), 0o644);
+  chmodSync(join(folder, 'agent'), 0o644);
   expect(await request(directory, port, '/show', 1, 'private')).toEqual(['', '401', 22]);
   expect(calls).toEqual(['/server']);
+});
+
+it('never retries an invalid agent file or a rejected signature with a working legacy key', async () => {
+  const { port, calls, folder } = await listener('normal');
+  const agent = join(folder, 'agent');
+  renameSync(agent, join(folder, 'cli'));
+  expect(await request(directory, port, '/status', 1)).toEqual(['', '200', 0]);
+  expect(existsSync(agent)).toBe(false);
+  calls.length = 0;
+  write(agent, randomBytes(32).toString('hex'));
+  expect(await request(directory, port, '/shutdown', 1, '{}')).toEqual(['', '401', 22]);
+  expect(calls).toEqual(['/server']);
+  write(agent, 'invalid');
+  expect(await request(directory, port, '/shutdown', 1, '{}')).toEqual(['', '401', 22]);
+  rmSync(agent);
+  symlinkSync(join(folder, 'missing'), agent);
+  expect(await request(directory, port, '/shutdown', 1, '{}')).toEqual(['', '401', 22]);
+  expect(calls).toEqual(['/server']);
+  write(join(folder, 'restart'), 'restart');
+  expect(() => session(directory, port, readFileSync(join(folder, 'target'), 'utf8'))).toThrow(AuthenticationFailed);
 });
 
 it('refuses an unsigned response', async () => {
