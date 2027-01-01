@@ -151,7 +151,11 @@ class HotReload @Inject internal constructor(
         val batch = modules.compileWithNew(ed, files, texts)
         val seen = batch.seen + save.valuesSeen
         if (!batch.result.ok) return compileFailed(p, batch, seen, save)
-        batch.unresolved?.let { modules.recordUnresolved(ed, it, p, save.by, ws.nowMs()) }
+        batch.unresolved?.let { left ->
+            val state = ws.now
+            val at = if (left.read.keys.all(state.seedFiles::contains)) state.openedAtMs else ws.nowMs()
+            modules.recordUnresolved(ed, left, p, save.by, at)
+        }
         modules.releaseHeld(ed, batch.files)
         engine.codeChanged()
         if (vacateIfPreviewLost(ed, files, seen)) return ReloadResult.NothingShown

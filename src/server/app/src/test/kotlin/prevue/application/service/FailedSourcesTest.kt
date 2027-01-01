@@ -68,6 +68,9 @@ class FailedSourcesTest {
             assertEquals(listOf(other.path), failure.files)
             assertTrue(failure.message!!.text.contains(other.path))
             assertEquals(RenderFact.UNKNOWN, uc.status.boardSnapshot()!!.assessment.overall.fresh)
+            val board = uc.await(fx.file) as WaitResult.BoardDone
+            assertEquals(RenderFact.UNKNOWN, RenderWait.Assessment(board).render.overall.fresh)
+            assertTrue(uc.await(other) is WaitResult.CompileFailed)
         }
         assertEquals(listOf(fx.file, other), fx.compiler.compiled.dropLast(1).last())
         fx.compiler.built = mapOf(":app" to built + 5_000)
@@ -75,6 +78,36 @@ class FailedSourcesTest {
         uc.watch(fx.file)
         assertEquals(listOf(fx.file), fx.compiler.compiled.last())
         assertNull(uc.status.read().stale[StaleReasons.COMPILE])
+    }
+
+    @Test fun `실패한 시드를 하나씩 지우면 남은 파일의 오류만 알리고 마지막 경고를 걷는다`() {
+        val second = fx.previewFile("Second", 1)
+        val uc = opened()
+        val built = System.currentTimeMillis() + 10_000
+        val seeds = listOf(other, second)
+        seeds.forEach { it.setLastModified(built + 1_000) }
+        fx.compiler.built = mapOf(":app" to built)
+        fx.compiler.broken = seeds.toSet()
+        runBlocking { uc.watchers.noteBehindBuild() }
+        touch(fx.file)
+        assertTrue(uc.watch(fx.file) is ReloadResult.Rendered)
+        uc.workspace.awaitBoardFilled()
+
+        fun remove(file: File) {
+            val change = SourceChange(emptyList(), 0, 0, 0, deleted = listOf(file.observedSource()))
+            assertTrue(file.delete())
+            runBlocking { uc.watchers.applySources(change, { error(it) }, { error("삭제만으로 다시 그렸다") }) }
+        }
+
+        remove(other)
+        val remaining = uc.status.read().stale.getValue(StaleReasons.COMPILE)
+        assertEquals(listOf(second.path), remaining.files)
+        assertTrue(remaining.message!!.text.contains(second.path))
+        assertTrue(uc.await(second) is WaitResult.CompileFailed)
+        remove(second)
+        assertNull(uc.status.read().stale[StaleReasons.COMPILE])
+        assertTrue(uc.workspace.now.failedSources.isEmpty())
+        assertTrue(uc.await(fx.file) is WaitResult.BoardDone)
     }
 
     @Test fun `고쳐 저장한 파일의 옛 실패로 답하지 않고 새 컴파일을 기다린다`() {

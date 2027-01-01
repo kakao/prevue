@@ -77,7 +77,7 @@ internal class StaleCallers(
         if (left.isEmpty()) return done(ed, rest, seen, second)
         val paths = left.map { it.location }
         val failure = c.copy(files = paths, sourceIds = left)
-        val error = c.messages.lineSequence().first { FreshnessPolicy.blamed(paths, it).isNotEmpty() }
+        val error = FreshnessPolicy.firstError(paths, c.messages) ?: c.messages
         ed.markFailed(left, StaleReasons.compileFailed(ws.nowInstant(), paths, error, c.hint))
         return done(ed, rest, seen, second, Unresolved(left.associateWith { seen[it] ?: 0L }, failure))
     }

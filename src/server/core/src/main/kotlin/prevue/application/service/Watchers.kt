@@ -28,7 +28,11 @@ class Watchers @Inject internal constructor(
 ) {
     suspend fun applySources(change: SourceChange, log: suspend (String) -> Unit, reloaded: suspend (ReloadResult) -> Unit) {
         guarded("새 파일을 적지 못했다", { System.err.println("[prevue] $it") }) {
-            note(change.created.map { it.id }, removedSources(change))
+            val removed = removedSources(change)
+            if (removed.isNotEmpty() && change.created.isEmpty() && change.files.isEmpty()) {
+                ws.exclusive { ed -> ed.resolveSources(removed.filter(ws.now.seedFiles::contains)) }
+            }
+            note(change.created.map { it.id }, removed)
             if (sourceFiles.update(change.created, change.deleted)) ws.emit(WorkspaceEvent.ProjectFilesChanged)
         }
         guarded("watch", log) {
