@@ -91,6 +91,23 @@ class ResourcePatchesTest {
         assertTrue(waited is WaitResult.BoardDone && waited.complete, "$waited")
     }
 
+    @Test fun `야간 링크를 옮긴 뒤 기존 원본의 저장은 기본 구성에만 속한다`() {
+        val file = fx.valuesFile(xml("title" to "A"))
+        val night = File(fx.resRoot, "values-night").toPath()
+        Files.createSymbolicLink(night, file.parentFile.toPath())
+        val repo = fx.graph().sourceFiles
+        assertEquals(2, repo.resources(file.path).size)
+        val moved = File(fx.root, "shared/night").apply { mkdirs() }
+        val other = File(moved, file.name).apply { writeText(xml("title" to "B")) }
+        Files.delete(night)
+        Files.createSymbolicLink(night, moved.toPath())
+        val base = repo.resources(file.path, file.observedSource().id).single()
+        val dark = repo.resources(other.path).single()
+        assertEquals("values", base.id.folder)
+        assertEquals("values-night", dark.id.folder)
+        assertEquals(setOf(base, dark), repo.valueFiles().toSet())
+    }
+
     @Test fun `시작할 때 읽지 못한 파일은 기억한 수에서 뺀다`() {
         fx.valuesFile(xml("title" to "A"))
         fx.valuesFile(xml("done" to "Done"), name = "lost.xml")

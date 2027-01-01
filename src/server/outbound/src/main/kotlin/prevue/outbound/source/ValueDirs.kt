@@ -13,8 +13,7 @@ internal class ValueDirs(graph: ModuleGraph) {
         root.listFiles { folder -> folder.isDirectory && folder.name.startsWith("values") }.orEmpty().sortedBy { it.name }
     }
 
-    private val byTarget = folders().groupBy { it.canonicalFile }
-    val watched: List<File> get() = byTarget.keys.toList()
+    val watched: List<File> get() = folders().map { it.canonicalFile }.distinct()
 
     fun files(): List<ResourceFile> = folders().flatMap { dir ->
         dir.listFiles { it.isFile && it.isXml() }.orEmpty().sortedBy { it.name }.map { resource(it, null) }
@@ -24,7 +23,7 @@ internal class ValueDirs(graph: ModuleGraph) {
         val file = File(path).absoluteFile
         if (!file.isXml()) return emptyList()
         val parent = file.parentFile.canonicalFile
-        val dirs = byTarget[parent] ?: folders().filter { it.canonicalFile == parent }
+        val dirs = folders().filter { it.canonicalFile == parent }
         return dirs.map { resource(File(it, file.name), observed) }.distinctBy { it.id }
     }
 
