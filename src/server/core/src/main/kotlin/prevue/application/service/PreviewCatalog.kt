@@ -106,17 +106,21 @@ class PreviewCatalog @Inject internal constructor(
     }
 
     internal suspend fun recordOpened(file: SourceFile, previews: List<PreviewSpec>) {
+        fun listed(): Boolean {
+            val names = catalog.value.byFile[file.id]?.fqns
+            return previews.all { names?.get(it.functionName) == it.fqn }
+        }
+        if (listed()) return
         val changed = writer.withLock {
-            val listed = catalog.value.byFile[file.id]?.fqns
-            if (previews.all { listed?.get(it.functionName) == it.fqn }) return
-            runCatchingCancellable { scan(file) }
+            if (listed()) return
+            runCatchingCancellable { scan(file, opened = true) }
                 .getOrElse { failure -> System.err.println("[prevue] ${file.name}의 프리뷰 목록을 갱신하지 못했다: $failure"); false }
         }
         if (changed) ws.emit(WorkspaceEvent.PreviewFilesChanged)
     }
 
-    private fun scan(file: SourceFile): Boolean =
-        put(file.id, if (file.kotlin && file.hosted) read(file) else null)
+    private fun scan(file: SourceFile, opened: Boolean = false): Boolean =
+        put(file.id, if (file.kotlin && file.hosted) read(file, opened) else null)
 
     private fun put(c: SourceId, entry: Entry?): Boolean {
         val current = catalog.value
@@ -127,10 +131,11 @@ class PreviewCatalog @Inject internal constructor(
         return current.ready && (old == null || !old.sameListing(entry))
     }
 
-    private fun read(f: SourceFile): Entry? {
+    private fun read(f: SourceFile, opened: Boolean): Entry? {
         val mtime = sources.modifiedAt(f.id) ?: return null
         val text = sources.read(f.id) ?: return null
-        val fqns = if (text.contains("Preview")) previewFunctions(f) else emptyMap()
+        val known = opened || !catalog.value.byFile[f.id]?.fqns.isNullOrEmpty()
+        val fqns = if (known || text.contains("Preview")) previewFunctions(f) else emptyMap()
         if (fqns.isEmpty() && !text.contains("Composable")) return null
         val outline = previews.outline(text, fqns.keys)
         if (fqns.isEmpty() && outline.composables.isEmpty() && outline.innerComposables.isEmpty()) return null

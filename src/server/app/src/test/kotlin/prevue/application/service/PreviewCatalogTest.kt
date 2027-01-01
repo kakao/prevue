@@ -50,7 +50,11 @@ class PreviewCatalogTest {
         assertEquals(":app", files.single().file.module)
     }
 
-    @Test fun `열면서 컴파일한 새 파일의 멀티프리뷰를 같은 서버에서 함수 이름으로 다시 연다`() = runBlocking {
+    @Test fun `열면서 컴파일한 새 파일의 멀티프리뷰를 같은 서버에서 함수 이름으로 다시 연다`() = openVariants("VariantPreview")
+
+    @Test fun `다른 파일에 선언한 멀티프리뷰를 쓰고 Preview 글자가 없어도 열면서 확인한 함수가 남는다`() = openVariants("Card")
+
+    private fun openVariants(function: String) = runBlocking {
         val file = File(fx.srcRoot, "demo/Variants.kt")
         val source = file.observedSource()
         val repository = SourcePreviewRepository(fx.spec.classPath)
@@ -59,23 +63,28 @@ class PreviewCatalogTest {
                 if (id != source.id) return repository.inFile(id)
                 if (fx.compiler.compiled.none { file in it }) return emptyList()
                 return listOf("Day", "Night").mapIndexed { index, name ->
-                    PreviewSpec("demo.VariantsKt.VariantPreview", name, emptyMap(), id, index)
+                    PreviewSpec("demo.VariantsKt.$function", name, emptyMap(), id, index)
                 }
             }
         })
         graph.watchers.indexPreviewFiles()
-        file.writeText("package demo\n@ThemeVariants @Composable fun VariantPreview() {}")
+        file.writeText("package demo\n@ThemeVariants @Composable fun $function() {}")
         graph.watchers.applySources(SourceChange(emptyList(), 0, 0, 0, created = listOf(source)), { error(it) }, {})
         assertFalse(graph.catalog.list()!!.any { it.file.id == source.id })
         graph.workspace.events.filter { it == WorkspaceEvent.PreviewFilesChanged }.test {
             graph.tabs.openPreview(file.path, null, emptyMap(), "test")
             assertEquals(2, graph.workspace.now.board!!.cards.size)
-            graph.tabs.openPreview("VariantPreview", 1, emptyMap(), "test")
+            graph.tabs.openPreview(function, 1, emptyMap(), "test")
             assertEquals("Night", graph.workspace.now.board!!.focusCard.spec.previewId)
-            assertEquals(listOf("VariantPreview"), graph.catalog.list()!!.single { it.file.id == source.id }.functions)
             awaitItem()
+            graph.watchers.indexPreviewFiles(SourceChange(listOf(source), 0, 0, 0))
+            assertEquals(listOf(function), graph.catalog.list()!!.single { it.file.id == source.id }.functions)
             graph.tabs.openPreview(file.path, null, emptyMap(), "test")
             expectNoEvents()
+            check(file.delete())
+            graph.watchers.indexPreviewFiles(SourceChange(emptyList(), 0, 0, 0, deleted = listOf(source)))
+            awaitItem()
+            assertFalse(graph.catalog.list()!!.any { it.file.id == source.id })
         }
     }
 
