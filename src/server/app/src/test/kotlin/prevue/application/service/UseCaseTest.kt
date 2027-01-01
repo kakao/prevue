@@ -1077,7 +1077,7 @@ class UseCaseTest {
             assertTrue(result is ExternalResult.Redrawn && result.result.ok)
             uc.boards.awaitFills()
             assertTrue(ws.now.stale.isEmpty())
-            assertEquals("moved.CardsKt.First", ws.now.current?.fqn)
+            assertEquals("moved.CardsKt.First", ws.now.board!!.focusCard.spec.fqn)
             assertEquals(4, ws.now.board!!.cards.size)
             assertTrue(ws.now.board!!.cards.all { it.result?.ok == true })
         }
