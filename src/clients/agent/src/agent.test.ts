@@ -8,7 +8,7 @@ import { bindLauncher, runAgent, type AgentLauncher, type AgentInput, type Comma
 
 const root = join(import.meta.dirname, '../../../..');
 const examples = join(root, 'src/server/app/src/test/contract');
-const cli = join(root, 'tests/cli');
+const clientTests = join(root, 'tests/client');
 const options: Options = { cwd: root, env: {} };
 const target = { port: '9001', key: 'repo' };
 const inputs: { [C in Command]: AgentInput<C> } = {
@@ -108,7 +108,7 @@ it('matches existing golden outputs for drawing and waiting', async () => {
     const runtime = launcher();
     runtime.checkedRequest.mockResolvedValue(wire(fixture(name)));
     const { code, data } = await runAgent(command, inputs[command], () => runtime, options);
-    const golden = JSON.parse(readFileSync(join(cli, 'golden', scenario + '.json'), 'utf8').replaceAll('<port>', '9001'));
+    const golden = JSON.parse(readFileSync(join(clientTests, 'golden', scenario + '.json'), 'utf8').replaceAll('<port>', '9001'));
     expect({ exit: code, stdout: data }, scenario).toEqual(golden);
   }
 });
@@ -126,7 +126,7 @@ it('matches the shared outcome table including the response header, follow-up an
       expect(Object.keys(response.body).slice(0, 3)).toEqual(contract.answer.head);
       runtime.checkedRequest.mockResolvedValue(wire(response));
     } else {
-      const data = JSON.parse(readFileSync(join(cli, 'outcomes', input + '.json'), 'utf8'));
+      const data = JSON.parse(readFileSync(join(clientTests, 'outcomes', input + '.json'), 'utf8'));
       const reply = { code: Number(exit), data };
       if (command === 'show') {
         runtime.needsStart.mockResolvedValue(true);
@@ -146,7 +146,7 @@ it('matches the shared outcome table including the response header, follow-up an
       expect(cards.map(card => card.changed)).toEqual(changed.split(',').map(value => value === 'true'));
     }
     if (side === 'launcher') {
-      expect(data).toMatchObject(JSON.parse(readFileSync(join(cli, 'outcomes', input + '.json'), 'utf8')));
+      expect(data).toMatchObject(JSON.parse(readFileSync(join(clientTests, 'outcomes', input + '.json'), 'utf8')));
       if (command === 'show') expect(data).toMatchObject({ rendered: null, fresh: null });
     }
   }
