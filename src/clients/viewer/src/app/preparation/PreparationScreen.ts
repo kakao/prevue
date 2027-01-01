@@ -159,6 +159,7 @@ export function prepareViewer(viewer: HTMLElement, signal: AbortSignal): Prepara
       if (!request.file && s.header.repo && s.screen === 'empty') { dispose(); return; }
       if (s.screen === 'focus' && s.focus?.imageUrl && !s.busy) { dispose(); return; }
       if (!s.board) return;
+      if (!s.board.groups.length && s.stale.length) { dispose(); return; }
       scene.setPhase('render');
       const model = center(s, false);
       if (model?.card.widthDp && model.card.heightDp && !ready) scene.fit({ width: model.card.widthDp, height: model.card.heightDp, unit: 'dp' });

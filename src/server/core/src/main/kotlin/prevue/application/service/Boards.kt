@@ -48,6 +48,7 @@ class Boards @Inject internal constructor(
 
     internal fun fill(by: String, since: Long? = null) {
         val board = ws.now.board ?: return
+        if (board.needsGradleBuild) return
         val t0 = monotonic.nowNs()
         filling.update { it + 1 }
         scope.launch {
@@ -183,7 +184,7 @@ class Boards @Inject internal constructor(
     }
 
     private fun boardWith(index: Int): Board {
-        val board = ws.now.board.orBlocked(Blocker.NoBoard)
+        val board = ws.now.board?.takeUnless { it.needsGradleBuild }.orBlocked(Blocker.NoBoard)
         require(index in board.cards.indices) { "카드 $index 없음 — ${board.cards.size}장" }
         return board
     }

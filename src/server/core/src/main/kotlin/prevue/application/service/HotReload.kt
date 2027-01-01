@@ -9,6 +9,9 @@ import prevue.domain.model.WatchedId
 import prevue.domain.model.Phrase
 import prevue.domain.model.PreviewSpec
 import prevue.domain.model.ReloadResult
+import prevue.domain.model.OpenResult
+import prevue.domain.model.ShowResult
+import prevue.domain.model.phrase
 import prevue.domain.model.SaveTiming
 import prevue.domain.policy.StaleReasons
 import prevue.domain.model.CompileResult
@@ -204,16 +207,30 @@ class HotReload @Inject internal constructor(
         val f = tab.file
         if (tabs.vacancy(f) != null) return ReloadResult.NothingShown
         val shown = tabs.activateOrVacant(ed, tab.file.id, by, change?.mtimeMs ?: ws.nowMs())
-        if (shown != null) unresolved?.let { modules.recordUnresolved(ed, it, shown.shot.out.preview, by, ws.now.openedAtMs) }
-        return shown?.let(ReloadResult::Rendered) ?: ReloadResult.NothingShown
+        return when (shown) {
+            null -> ReloadResult.NothingShown
+            is OpenResult.Held -> needsBuild(tab.file.id)
+            is ShowResult -> {
+                unresolved?.let { modules.recordUnresolved(ed, it, shown.shot.out.preview, by, ws.now.openedAtMs) }
+                ReloadResult.Rendered(shown)
+            }
+        }
     }
+
+    private fun needsBuild(id: SourceId): ReloadResult.NeedsGradleBuild =
+        ReloadResult.NeedsGradleBuild(listOf(id.location), phrase("stale.expectActual"), ws.now.stale)
 
     private suspend fun render(
         p: PreviewSpec, c: CompileResult?, files: List<SourceId>, seen: Map<WatchedId, Long>, save: Save, repair: Boolean,
     ): ReloadResult {
         val ed = save.ed
-        ed.updateBoard { it.advance() }
+        val board = ws.now.board
         ed.markHiddenTabsStale()
+        if (board != null && board.needsGradleBuild && board.file.id !in files) {
+            ed.markCompiled(seen)
+            return needsBuild(board.file.id)
+        }
+        ed.updateBoard { it.advance() }
         ed.markCompiled(seen)
         val draw = LiveShot.SaveDraw(c, save.t, { out -> if (repair) modules.repair(ed, out, p, files) else out }) {
             it.copy(

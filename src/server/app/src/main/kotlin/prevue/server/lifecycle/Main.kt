@@ -134,7 +134,9 @@ private fun PrevueServer.respawnLater(
 private fun PrevueServer.drawFirst(graph: PrevueGraph, log: (String) -> Unit): Job =
     scope.launch(CoroutineName("prevue-initial-preview")) {
         try {
-            val output = graph.entryPoints.drawFirstShow(ManagementFactory.getRuntimeMXBean().startTime).shot.out
+            val first = graph.entryPoints.drawFirstShow(ManagementFactory.getRuntimeMXBean().startTime)
+            if (first !is prevue.domain.model.ShowResult) return@launch
+            val output = first.shot.out
             val cardCount = graph.status.board()?.cards?.size
             log("show ${output.preview.previewId}: ok=${output.ok} task=${output.taskMs}ms render=${output.renderMs}ms" +
                 (cardCount?.let { " board=${it}장" } ?: "") + " ${output.failure ?: ""} ${output.image ?: output.message?.text}")

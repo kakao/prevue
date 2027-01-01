@@ -290,6 +290,7 @@ class FakeCompiler(val overlayDir: File) : Compiler {
     @Volatile var built: Map<String, Long> = emptyMap()
     override suspend fun builtAt(module: String) = built[module]
     @Volatile var unbuilt: Set<String> = emptySet()
+    override suspend fun hasGradleClass(module: String, fqcn: String) = fqcn !in unbuilt
     override suspend fun hasClass(module: String, fqcn: String) = fqcn !in unbuilt || fqcn in overlay
     override val warm = true
 }

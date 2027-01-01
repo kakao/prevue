@@ -71,7 +71,6 @@ try {
     await key('Enter'); await done();
   }
 
-  // 실제 PNG 응답을 막아 디코드 전에는 완료 화면이 나올 수 없게 한다.
   let hold = true, held = [];
   on('Fetch.requestPaused', ({ requestId, request }) => {
     if (hold && request.postData?.includes('.png?')) held.push(requestId);
@@ -160,12 +159,21 @@ try {
   await done();
   await check(settled, '모션 줄이기 착지 뒤 카드가 모두 불투명');
 
-  // 실제 상태를 SSE 입구에 넣어 마지막 정상 이미지와 대기 안내를 함께 확인한다.
   await evaluate(`(async()=>{window.real=await fetch('/viewer/state').then(r=>r.json());window.beforeImage=document.querySelector('[data-part=card] [data-part=stage] img').src;__inject({...real,version:real.version+1000,busy:true,buildPending:true,stale:[]})})()`);
   await check(`!document.querySelector('#buildNotice').hidden && document.querySelector('[data-part=card] [data-part=stage] img').src===beforeImage && getComputedStyle(document.querySelector('[data-part=card] [data-part=stage] img')).opacity==='1' && getComputedStyle(document.querySelector('[data-part=card] [data-part=stage] img')).filter==='none'`, '외부 빌드 대기는 정상 PNG를 선명하게 유지하고 작은 안내 표시');
   await evaluate(`__inject({...real,version:real.version+1001})`);
   await check(`document.querySelector('#buildNotice').hidden`, '복구 상태를 받으면 대기 안내 해제');
   await send('Emulation.setEmulatedMedia', { features: [] });
+  hold = true;
+  await navigate();
+  await until(`!!window.__boot && document.querySelector('#preparation')?.dataset.phase==='render'`);
+  await evaluate(`(async()=>{const current=await fetch('/viewer/state').then(r=>r.json());__inject({...current,version:current.version+1000,
+    board:{...current.board,groups:[]},busy:false,stale:[{head:'Gradle',why:['Platform.kt']}]})})()`);
+  await done();
+  await check(`!document.querySelector('#viewer>main').inert && document.querySelector('#staleBar[data-open]')?.textContent.includes('Platform.kt')
+    && !document.querySelector('[data-part=card]')`, '클래스가 없는 보드는 첫 그림을 기다리지 않고 빌드 안내만 표시');
+  hold = false;
+  await Promise.all(held.splice(0).map(requestId => send('Fetch.continueRequest', { requestId })));
   hold = true;
   await navigate();
   await until(`document.querySelector('#preparation')?.dataset.phase==='render'`);

@@ -81,4 +81,24 @@ class ShowAnswerTest {
         assertEquals(listOf(false, "Failed"), listOf(answer["ok"], answer["outcome"]))
         assertFalse("cards" in answer)
     }
+
+    @Test fun `클래스 없는 actual 파일을 처음 열거나 기다리면 실패나 그림 없이 빌드 필요로 답한다`() {
+        fx.file.appendText("actual fun platform() = 1\n")
+        fx.compiler.unbuilt = setOf("demo.CardsKt")
+        val served = fx.served()
+        served.graph.firstShow.expect(fx.file.path, null)
+        runBlocking { served.graph.firstShow.draw(0) }
+        val show = post(served.port, "/show", mapOf("target" to fx.file.path))
+        val wait = post(served.port, "/wait", mapOf("files" to listOf(fx.file.path), "timeout" to 1))
+        for (answer in listOf(show, wait)) {
+            assertEquals("BoardDone", answer["outcome"])
+            assertEquals("1", answer["exitCode"].toString())
+            assertEquals(setOf("expect-actual"), (answer["stale"] as Map<*, *>).keys)
+            assertTrue(answer["rendered"] == null && answer["fresh"] == null)
+            val cards = answer["cards"] as List<*>
+            assertEquals(2, cards.size)
+            assertTrue(cards.all { it is Map<*, *> && "failure" !in it && "image" !in it })
+        }
+        assertTrue(fx.renderer.shown.isEmpty())
+    }
 }

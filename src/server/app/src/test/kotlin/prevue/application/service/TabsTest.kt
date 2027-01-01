@@ -631,6 +631,27 @@ class TabsTest {
         assertFalse(StaleReasons.EXPECT_ACTUAL in ws.now.stale, "열며 붙잡은 파일을 다른 경로 모양의 저장이 풀지 못했다")
     }
 
+    @Test fun `새 공통 파일은 데우지 않고 다른 새 파일만 컴파일하며 선언을 지우면 그린다`() {
+        val file = fx.previewFile("Platform").apply { appendText("actual fun platform() = 1\n") }
+        val seed = fx.previewFile("Other")
+        fx.compiler.built = mapOf(":app" to minOf(seed.lastModified(), file.lastModified()) - 60_000)
+        fx.compiler.unbuilt = setOf("demo.PlatformKt")
+        ws.noteCreated(listOf(file.observedSource().id, seed.observedSource().id), emptyList())
+        runBlocking { uc.tabs.openPreview("demo.PlatformKt.Platform0", null, emptyMap(), "test") }
+        assertEquals(listOf(listOf(seed)), fx.compiler.compiled.toList())
+        assertTrue(fx.renderer.asides.isEmpty() && fx.renderer.shown.isEmpty())
+        assertEquals(setOf(StaleReasons.EXPECT_ACTUAL), ws.now.stale.keys)
+        assertFalse(ws.now.interactive)
+        assertNull(ws.now.work)
+
+        file.writeText(file.readText().replace("actual fun", "fun"))
+        val result = runBlocking { uc.hotReload.applySave(listOf(file.path), "test") }
+        assertTrue(result is ReloadResult.Rendered && result.result.ok)
+        ws.awaitBoardFilled()
+        assertFalse(ws.now.board!!.needsGradleBuild)
+        assertTrue(ws.now.stale.isEmpty())
+    }
+
     @Test fun `최신 expect actual 파일을 열 때는 빌드 뒤에 바뀐 소스만 컴파일하고 붙잡지 않는다`() {
         val file = java.io.File(fx.srcRoot, "demo/Platform.kt").apply {
             parentFile.mkdirs()

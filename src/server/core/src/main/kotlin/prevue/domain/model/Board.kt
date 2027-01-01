@@ -6,11 +6,12 @@ data class Board(
     val focus: Int,
     val gen: Int = 0,
     val epoch: BoardEpoch = BoardEpoch(),
+    val needsGradleBuild: Boolean = false,
 ) {
     val round: BoardRound get() = BoardRound(epoch, gen)
     val focusCard: Card get() = cards[focus]
 
-    fun advance(): Board = copy(gen = gen + 1)
+    fun advance(): Board = copy(gen = gen + 1, needsGradleBuild = false)
 
     fun focusOn(index: Int): Board = copy(focus = index)
 
@@ -39,7 +40,7 @@ data class Board(
 
     internal fun cardViews(): List<CardView> = cards.mapIndexed { index, card -> card.view(index, gen) }
 
-    fun view(): BoardView = BoardView(file, focus, gen, cardViews(), cards.map { it.spec })
+    fun view(): BoardView = BoardView(file, focus, gen, cardViews(), cards.map { it.spec }, needsGradleBuild)
 
     private fun withCard(index: Int, edit: (Card) -> Card): Board = copy(cards = cards.toMutableList().also { it[index] = edit(it[index]) })
 

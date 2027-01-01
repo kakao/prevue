@@ -179,6 +179,11 @@ internal class HotCompiler(
 
     private val ownOutputs = HashMap<String, List<File>>()
 
+    override suspend fun hasGradleClass(module: String, fqcn: String): Boolean = withContext(confined) {
+        asked++
+        inOwnOutputs(module, fqcn.replace('.', '/') + ".class")
+    }
+
     override suspend fun hasClass(module: String, fqcn: String): Boolean = withContext(confined) {
         asked++
         val entry = fqcn.replace('.', '/') + ".class"

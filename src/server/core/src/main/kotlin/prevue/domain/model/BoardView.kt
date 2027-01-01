@@ -1,6 +1,9 @@
 package prevue.domain.model
 
-data class BoardView(val file: SourceFile, val focus: Int, val gen: Int, val cards: List<CardView>, val previews: List<PreviewSpec>)
+data class BoardView(
+    val file: SourceFile, val focus: Int, val gen: Int, val cards: List<CardView>, val previews: List<PreviewSpec>,
+    val needsGradleBuild: Boolean = false,
+)
 
 data class CardView(
     val index: Int,

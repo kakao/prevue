@@ -233,7 +233,7 @@
   "stale.classPending.remedy": "빌드 결과가 바뀌면 자동으로 다시 그려요. 빌드가 끝나도 그대로라면 에이전트에게 {file}을 다시 컴파일해 달라고 요청하세요.",
   "stale.compile": "컴파일이 실패해서 지금 보는 그림은 이 저장 전의 것이에요",
   "stale.compile.remedy": "소스를 고쳐 다시 저장하세요",
-  "stale.expectActual": "이 파일에는 expect/actual 선언이 있어 Gradle 빌드로만 컴파일돼요. 지금 보는 그림은 이 저장 전의 것이에요",
+  "stale.expectActual": "이 파일에는 expect/actual 선언이 있어 Gradle 빌드로만 컴파일돼요. 그림이 보인다면 저장 전 모습이에요",
   "stale.expectActual.remedy": "Gradle로 앱을 빌드하세요. 빌드 산출물이 바뀌면 자동으로 다시 그려요",
   "stale.filePlaceholder": "이 화면의 소스 파일",
   "stale.head": "{what}",

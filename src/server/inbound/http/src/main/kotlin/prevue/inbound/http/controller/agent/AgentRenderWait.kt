@@ -6,6 +6,7 @@ import prevue.application.service.RenderWait.BoardWait
 import prevue.application.service.Tabs
 import prevue.application.service.WorkspaceStatus
 import prevue.domain.model.ShowResult
+import prevue.domain.model.OpenResult
 import prevue.inbound.http.controller.agent.command.Show
 import prevue.inbound.http.controller.agent.command.WAIT_SECONDS
 import prevue.inbound.http.controller.agent.command.Wait
@@ -26,13 +27,17 @@ internal class AgentRenderWait(
         val params = body.given(Show.params).orEmpty()
         val shown = (if (params.isEmpty()) firstShow.take(target, index) else null)
             ?: tabs.openPreview(target, index, params, body.requester())
-        return when (val board = renderWait.awaitBoard(timeoutMs(body.given(Show.timeout)))) {
-            BoardWait.Immediate -> shown.reply()
-            is BoardWait.Waited -> board.result.reply(moved(shown), body.given(Show.detail) == true)
+        val detail = body.given(Show.detail) == true
+        return when (shown) {
+            is OpenResult.Held -> shown.board.reply(moved(shown), detail)
+            is ShowResult -> when (val board = renderWait.awaitBoard(timeoutMs(body.given(Show.timeout)))) {
+                BoardWait.Immediate -> shown.reply()
+                is BoardWait.Waited -> board.result.reply(moved(shown), detail)
+            }
         }
     }
 
-    private fun moved(shown: ShowResult): Map<String, Any?> =
+    private fun moved(shown: OpenResult): Map<String, Any?> =
         mapOf("tab" to (shown.tab?.name?.lowercase() ?: activeFile())) + (shown.closedTab?.let { mapOf("closedTab" to it) } ?: emptyMap())
 
     private fun activeFile() = status.activeTab()?.file?.id?.location

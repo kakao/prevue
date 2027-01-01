@@ -44,7 +44,7 @@ class AwaitPolicy(private val wanted: Set<SourceId>, val timeoutMs: Long) {
     private fun drawn(state: WorkspaceState, waitedMs: Long): Decision {
         val board = state.board ?: return Decision.Answer(WaitResult.Single(state.lastResult, waitedMs))
         val asidesEnded = state.asidesEnded()
-        if (!board.hasAllResults && !asidesEnded) return Decision.Pending
+        if (!board.needsGradleBuild && !board.hasAllResults && !asidesEnded) return Decision.Pending
         return Decision.Answer(WaitResult.BoardDone(board, waitedMs, state.stale, state.interactive, asidesEnded))
     }
 

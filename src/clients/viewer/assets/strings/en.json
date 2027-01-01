@@ -234,7 +234,7 @@
   "stale.classPending.remedy": "The preview refreshes when the build outputs change. If it is still waiting after the build finishes, ask your agent to recompile {file}.",
   "stale.compile": "The compile failed, so the image you see is from before this save",
   "stale.compile.remedy": "Fix the source and save again",
-  "stale.expectActual": "This file has expect/actual declarations, which only a Gradle build can compile. The image you see is from before this save",
+  "stale.expectActual": "This file has expect/actual declarations, which only a Gradle build can compile. Any image shown predates this save",
   "stale.expectActual.remedy": "Build the app with Gradle. It redraws on its own when the build outputs change",
   "stale.filePlaceholder": "the preview source file",
   "stale.head": "{what}",

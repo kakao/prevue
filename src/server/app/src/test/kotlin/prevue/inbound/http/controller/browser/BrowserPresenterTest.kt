@@ -432,4 +432,18 @@ class BrowserPresenterTest {
         awaitValue({ now().let { state -> "상태: busy=${state.busy} note=${state.boardNote} timing=${state.timing}" } }, timeoutMs) { now().takeIf(ok) }
 
     private fun awaitIndex() = awaitUntil("색인이 서기") { uc.catalog.sourceIndex() != null }
+
+    @Test fun `산출물 없는 공통 파일은 화면에 빌드 안내만 남기고 그림을 기다리지 않는다`() {
+        opened()
+        val shared = fx.previewFile("Platform").apply { appendText("expect fun platform(): String\n") }
+        fx.compiler.unbuilt = setOf("demo.PlatformKt")
+        runBlocking { uc.tabs.openFile(shared.observedSource().id, null, "viewer") }
+        val state = now()
+        assertEquals(shared.canonicalPath, state.board?.file)
+        assertTrue(state.board!!.groups.isEmpty())
+        assertEquals(1, state.stale.size)
+        assertFalse(state.busy)
+        assertNull(state.boardNote)
+        assertNull(state.error)
+    }
 }

@@ -68,7 +68,13 @@ class ExternalBuilds @Inject internal constructor(
         engine.buildChanged()
         val owner = preview.file?.let(sources::source)?.module ?: ws.graph.home
         val className = preview.fqn.substringBeforeLast('.')
-        if (!compiler.hasClass(owner, className))
+        val held = ws.now.board?.takeIf { it.needsGradleBuild }
+        if (held != null && held.cards.any { !compiler.hasGradleClass(owner, it.spec.fqn.substringBeforeLast('.')) }) {
+            ed.markStale(StaleReasons.BUILD, null)
+            ed.markHiddenTabsStale()
+            return ExternalResult.Noted(ws.now.stale)
+        }
+        if (held == null && !compiler.hasClass(owner, className))
             return pending(ed, change, preview, phrase("stale.classMissing", "class" to className))
         val r = live.show(ed, preview, "gradle", LiveShot.Draw(deferMissing = true, newRound = true))
         if (r.shot.out.failure == FailureKind.NOT_FOUND)
