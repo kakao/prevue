@@ -26,7 +26,6 @@ import com.example.pearl.core.model.Drink
 import com.example.pearl.core.model.menu
 import com.example.pearl.core.ui.DrinkCard
 
-// 이름으로 거른다 — 픽스처에서 TextField가 있는 유일한 화면이다(글자 넣기 · type)
 @Composable
 fun SearchScreen(
     modifier: Modifier = Modifier,

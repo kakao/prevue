@@ -1,7 +1,7 @@
 package prevue.server
 
 import prevue.server.fake.observedSource
-import prevue.infrastructure.bindings.SystemClocks
+import prevue.outbound.bindings.SystemClocks
 import java.io.File
 import java.nio.file.Files
 import javax.imageio.ImageIO
@@ -10,15 +10,15 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIf
-import prevue.application.domain.model.CardOverride
-import prevue.application.domain.model.EdgeToEdge
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.ScreenSize
+import prevue.domain.model.CardOverride
+import prevue.domain.model.EdgeToEdge
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.ScreenSize
 import prevue.server.fake.realDispatchers
-import prevue.infrastructure.json.Json
-import prevue.infrastructure.render.ApkManifest
-import prevue.infrastructure.render.RenderEngine
-import prevue.infrastructure.render.ViewInfoJson
+import prevue.json.Json
+import prevue.outbound.render.ApkManifest
+import prevue.outbound.render.RenderEngine
+import prevue.outbound.render.ViewInfoJson
 
 @EnabledIf("prevue.server.InsetsIntegrationTest#available")
 internal class StaleBoundsIntegrationTest {

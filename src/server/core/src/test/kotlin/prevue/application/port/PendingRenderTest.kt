@@ -10,9 +10,9 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.RenderArtifact
-import prevue.application.domain.model.RenderOutput
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.RenderArtifact
+import prevue.domain.model.RenderOutput
 
 class PendingRenderTest {
     private val drawn = RenderOutput(

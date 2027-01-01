@@ -1,9 +1,13 @@
 {
   "status": 200,
   "schema": {
+    "actionSucceeded": "boolean",
     "by": "string",
     "exitCode": "number",
+    "fresh": "null",
+    "inputSent": "boolean",
     "ok": "boolean",
+    "rendered": "null",
     "settled": "boolean",
     "type": "string",
     "x": "number",
@@ -12,10 +16,14 @@
   "example": {
     "ok": true,
     "exitCode": 0,
+    "rendered": null,
+    "fresh": null,
+    "inputSent": true,
+    "actionSucceeded": true,
     "type": "tap",
     "x": 10,
     "y": 10,
-    "by": "viewer",
+    "by": "agent",
     "settled": false
   }
 }

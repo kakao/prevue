@@ -1,0 +1,323 @@
+{
+  "signedPath": "/viewer/request",
+  "inputFailure": {
+    "status": 400,
+    "fields": ["ok","error"]
+  },
+  "routes": [
+    {
+      "name": "project_files",
+      "method": "GET",
+      "path": "/project-files.json",
+      "reply": "project_files",
+      "completion": "snapshot"
+    },
+    {
+      "name": "preview_files",
+      "method": "GET",
+      "path": "/preview-files.json",
+      "reply": "preview_files",
+      "completion": "snapshot"
+    },
+    {
+      "name": "card",
+      "method": "GET",
+      "path": "/gallery/card",
+      "query": {
+        "file": {
+          "type": "string"
+        }
+      },
+      "reply": "card",
+      "completion": "result"
+    },
+    {
+      "name": "open",
+      "method": "POST",
+      "path": "/viewer/open",
+      "body": {
+        "file": {
+          "type": "string"
+        },
+        "fn": {
+          "type": "string",
+          "optional": true
+        }
+      },
+      "reply": "open",
+      "completion": "validated"
+    },
+    {
+      "name": "app",
+      "method": "GET",
+      "path": "/app.json",
+      "reply": "app",
+      "completion": "snapshot"
+    },
+    {
+      "name": "state",
+      "method": "GET",
+      "path": "/viewer/state",
+      "reply": "state",
+      "completion": "snapshot"
+    },
+    {
+      "name": "reveal",
+      "method": "POST",
+      "path": "/viewer/reveal",
+      "reply": "reveal",
+      "completion": "result"
+    },
+    {
+      "name": "focus",
+      "method": "POST",
+      "path": "/viewer/focus",
+      "body": {
+        "index": {
+          "type": "number"
+        }
+      },
+      "reply": "accepted",
+      "completion": "accepted"
+    },
+    {
+      "name": "exit",
+      "method": "POST",
+      "path": "/viewer/exit",
+      "reply": "accepted",
+      "completion": "accepted"
+    },
+    {
+      "name": "tab",
+      "method": "POST",
+      "path": "/viewer/tab",
+      "body": {
+        "key": {
+          "type": "string"
+        }
+      },
+      "reply": "accepted",
+      "completion": "accepted"
+    },
+    {
+      "name": "close",
+      "method": "POST",
+      "path": "/viewer/close",
+      "body": {
+        "key": {
+          "type": "string"
+        }
+      },
+      "reply": "accepted",
+      "completion": "accepted"
+    },
+    {
+      "name": "cancel",
+      "method": "POST",
+      "path": "/viewer/cancel",
+      "reply": "accepted",
+      "completion": "accepted"
+    },
+    {
+      "name": "point",
+      "method": "POST",
+      "path": "/viewer/point",
+      "body": {
+        "fileName": {
+          "type": "string"
+        },
+        "line": {
+          "type": "number"
+        },
+        "node": {
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        "chain": {
+          "type": "string[]",
+          "optional": true
+        },
+        "userChain": {
+          "type": "string[]",
+          "optional": true
+        },
+        "bounds": {
+          "type": "number[]",
+          "optional": true
+        },
+        "previewId": {
+          "type": "string",
+          "optional": true
+        },
+        "origin": {
+          "type": "string",
+          "optional": true
+        }
+      },
+      "reply": "point",
+      "completion": "result"
+    },
+    {
+      "name": "choose",
+      "method": "POST",
+      "path": "/viewer/choose",
+      "body": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "reply": "point",
+      "completion": "result"
+    },
+    {
+      "name": "catchup",
+      "method": "POST",
+      "path": "/viewer/catchup",
+      "reply": "catchup",
+      "completion": "result"
+    },
+    {
+      "name": "touch",
+      "method": "POST",
+      "path": "/viewer/touch",
+      "body": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "type": {
+          "type": "string",
+          "optional": true,
+          "choices": ["tap","press","drag","release","long"]
+        }
+      },
+      "reply": "accepted",
+      "completion": "accepted"
+    },
+    {
+      "name": "wheel",
+      "method": "POST",
+      "path": "/viewer/wheel",
+      "body": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "dx": {
+          "type": "number"
+        },
+        "dy": {
+          "type": "number"
+        }
+      },
+      "reply": "accepted",
+      "completion": "accepted"
+    },
+    {
+      "name": "resize",
+      "method": "POST",
+      "path": "/viewer/resize",
+      "body": {
+        "size": {
+          "type": "string",
+          "optional": true
+        },
+        "device": {
+          "type": "string",
+          "optional": true
+        },
+        "folded": {
+          "type": "boolean",
+          "optional": true
+        },
+        "orientation": {
+          "type": "string",
+          "optional": true,
+          "choices": ["portrait","landscape-left","landscape-right"]
+        }
+      },
+      "variants": [
+        {
+          "required": "size",
+          "optional": []
+        },
+        {
+          "required": "device",
+          "optional": ["folded","orientation"]
+        }
+      ],
+      "reply": "accepted",
+      "completion": "accepted"
+    },
+    {
+      "name": "system_ui",
+      "method": "POST",
+      "path": "/viewer/systemUi",
+      "body": {
+        "systemUi": {
+          "type": "string",
+          "choices": ["annotated","on","off"]
+        }
+      },
+      "reply": "accepted",
+      "completion": "accepted"
+    },
+    {
+      "name": "events",
+      "method": "GET",
+      "path": "/events",
+      "reply": "events",
+      "completion": "subscription"
+    },
+    {
+      "name": "stream",
+      "method": "GET",
+      "path": "/stream",
+      "query": {
+        "v": {
+          "type": "string",
+          "optional": true
+        }
+      },
+      "reply": "frames",
+      "completion": "subscription"
+    },
+    {
+      "name": "viewport",
+      "method": "POST",
+      "path": "/stream/viewport",
+      "body": {
+        "width": {
+          "type": "number",
+          "optional": true,
+          "nullable": true
+        },
+        "viewer": {
+          "type": "string",
+          "optional": true
+        }
+      },
+      "reply": "accepted",
+      "completion": "accepted"
+    },
+    {
+      "name": "icon",
+      "method": "GET",
+      "path": "/app-icon.png",
+      "reply": "png",
+      "completion": "result"
+    },
+    {
+      "name": "shot",
+      "method": "GET",
+      "path": "/gallery/shot/{id}.png",
+      "reply": "png",
+      "completion": "result"
+    }
+  ]
+}

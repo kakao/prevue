@@ -1,0 +1,34 @@
+Prevue renders Compose @Preview in a browser and redraws on save. Call the prevue MCP tools with JSON arguments.
+For a tool's inputs and results, call help with {"topic":"show"} or another tool name. For recovery use {"topic":"failures"}.
+
+Examples
+  {"tool":"show","arguments":{"target":"/repo/src/Example.kt","lang":"en"}}
+  {"tool":"wait","arguments":{"files":["/repo/src/Example.kt"]}}
+  {"tool":"open","arguments":{"project":"/repo","lang":"en"}}
+
+Use absolute paths. Pass project (the repository folder) for calls that need a repository but have no file, including a target given by function name.
+Pass the person's language as lang on show and open. Only open can reopen an unauthenticated viewer tab. Never request or share tokens.
+
+Results
+  ok         whether the request got what it asked for. A request for an image needs one that was drawn and is current. exitCode follows it.
+  rendered   whether the image was drawn: true, false when drawing failed, null when it wasn't tried or can't be told.
+  fresh      whether that image shows the latest save: true, false when it is from before the save, null when it can't be told or there is no image.
+             On a board, one false makes the whole false, and otherwise one null makes it null. Each card has its own rendered and fresh.
+  exitCode   0 ok, 1 failure, timeout or an image that isn't known to be current, 2 invalid input or choice needed, 3 unavailable or not ready.
+  outcome    BoardDone, Single, CompileFailed, TimedOut, Done, Failed, NeedsApproval, NeedsChoice, Blocked,
+             NeedsEscalation, NoServer, Pending, Skipped, Started or Preparing. It says how the work ended — Done can come with an old image, so judge by ok.
+  tell       Relay to the person and stop. If access is denied, stop.
+  nextCall   Ask the person first when ask is present. If choose is present, fill that argument with their pick from options.
+             Call tool with arguments unchanged otherwise. Follow thenCall after nextCall.
+  stale      Why images may predate a change. Each reason has a remedy and may have a remedyCall with tool and arguments.
+             Check the cause before acting. Recheck after one recovery step, as other causes may have cleared.
+  authenticationFailed   The local server could not be verified. Stop and report the error. See help with topic "failures".
+
+Viewing
+{view}
+
+The same screen as the person
+{live}
+
+Preparation and the server
+{server}

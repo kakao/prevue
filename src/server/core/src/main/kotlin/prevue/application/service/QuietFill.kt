@@ -1,7 +1,7 @@
 package prevue.application.service
 
-import prevue.application.lang.MonotonicClock
-import prevue.application.lang.runCatchingCancellable
+import prevue.common.MonotonicClock
+import prevue.common.runCatchingCancellable
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.Named
@@ -16,16 +16,15 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import prevue.application.domain.model.AsideRound
-import prevue.application.domain.model.ScreenSize
-import prevue.application.domain.model.Shot
-import prevue.application.domain.model.WorkspaceState
-import prevue.application.domain.model.phrase
+import prevue.domain.model.AsideRound
+import prevue.domain.model.ScreenSize
+import prevue.domain.model.Shot
+import prevue.domain.model.WorkspaceState
+import prevue.domain.model.phrase
 import prevue.application.port.PendingRender
 
 @SingleIn(AppScope::class)
-@Inject
-class QuietFill(
+class QuietFill @Inject internal constructor(
     private val monotonic: MonotonicClock,
     private val ws: Workspace,
     private val engine: Engine,

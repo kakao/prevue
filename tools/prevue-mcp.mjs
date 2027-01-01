@@ -1,8 +1,9 @@
+import { execute } from './dev_client.mts';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-const launcher = fileURLToPath(new URL('../src/clients/mcp/bin/prevue-mcp', import.meta.url));
+const launcher = fileURLToPath(new URL('../src/mcp/bin/prevue-mcp', import.meta.url));
 
 export async function prevue(name, args) {
   const started = Date.now();
@@ -38,24 +39,6 @@ export async function prevue(name, args) {
 export async function previewCards(name, args) {
   if (!['show', 'wait', 'board'].includes(name)) throw new Error(name);
   const started = Date.now();
-  const code = [
-    'import json, sys',
-    'from dev_client import checkout',
-    'answer = checkout(sys.argv[1], json.load(sys.stdin))',
-    'print(json.dumps(answer._asdict(), ensure_ascii=False))',
-  ].join('\n');
-  const child = spawn('python3', ['-c', code, name], { cwd: import.meta.dirname, timeout: 360_000, stdio: ['pipe', 'pipe', 'inherit'] });
-  const out = await new Promise((resolve, reject) => {
-    let data = '';
-    child.on('error', reject);
-    child.stdin.on('error', reject);
-    child.stdout.setEncoding('utf8').on('data', chunk => { data += chunk; });
-    child.on('close', (status, signal) => {
-      if (status === 0) resolve(data);
-      else reject(new Error(name + ' SDK failed: ' + (signal ?? status)));
-    });
-    child.stdin.end(JSON.stringify(args));
-  });
-  const answer = JSON.parse(out);
-  return { json: answer.data, code: answer.code, text: answer.text || answer.log || out, ms: Date.now() - started };
+  const answer = await execute(name, args, { signal: AbortSignal.timeout(360_000) });
+  return { json: answer.data, code: answer.code, text: answer.text || answer.log || JSON.stringify(answer), ms: Date.now() - started };
 }

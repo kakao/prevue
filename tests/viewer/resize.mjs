@@ -71,20 +71,21 @@ try {
   await until(`!!document.querySelector('#shot') && !!window.__errors`);
   await evaluate(`import('/js/store.js').then(m=>window.__store=m.store)`);
   await until(`!!__store.st`);
+  await evaluate("window.__stage = document.querySelector('#stage'); window.__parent = __stage.parentElement; void 0");
   await post("/viewer/focus", { index: 0 });
   await untilOperable(until, `document.querySelector('#shot').naturalWidth > 0`);
-  await check(`!document.querySelector('#resizeScene').hidden`, "인터랙티브에서 피커 표시");
+  await check(`!document.querySelector('#resizeScene').hidden && document.querySelector('#stage')===__stage && __stage.parentElement===__parent`, "인터랙티브에서 무대와 부모를 유지하고 피커 표시");
   await post("/viewer/resize", { size: "original" });
   await untilOperable(until, `!__store.st.focus.size`);
   // 기기 독의 폭 상한 — 독의 조작 버튼이 아이콘만이라 가장 넓은 독(펼친 접는 기기, 영어)이 인셋 영역 보기 칸까지 522px 안팎이다(1000 창 실측). 버튼에 글자가 돌아오면 넘는다.
   const DOCK_MAX = 536;
   const dockAt = `(()=>{const p=document.querySelector('#panel'),t=p.getBoundingClientRect(),w=document.documentElement.clientWidth,b=document.querySelector('#back').getBoundingClientRect(),r=document.querySelector('#barR').getBoundingClientRect(),low=document.body.classList.contains('panel-low');return t.left>=0 && t.right<=w && t.height<48 && (low ? t.top>=48 && t.bottom<=104 : t.top>=0 && t.bottom<=48 && t.left>=b.right && t.right<=r.left) && document.elementFromPoint(t.left+t.width/2,t.top+t.height/2)?.closest('#panel') && [...p.children].every(c=>{const q=c.getBoundingClientRect();return !q.width||getComputedStyle(c).position==='fixed'||(q.left>=t.left&&q.right<=t.right)})})()`;
-  const zoomAt = `(()=>{const z=document.querySelector('#zoomCtl'),q=z.getBoundingClientRect(),w=document.documentElement.clientWidth;return !document.querySelector('#panel').contains(z) && w-q.right>=8 && w-q.right<=16 && innerHeight-q.bottom>=8 && innerHeight-q.bottom<=16 && q.height<=40 && document.elementFromPoint(q.left+q.width/2,q.top+q.height/2)?.closest('#zoomCtl')})()`;
+  const zoomAt = `(()=>{const z=document.querySelector('#zoomCtl'),q=z.getBoundingClientRect(),w=document.documentElement.clientWidth;return !document.querySelector('#panel').contains(z) && w-q.right>=8 && w-q.right<=16 && innerHeight-q.bottom>=8 && innerHeight-q.bottom<=16 && q.height<=40 && !!document.elementFromPoint(q.left+q.width/2,q.top+q.height/2)?.closest('#zoomCtl')})()`;
   const panelAt = `(()=>{const f=document.querySelector('#pnFold'),d=f.getBoundingClientRect(),p=document.querySelector('#panel'),t=p.getBoundingClientRect(),b=document.querySelector('#back').getBoundingClientRect(),s=document.querySelector('#stage').getBoundingClientRect(),w=document.documentElement.clientWidth;return Math.abs(d.left-8)<=1 && Math.abs(d.top-8)<=1 && Math.abs(d.width-200)<=1 && Math.abs(innerHeight-d.bottom-8)<=1 && b.left>=d.left && b.right<=d.right && b.top>=d.top && b.bottom<=d.top+48 && s.left>=d.right && Math.abs((t.left+t.right)/2-(d.right+w)/2)<=1 && t.top>=0 && t.bottom<=48 && t.bottom<=s.top && t.left>=d.right && document.elementFromPoint(t.left+t.width/2,t.top+t.height/2)?.closest('#panel') && [...p.children].every(c=>{const r=c.getBoundingClientRect();return c===f||!r.width||(r.left>=t.left&&r.right<=t.right&&r.top>=t.top&&r.bottom<=t.bottom)})})()`;
   const dockClear = `(()=>{const d=document.querySelector('#panel').getBoundingClientRect(),z=document.querySelector('#zoomCtl').getBoundingClientRect(),s=document.querySelector('#stage').getBoundingClientRect();return d.bottom<=s.top && (s.right+12<=z.left||s.bottom+12<=z.top)})()`;
   await check(`${dockAt} && ${zoomAt} && !document.querySelector('#pnSum').hidden && document.querySelector('#devCtl').hidden && !document.querySelector('#pnSl').hidden && [...document.querySelectorAll('#pnSl [data-jump]')].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.jump).join()==='original' && ${dockClear}`, "독은 머리 줄 · 확대는 오른쪽 아래 캡슐 · @Preview 는 슬라이더와 점프 버튼이 있고 @Preview 만 눌림 · 둘 다 그림을 가리지 않는다");
   await check(`document.querySelector('#bar').getBoundingClientRect().bottom+40>document.querySelector('#focusView').getBoundingClientRect().top`, "캡슐 줄 밑에 다른 줄이 없다");
-  await check(`document.querySelector('#pnSum .nm').textContent==='@Preview' && [...document.querySelectorAll('#pnPick .pn-sec:first-child .pn-it')].map(b=>b.dataset.sel).join()==='original,size' && document.querySelector('#pnPick [data-sel="original"]').getAttribute('aria-checked')==='true' && document.querySelector('#pnSum').getAttribute('aria-expanded')==='false' && document.querySelector('#pnBody').inert && getComputedStyle(document.querySelector('#pnBody')).visibility==='hidden'`, "@Preview 면 메뉴 버튼은 @Preview · 메뉴 첫 구역은 @Preview 와 Size 두 줄 · @Preview 선택 · 메뉴는 닫혀 있다");
+  await check(`document.querySelector('#pnSum [data-part="name"]').textContent==='@Preview' && [...document.querySelectorAll('#pnPick [data-part="sizes"] [data-sel]')].map(b=>b.dataset.sel).join()==='original,size' && document.querySelector('#pnPick [data-sel="original"]').getAttribute('aria-checked')==='true' && document.querySelector('#pnSum').getAttribute('aria-expanded')==='false' && document.querySelector('#pnBody').inert && getComputedStyle(document.querySelector('#pnBody')).visibility==='hidden'`, "@Preview 면 메뉴 버튼은 @Preview · 메뉴 첫 구역은 @Preview 와 Size 두 줄 · @Preview 선택 · 메뉴는 닫혀 있다");
   await openMenu();
   await check(`document.querySelector('#pnSum').getAttribute('aria-expanded')==='true' && document.querySelector('#pnBody').getBoundingClientRect().top>=document.querySelector('#pnSum').getBoundingClientRect().bottom && document.querySelector('#pnBody').getBoundingClientRect().bottom<=innerHeight`, "메뉴는 독 아래로 창 안에 열린다");
   const alpha = c => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return 0; const p = m[1].split(/[ ,/]+/).filter(Boolean); return p.length > 3 ? +p[3] : 1; };
@@ -102,7 +103,7 @@ try {
   };
   const near = (a, b) => Math.abs(a - b) < 0.01;
   {
-    const on = `#pnPick .pn-it[aria-checked="true"]`, off = `#pnPick .pn-it[aria-checked="false"]`;
+    const on = `#pnPick [data-sel][aria-checked="true"]`, off = `#pnPick [data-sel][aria-checked="false"]`;
     const onHover = await hoverAt(on), offHover = await hoverAt(off);
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }); await settled(on, false);
     const rest = await shadeOf(on), restAlpha = rest.a;
@@ -130,7 +131,7 @@ try {
     console.log(`통과 ${++checked}: 고른 칸은 라디오 점으로 보이고 두 칸 모두 호버에 반응한다(호버 ${onHover.a.toFixed(3)})`);
   }
   // 기기 묶음은 제품 라인(label 첫 단어)이고, 칸 이름은 그 묶음 이름을 되풀이하지 않는다 — 전체 이름은 툴팁이다.
-  await check(`(()=>{let g=null,ok=true;const seen=new Set();for(const el of document.querySelectorAll('#pnPick .pn-sec:last-child :is(.pn-g,.pn-it)')){if(el.matches('.pn-g')){g=el.textContent;ok&&=!seen.has(g);seen.add(g)}else ok&&=!!g&&el.dataset.tip.startsWith(g+' ')&&!el.querySelector('.nm').textContent.startsWith(g)}return ok&&[...seen].join()==='Galaxy,Pixel,iPhone'})()`, "기기 메뉴는 Galaxy · Pixel · iPhone 묶음 · 칸 이름에 묶음 이름이 없다");
+  await check(`(()=>{let g=null,ok=true;const seen=new Set();for(const el of document.querySelectorAll('#pnPick [data-part="devices"] :is([data-part="family"],[data-sel])')){if(el.matches('[data-part="family"]')){g=el.textContent;ok&&=!seen.has(g);seen.add(g)}else ok&&=!!g&&el.dataset.tip.startsWith(g+' ')&&!el.querySelector('[data-part="name"]').textContent.startsWith(g)}return ok&&[...seen].join()==='Galaxy,Pixel,iPhone'})()`, "기기 메뉴는 Galaxy · Pixel · iPhone 묶음 · 칸 이름에 묶음 이름이 없다");
   await evaluate(`window.__signals={busy:0,liveOff:0};new MutationObserver(()=>{if(document.querySelector('#bar').classList.contains('busy'))__signals.busy++;if(!document.querySelector('#stage').classList.contains('live'))__signals.liveOff++}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['class','data-state']})`);
   await evaluate(`window.__widths=[];window.__recordWidths=true;function record(){if(!__recordWidths)return;__widths.push(document.querySelector('#stage').offsetWidth);requestAnimationFrame(record)}requestAnimationFrame(record)`);
   await jump("360x800");
@@ -140,11 +141,11 @@ try {
   await check(`document.querySelector('#zoomPct').textContent===Math.round(document.querySelector('#stage').getBoundingClientRect().width/360*100)+'%'`, "배율 숫자는 그린 크기(1dp당 px)와 같다");
   await check(`__signals.busy===0 && __signals.liveOff===0`, "크기 변경 중 진행 표시와 LIVE 깜박임 없음");
   const sizeLabel = await t("panel.size");
-  await check(`JSON.stringify(__store.st.focus.size)==='{"kind":"dp","key":"360x800","widthDp":360,"heightDp":800}' && [...document.querySelectorAll('#pnSl [data-jump]:not([data-jump="original"])')].every(b=>!b.hasAttribute('aria-pressed')) && document.querySelector('#pnSl [data-jump="original"]').getAttribute('aria-pressed')==='false' && document.querySelector('#pnSum .nm').textContent===${JSON.stringify(sizeLabel)} && document.querySelector('#devCtl').hidden && !document.querySelector('#pnSl').hidden`, "360×800 을 누르면 그 크기 · 크기 버튼은 눌림 없는 일반 버튼 · 슬라이더 그대로");
+  await check(`JSON.stringify(__store.st.focus.size)==='{"kind":"dp","key":"360x800","widthDp":360,"heightDp":800}' && [...document.querySelectorAll('#pnSl [data-jump]:not([data-jump="original"])')].every(b=>!b.hasAttribute('aria-pressed')) && document.querySelector('#pnSl [data-jump="original"]').getAttribute('aria-pressed')==='false' && document.querySelector('#pnSum [data-part="name"]').textContent===${JSON.stringify(sizeLabel)} && document.querySelector('#devCtl').hidden && !document.querySelector('#pnSl').hidden`, "360×800 을 누르면 그 크기 · 크기 버튼은 눌림 없는 일반 버튼 · 슬라이더 그대로");
   await evaluate(`window.__toOriginal={hidden:0,blur:0};window.__toOriginalRec=true;(function f(){if(!__toOriginalRec)return;if(document.querySelector('#stage').classList.contains('resize-hidden'))__toOriginal.hidden++;for(const e of document.querySelectorAll('#resizeScene .ly'))if(Number(e.style.opacity)>0){const m=/blur\\(([\\d.]+)px/.exec(e.style.filter);if(m)__toOriginal.blur=Math.max(__toOriginal.blur,Number(m[1]))}requestAnimationFrame(f)})()`);
   await click(`#pnSl [data-jump="original"]`);
   await until(`__store.st.focus.size?.kind==='dp' && __store.st.focus.size.key!=='360x800'`); await settledRuler(); await pause(300);
-  await check(`(__toOriginalRec=false,__toOriginal.hidden===0 && __toOriginal.blur<1) && __store.st.focus.size.key===Math.round(Number(document.querySelector('#rlW').value))+'x'+Math.round(Number(document.querySelector('#rlH').value)) && [...document.querySelectorAll('#pnSl [data-jump]')].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.jump).join()==='original' && document.querySelector('#pnSum .nm').textContent==='@Preview' && document.querySelector('#pnPick [data-sel="original"]').getAttribute('aria-checked')==='true'`, "dp 에서 @Preview 를 누르면 원본 치수 dp 로 세션을 유지해 흐림 없이 바뀌고 @Preview 와 메뉴 선택 · 요약 버튼이 @Preview 다");
+  await check(`(__toOriginalRec=false,__toOriginal.hidden===0 && __toOriginal.blur<1) && __store.st.focus.size.key===Math.round(Number(document.querySelector('#rlW').value))+'x'+Math.round(Number(document.querySelector('#rlH').value)) && [...document.querySelectorAll('#pnSl [data-jump]')].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.jump).join()==='original' && document.querySelector('#pnSum [data-part="name"]').textContent==='@Preview' && document.querySelector('#pnPick [data-sel="original"]').getAttribute('aria-checked')==='true'`, "dp 에서 @Preview 를 누르면 원본 치수 dp 로 세션을 유지해 흐림 없이 바뀌고 @Preview 와 메뉴 선택 · 요약 버튼이 @Preview 다");
   await jump("360x800");
   const [sysUiLabel, sysUiOn, sysUiOff] = await Promise.all([t("systemUi.label"), t("systemUi.on"), t("systemUi.off")]);
   const [sysUiTipOn, sysUiTipOff] = await Promise.all([t("systemUi.now", { value: sysUiOn }), t("systemUi.now", { value: sysUiOff })]);
@@ -177,11 +178,11 @@ try {
   await evaluate(`window.__devOriginal={blur:0};window.__devOriginalRec=true;(function f(){if(!__devOriginalRec)return;for(const e of document.querySelectorAll('#resizeScene .ly'))if(Number(e.style.opacity)>0){const m=/blur\\(([\\d.]+)px/.exec(e.style.filter);if(m)__devOriginal.blur=Math.max(__devOriginal.blur,Number(m[1]))}requestAnimationFrame(f)})()`);
   await choose("original");
   await untilOperable(until, `(__store.st.focus.size?.key??'original')==='original'`);
-  await check(`(__devOriginalRec=false,__devOriginal.blur<=8) && !__store.st.focus.size && document.querySelector('#pnSum .nm').textContent==='@Preview' && document.querySelector('#pnPick [data-sel="original"]').getAttribute('aria-checked')==='true'`, "기기에서 메뉴의 @Preview 를 누르면 dp 를 거치지 않고 원래 크기로 곧장 가며 미리 그린 원본 그림으로 바꿔 흐림이 8px 를 넘지 않는다");
+  await check(`(__devOriginalRec=false,__devOriginal.blur<=8) && !__store.st.focus.size && document.querySelector('#pnSum [data-part="name"]').textContent==='@Preview' && document.querySelector('#pnPick [data-sel="original"]').getAttribute('aria-checked')==='true'`, "기기에서 메뉴의 @Preview 를 누르면 dp 를 거치지 않고 원래 크기로 곧장 가며 미리 그린 원본 그림으로 바꿔 흐림이 8px 를 넘지 않는다");
   await pick("fold8", "device==='fold8'");
   await choose("size");
   await untilOperable(until, `__store.st.focus.size?.key==='933x704'`);
-  await check(`__store.st.focus.size?.kind==='dp' && document.querySelector('#pnPick [aria-checked="true"]')?.dataset.sel==='size' && document.querySelector('#pnSum .nm').textContent===${JSON.stringify(sizeLabel)} && !document.querySelector('#pnSl').hidden`, "기기에서 메뉴의 Size 칸을 누르면 기존처럼 기기 치수 dp 로 넘어간다");
+  await check(`__store.st.focus.size?.kind==='dp' && document.querySelector('#pnPick [aria-checked="true"]')?.dataset.sel==='size' && document.querySelector('#pnSum [data-part="name"]').textContent===${JSON.stringify(sizeLabel)} && !document.querySelector('#pnSl').hidden`, "기기에서 메뉴의 Size 칸을 누르면 기존처럼 기기 치수 dp 로 넘어간다");
   await pick("fold8", "device==='fold8'");
   await until(`__store.st.focus.postures.filter(p=>p.size.device==='fold8').length===5`);
   await check(`document.querySelector('#ruler').classList.contains('device') && !document.querySelector('#rlW').readOnly && document.querySelector('#pnPick [data-sel="fold8"]').dataset.tip==='Galaxy Z Fold8 · 933×704'`, "기기 치수도 누를 수 있고 기기 칸 툴팁은 전체 이름 · 치수");
@@ -194,14 +195,19 @@ try {
   await check(`!('choice' in __store.st.focus.deviceInsets) && !('applied' in __store.st.focus.deviceInsets) && !('supported' in __store.st.focus.deviceInsets) && __store.st.focus.deviceInsets.values.statusBars.top>0`, "켬끔 필드 없이 인셋을 늘 전달");
   await orient('portrait');
   await beginFoldProbe();
-  await click("#dcFold"); await untilOperable(until, `__store.st.focus.size.folded`);
+  await click("#dcFold");
+  await until(`!document.querySelector('#rig').hidden`);
+  await evaluate(`document.querySelector('#zoomInBtn').click()`);
+  await check(`!document.querySelector('#rig').hidden && document.querySelector('#zoomFitBtn').tabIndex===0 && document.querySelector('#zoomFitBtn').getAttribute('aria-hidden')!=='true'`, "접는 중 확대해도 맞춤 단추에 바로 초점을 옮길 수 있다");
+  await evaluate(`document.querySelector('#zoomFitBtn').click()`);
+  await untilOperable(until, `__store.st.focus.size.folded`);
   await endFoldProbe("Fold8 portrait");
   // 장면이 쉬어도 치수 숫자는 잠시 굴러간다 — 다 굴러간 값을 읽는다
   await until(`document.querySelector('#rlW').value==='751' && document.querySelector('#rlH').value==='475'`);
   await check(`__store.st.focus.size.orientation==='landscape-right' && document.querySelector('#rlW').value==='751' && document.querySelector('#rlH').value==='475'`, "펼친 세로를 접으면 손에 든 회전을 이어 커버 가로 오른쪽 · 치수 갱신");
   const unfoldLabel = await t("posture.unfold");
-  await check(`document.querySelector('#dcFold').dataset.folded==='true' && document.querySelector('#dcFold').getAttribute('aria-label')===${JSON.stringify(unfoldLabel)} && document.querySelector('#dcFold').dataset.tip===${JSON.stringify(unfoldLabel)} && document.querySelector('#dcFold .unfold-ic').getBoundingClientRect().width>0 && document.querySelector('#dcFold .fold-ic').closest('svg').getBoundingClientRect().width===0 && document.querySelector('#dcFold').getBoundingClientRect().width===document.querySelector('#dcHinge').getBoundingClientRect().width`, "접은 기기의 접기 버튼은 펼치기 그림과 이름");
-  await check(`document.querySelector('#pnSum .nm').textContent==='Fold8' && !!document.querySelector('#pnSum .pn-sil') && !document.querySelector('#devCtl').hidden && document.querySelector('#panel').contains(document.querySelector('#devCtl')) && document.querySelector('#pnSl').hidden && [...document.querySelectorAll('#devCtl .tb-btn')].every(b=>b.innerText.trim()==='' && b.getAttribute('aria-label')) && ${dockAt} && ${dockClear}`, "기기면 독 가운데에 아이콘만인 자세 버튼(이름은 aria-label) · 메뉴 버튼은 윤곽과 이름 · 기기를 가리지 않는다");
+  await check(`document.querySelector('#dcFold').dataset.folded==='true' && document.querySelector('#dcFold').getAttribute('aria-label')===${JSON.stringify(unfoldLabel)} && document.querySelector('#dcFold').dataset.tip===${JSON.stringify(unfoldLabel)} && document.querySelector('#dcFold [data-part="unfold"]').getBoundingClientRect().width>0 && document.querySelector('#dcFold [data-part="fold"]').closest('svg').getBoundingClientRect().width===0 && document.querySelector('#dcFold').getBoundingClientRect().width===document.querySelector('#dcHinge').getBoundingClientRect().width`, "접은 기기의 접기 버튼은 펼치기 그림과 이름");
+  await check(`document.querySelector('#pnSum [data-part="name"]').textContent==='Fold8' && !!document.querySelector('#pnSum [data-part="silhouette"]') && !document.querySelector('#devCtl').hidden && document.querySelector('#panel').contains(document.querySelector('#devCtl')) && document.querySelector('#pnSl').hidden && [...document.querySelectorAll('#devCtl .tb-btn')].every(b=>b.innerText.trim()==='' && b.getAttribute('aria-label')) && ${dockAt} && ${dockClear}`, "기기면 독 가운데에 아이콘만인 자세 버튼(이름은 aria-label) · 메뉴 버튼은 윤곽과 이름 · 기기를 가리지 않는다");
   await orient('landscape-left');
   await until(`document.querySelector('#rlW').value==='751' && document.querySelector('#rlH').value==='475'`);
   await check(`document.querySelector('#rlW').value==='751' && document.querySelector('#rlH').value==='475'`, "접은 기기의 가로 돌리기");
@@ -281,10 +287,10 @@ try {
   await check(`!!document.querySelector('#sysUiBtn') && !document.querySelector('#insetBtn') && document.querySelector('#insetOverlay').hidden && document.querySelector('#insetMarks').hidden`, "비기기 크기는 시스템 UI 토글 그대로 · 인셋 오버레이는 켜 둔 채여도 숨는다");
   await evaluate(`document.querySelector('#rlH').value='500'`); await key("Enter");
   await untilOperable(until, `__store.st.focus.size?.widthDp===751 && __store.st.focus.size?.heightDp===500`);
-  await check(`document.querySelector('#rlH').value==='500' && document.querySelector('#pnPick [data-sel="size"] .d').textContent==='751×500'`, "기기에서 들어간 dp 숫자를 바로 고친다");
-  await check(`!document.querySelector('#pnSl').hidden && document.querySelector('#pnSl [data-axis="w"] .v b').textContent==='751' && document.querySelector('#pnSl [data-axis="h"] [role="slider"]').getAttribute('aria-valuenow')==='500'`, "기기가 아니면 폭 · 높이 슬라이더와 지금 값");
+  await check(`document.querySelector('#rlH').value==='500' && document.querySelector('#pnPick [data-sel="size"] [data-part="size"]').textContent==='751×500'`, "기기에서 들어간 dp 숫자를 바로 고친다");
+  await check(`!document.querySelector('#pnSl').hidden && document.querySelector('#pnSl [data-axis="w"] b').textContent==='751' && document.querySelector('#pnSl [data-axis="h"] [role="slider"]').getAttribute('aria-valuenow')==='500'`, "기기가 아니면 폭 · 높이 슬라이더와 지금 값");
   await evaluate(`window.__resizes=0;const __f=window.fetch;window.fetch=(u,o)=>{if(JSON.parse(o?.body||'{}').path==='/viewer/resize')__resizes++;return __f(u,o)}`);
-  const trackAt = async (axis, v) => evaluate(`(()=>{const r=document.querySelector('#pnSl [data-axis="${axis}"] .sl-track').getBoundingClientRect();return {x:r.left+(${v}-240)/1360*r.width,y:r.top+r.height/2}})()`);
+  const trackAt = async (axis, v) => evaluate(`(()=>{const r=document.querySelector('#pnSl [data-axis="${axis}"] [data-part="track"]').getBoundingClientRect();return {x:r.left+(${v}-240)/1360*r.width,y:r.top+r.height/2}})()`);
   const w0 = await evaluate(`document.querySelector('#ua .stage').offsetWidth`);
   await send("Input.dispatchMouseEvent", { type: "mousePressed", ...(await trackAt("w", 751)), button: "left", buttons: 1, clickCount: 1 });
   for (const v of [800, 900, 1000, 1100, 1200]) { await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...(await trackAt("w", v)), button: "left", buttons: 1 }); await pause(60); }
@@ -298,7 +304,7 @@ try {
   for (let i = 0; i < 3; i++) await key("ArrowRight");
   for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "ArrowUp", code: "ArrowUp", modifiers: 8 });
   await pause(100);
-  await check(`__resizes>0 && document.querySelector('#rlH').value==='513' && document.querySelector('#pnSl [data-axis="h"] .v b').textContent==='513'`, "방향키 1dp · Shift 10dp — 누를 때마다 바로 보낸다");
+  await check(`__resizes>0 && document.querySelector('#rlH').value==='513' && document.querySelector('#pnSl [data-axis="h"] b').textContent==='513'`, "방향키 1dp · Shift 10dp — 누를 때마다 바로 보낸다");
   await untilOperable(until, `__store.st.focus.size?.heightDp===513`);
   await key("End");
   await untilOperable(until, `__store.st.focus.size?.heightDp===1600`);
@@ -311,6 +317,7 @@ try {
   const gripFrom = await gripAt(), gripW = await evaluate(`__store.st.focus.size.widthDp`), gripH = await evaluate(`__store.st.focus.size.heightDp`);
   await evaluate(`window.__resizes=0`);
   await send("Input.dispatchMouseEvent", { type: "mousePressed", ...gripFrom, button: "left", buttons: 1, clickCount: 1 });
+  await evaluate(`document.querySelector('#rlGrip').dispatchEvent(new PointerEvent('pointerdown',{pointerId:99,pointerType:'touch',button:0,bubbles:true}))`);
   for (let i = 1; i <= 5; i++) { await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: gripFrom.x - 12 * i, y: gripFrom.y + 16 * i, button: "left", buttons: 1 }); await pause(80); }
   await until(`__store.st.focus.size.heightDp>${gripH} && __store.st.focus.size.widthDp<${gripW}`);
   await check(`__resizes>0 && Number(document.querySelector('#rlH').value)>${gripH} && Number(document.querySelector('#rlW').value)<${gripW} && !document.querySelector('#stage').classList.contains('resize-hidden')`, "손잡이를 끌다 멈추면 크기가 서버까지 가고 라이브 그림이 그대로 보인다");
@@ -371,7 +378,7 @@ try {
   await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...(await trackAt("w", 700)), button: "left", buttons: 1 }); await pause(100);
   await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...(await trackAt("w", 700)), button: "left", buttons: 0, clickCount: 1 });
   await untilOperable(until);
-  await check(`document.querySelector('#rlW').value===String(${wNow}) && document.querySelector('#pnSl [data-axis="w"] .v b').textContent===String(${wNow})`, "요청이 실패하면 틀 · 숫자 · 슬라이더가 지금 크기로 돌아온다");
+  await check(`document.querySelector('#rlW').value===String(${wNow}) && document.querySelector('#pnSl [data-axis="w"] b').textContent===String(${wNow})`, "요청이 실패하면 틀 · 숫자 · 슬라이더가 지금 크기로 돌아온다");
   await evaluate(`window.fetch=__realFetch;document.activeElement.blur()`);
   await pick("duo", "device==='duo'");
   await check(`document.querySelector('#insetBtn')?.getAttribute('aria-pressed')==='true' && !document.querySelector('#insetOverlay').hidden`, "비기기 크기를 거쳐 기기로 돌아오면 인셋 영역 보기가 켜진 그대로");
@@ -385,12 +392,25 @@ try {
   await check(`__store.st.focus.size.orientation==='portrait' && document.querySelector('#rlH').value==='678'`, "Duo 펼친 가로(기본)를 접으면 커버 세로");
   {
     await evaluate(`window.__touches=[];(f=>{window.fetch=(u,o)=>{if(JSON.parse(o?.body||'{}').path==='/viewer/touch')__touches.push(JSON.parse(o.body).body.type);return f(u,o)}})(window.fetch.bind(window))`);
-    await choose("s26");
-    await until(`__store.st.focus.size?.device==='s26' && document.querySelector('#stage').classList.contains('resize-hidden') && !document.querySelector('#resizeScene').classList.contains('await-live')`);
-    const at = await evaluate(`(()=>{const r=document.querySelector('#stage').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height*0.9}})()`);
-    for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
-    await until(`__touches.join()==='press,release'`);
-    await check(`!document.querySelector('#stage').classList.contains('resize-hidden')`, "새 기기 그림이 온 뒤 모프 중에 누르면 모프를 끝내고 그 누름이 앱에 간다");
+    await evaluate(`{
+      const frame = window.requestAnimationFrame;
+      let first;
+      window.requestAnimationFrame = callback => frame.call(window, time => {
+        if (__store.st.focus?.size?.device === 's26') first ??= time;
+        callback(first === undefined ? time : Math.min(time, first + 100));
+      });
+      window.__resumeDeviceMotion = () => { window.requestAnimationFrame = frame; };
+    }`);
+    try {
+      await choose("s26");
+      await until(`__store.st.focus.size?.device==='s26' && document.querySelector('#stage').classList.contains('resize-hidden') && !document.querySelector('#resizeScene').classList.contains('await-live') && document.querySelector('#stage').classList.contains('resize-pressable')`);
+      const at = await evaluate(`(()=>{const r=document.querySelector('#stage').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height*0.9}})()`);
+      for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
+      await until(`__touches.join()==='press,release'`);
+      await check(`!document.querySelector('#stage').classList.contains('resize-hidden')`, "새 기기 그림이 온 뒤 모프 중에 누르면 모프를 끝내고 그 누름이 앱에 간다");
+    } finally {
+      await evaluate('window.__resumeDeviceMotion(); delete window.__resumeDeviceMotion');
+    }
     await settledRuler();
   }
   await check(`__store.st.focus.deviceInsets.posture.startsWith('s26') && __store.st.focus.deviceInsets.values.statusBars.top>0`, "기기 · 접기 · 원본과 dp 크기를 거쳐 돌아와도 인셋 전달");
@@ -416,7 +436,7 @@ try {
     console.log(`통과 ${++checked}: 방향 메뉴 고른 칸은 라디오 점을 유지한 채 호버에 반응한다(${onHover.a.toFixed(3)})`);
   }
   const orientTip = async o => t("posture.orientation.tip", { orientation: await t(`posture.${o}`) });
-  await check(`(b=>b.dataset.orientation==='landscape-right' && b.dataset.tip===${JSON.stringify(await orientTip("landscape-right"))} && getComputedStyle(b.querySelector('.turn')).rotate==='90deg')(document.querySelector('#dcRot'))`, "가로 오른쪽은 돌리기 그림이 반대로 눕는다");
+  await check(`(b=>b.dataset.orientation==='landscape-right' && b.dataset.tip===${JSON.stringify(await orientTip("landscape-right"))} && getComputedStyle(b.querySelector('[data-part="turn"]')).rotate==='90deg')(document.querySelector('#dcRot'))`, "가로 오른쪽은 돌리기 그림이 반대로 눕는다");
   await evaluate(`document.querySelector('#dcRot').focus()`);
   await key('ArrowDown'); await key('Home');
   await check(`document.activeElement.dataset.orientation==='portrait'`, "방향 메뉴의 방향키와 Home");
@@ -428,9 +448,9 @@ try {
   await pick("ip17pm", "device==='ip17pm'");
   await check(`document.querySelector('#rlW').value==='440' && document.querySelector('#rlH').value==='956' && document.querySelector('#pnPick [data-sel="ip17pm"]').dataset.tip==='iPhone 17 Pro Max · 440×956'`, "새 기기도 패널에서 골라 스펙 크기로 그린다");
   await pick("tablet", "device==='tablet'");
-  await check(`(b=>b.dataset.orientation==='landscape-left' && b.dataset.tip===${JSON.stringify(await orientTip("landscape-left"))} && b.getAttribute('aria-label')===b.dataset.tip && getComputedStyle(b.querySelector('.turn')).rotate==='-90deg' && getComputedStyle(b.querySelector('.tb-chev')).display!=='none')(document.querySelector('#dcRot')) && document.querySelector('#rlW').value==='1280'`, "원래 가로인 태블릿은 돌리기 그림이 가로 왼쪽으로 눕고 이름은 툴팁 · aria-label");
+  await check(`(b=>b.dataset.orientation==='landscape-left' && b.dataset.tip===${JSON.stringify(await orientTip("landscape-left"))} && b.getAttribute('aria-label')===b.dataset.tip && getComputedStyle(b.querySelector('[data-part="turn"]')).rotate==='-90deg' && getComputedStyle(b.querySelector('[data-part="chevron"]')).display!=='none')(document.querySelector('#dcRot')) && document.querySelector('#rlW').value==='1280'`, "원래 가로인 태블릿은 돌리기 그림이 가로 왼쪽으로 눕고 이름은 툴팁 · aria-label");
   await orient('portrait');
-  await check(`(b=>b.dataset.orientation==='portrait' && b.dataset.tip===${JSON.stringify(await orientTip("portrait"))} && b.getAttribute('aria-label')===b.dataset.tip && getComputedStyle(b.querySelector('.turn')).rotate==='none' && getComputedStyle(b.querySelector('.tb-chev')).display!=='none')(document.querySelector('#dcRot')) && document.querySelector('#rlH').value==='1280'`, "세운 태블릿은 돌리기 그림이 서고 이름이 세로");
+  await check(`(b=>b.dataset.orientation==='portrait' && b.dataset.tip===${JSON.stringify(await orientTip("portrait"))} && b.getAttribute('aria-label')===b.dataset.tip && getComputedStyle(b.querySelector('[data-part="turn"]')).rotate==='none' && getComputedStyle(b.querySelector('[data-part="chevron"]')).display!=='none')(document.querySelector('#dcRot')) && document.querySelector('#rlH').value==='1280'`, "세운 태블릿은 돌리기 그림이 서고 이름이 세로");
   await post("/viewer/resize", { size: "673x841" }); await until(`__store.st.focus.size?.key==='673x841'`); await settledRuler();
   await click("#zoomInBtn"); await pause(300);
   await check(`document.querySelector('#stage').getBoundingClientRect().width > document.querySelector('#stage').offsetWidth`, "그림과 몸체 함께 확대");
@@ -439,9 +459,9 @@ try {
   for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1, modifiers: 1 });
   await until(`!document.querySelector('#pickBox').hidden && __store.st.selection?.line===57`);
   await check(`(()=>{const b=document.querySelector('#pickBox').getBoundingClientRect(),r=document.querySelector('#shot').getBoundingClientRect(),n=__pointNode.bounds,k=r.width/Number(document.querySelector('#shot').dataset.fullW);return Math.abs(b.x-(r.x+n[0]*k))<2 && Math.abs(b.y-(r.y+n[1]*k))<2 && Math.abs(b.width-(n[2]-n[0])*k)<2})()`, "확대한 그림에서 가리킨 박스 좌표 일치");
-  await check(`!document.querySelector('#zoomCtl').classList.contains('at-fit') && ${zoomAt} && ${dockAt} && document.elementFromPoint(...(r=>[r.x+r.width/2,r.y+r.height/2])(document.querySelector('#zoomInBtn').getBoundingClientRect()))?.closest('#zoomCtl')`, "확대는 오른쪽 아래 캡슐 · 확대한 그림 위에 뜬다 · 확대 중 맞춤 단추");
+  await check(`!document.querySelector('#zoomCtl').hasAttribute('data-at-fit') && ${zoomAt} && ${dockAt} && !!document.elementFromPoint(...(r=>[r.x+r.width/2,r.y+r.height/2])(document.querySelector('#zoomInBtn').getBoundingClientRect()))?.closest('#zoomCtl')`, "확대는 오른쪽 아래 캡슐 · 확대한 그림 위에 뜬다 · 확대 중 맞춤 단추");
   await click("#zoomFitBtn"); await pause(300);
-  await check(`document.querySelector('#zoomCtl').classList.contains('at-fit') && document.querySelector('#zoomPct').textContent!=='' && document.querySelector('#zoomFitBtn').getBoundingClientRect().width<1`, "맞춤 단추로 처음 화면 · 단추는 접힌다");
+  await check(`document.querySelector('#zoomCtl').hasAttribute('data-at-fit') && document.querySelector('#zoomPct').textContent!=='' && document.querySelector('#zoomFitBtn').getBoundingClientRect().width<1`, "맞춤 단추로 처음 화면 · 단추는 접힌다");
   // 레터박스 — 틀(#stage)을 그림보다 30% 넓게 늘여 비율을 어긋나게 한다. 그림은 늘지 않고 왼쪽 위에 붙고, 가리키기는 두 축 중 작은(높이) 배율을 쓴다 — 폭 배율만 쓰면 상자가 어긋난다.
   // 장면은 가리킨 카드가 뜰 때도 틀의 인라인 크기를 다시 잡으므로 !important 규칙으로 붙들어 둔다.
   await evaluate(`(s=>{const st=document.createElement('style');st.id='lbTest';st.textContent='#stage{width:'+s.offsetWidth*1.3+'px !important}';document.head.append(st)})(document.querySelector('#stage'))`);
@@ -485,7 +505,7 @@ try {
   await choose("fold8"); await untilOperable(until, `__store.st.focus.size?.device==='fold8'`); await pause(300);
   await check(`document.querySelector('#pnPick [data-sel="fold8"]').getAttribute('aria-checked')==='true' && ${dockAt} && (r=>r.left>=0&&r.right<=innerWidth)(document.querySelector('#pnBody').getBoundingClientRect())`, "좁은 창(480)에서도 독은 머리 줄 한 줄 · 메뉴로 고른다");
   await send("Emulation.setDeviceMetricsOverride", { width: 820, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(300);
-  await check(`${dockAt} && document.querySelector('#panel').getBoundingClientRect().width<=${DOCK_MAX} && getComputedStyle(document.querySelector('#dcRot .tb-chev')).display!=='none'`, `820 창에서 독은 머리 줄 한 줄 · 펼친 Fold8 독 폭이 기준 이하 · 돌리기 ▾ 유지(${await evaluate(`document.querySelector('#panel').getBoundingClientRect().width`)}px)`);
+  await check(`${dockAt} && document.querySelector('#panel').getBoundingClientRect().width<=${DOCK_MAX} && getComputedStyle(document.querySelector('#dcRot [data-part="chevron"]')).display!=='none'`, `820 창에서 독은 머리 줄 한 줄 · 펼친 Fold8 독 폭이 기준 이하 · 돌리기 ▾ 유지(${await evaluate(`document.querySelector('#panel').getBoundingClientRect().width`)}px)`);
   await send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 1000, deviceScaleFactor: 1, mobile: false });
   await evaluate(`window.__resizeFlight={now:0,max:0,sent:[]};(f=>{window.fetch=(u,o)=>{if(JSON.parse(o?.body||'{}').path!=='/viewer/resize')return f(u,o);const s=__resizeFlight;s.now++;s.max=Math.max(s.max,s.now);const b=JSON.parse(o.body).body;s.sent.push(b.size||b.device);return f(u,o).finally(()=>s.now--)}})(window.fetch.bind(window))`);
   await evaluate(`for(const x of ['s26','fold8','ultra','s26'])document.querySelector('#pnPick [data-sel="'+x+'"]').click()`);
@@ -493,7 +513,7 @@ try {
   await check(`document.querySelector('#rlW').value==='360' && document.querySelector('#rlH').value==='780'`, "연타의 마지막 크기 적용");
   await check(`__resizeFlight.max===1 && __resizeFlight.sent.at(-1)==='s26'`, `연타의 크기 요청은 하나씩 나가고 마지막이 s26(${await evaluate(`JSON.stringify(__resizeFlight)`)})`);
   await openMenu(); await key("Escape"); await pause(250);
-  await check(`document.querySelector('#pnSum').getAttribute('aria-expanded')==='false' && __store.st.screen==='focus' && document.querySelector('#pnSum .nm').textContent==='S26'`, "Esc 는 메뉴만 닫고 작업 공간에 남는다");
+  await check(`document.querySelector('#pnSum').getAttribute('aria-expanded')==='false' && __store.st.screen==='focus' && document.querySelector('#pnSum [data-part="name"]').textContent==='S26'`, "Esc 는 메뉴만 닫고 작업 공간에 남는다");
   await openMenu(); await click("#wsTitle"); await pause(250);
   await check(`document.querySelector('#pnSum').getAttribute('aria-expanded')==='false'`, "메뉴 밖을 누르면 닫힌다");
   // 칸 이름이 가장 긴 접는 기기(펼친 Pixel 9 Pro Fold — 자세 버튼 셋)의 독도 폭 상한 안이다 — 칸 이름을 "Pixel 9 Pro Fold"로 늘리면 548px 로 넘는다(1000 창 실측)
@@ -503,7 +523,7 @@ try {
   await pick("s11ultra", "device==='s11ultra'");
   await check(`document.querySelector('#rlW').value==='1056' && document.querySelector('#rlH').value==='1691'`, "Tab S11 Ultra 는 1056×1691dp 로 그려진다");
   await click("#rlH"); await untilOperable(until, `!__store.st.focus.size?.device && __store.st.focus.size?.widthDp===1056 && __store.st.focus.size?.heightDp===1600`); await pause(400);
-  await check(`document.querySelector('#rlH').value==='1600' && document.querySelector('#pnPick [data-sel="size"] .d').textContent==='1056×1600'`, `기기에서 dp 로 넘어가면 1691dp 가 한계 1600 으로 잘린다(${await evaluate(`document.querySelector('#rlH').value+' '+document.querySelector('#pnPick [data-sel="size"] .d').textContent`)})`);
+  await check(`document.querySelector('#rlH').value==='1600' && document.querySelector('#pnPick [data-sel="size"] [data-part="size"]').textContent==='1056×1600'`, `기기에서 dp 로 넘어가면 1691dp 가 한계 1600 으로 잘린다(${await evaluate(`document.querySelector('#rlH').value+' '+document.querySelector('#pnPick [data-sel="size"] [data-part="size"]').textContent`)})`);
   await pick("s26", "device==='s26'");
   await evaluate(`document.querySelector('#rlW').focus()`); await send("Input.insertText", { text: "5" });
   await check(`document.querySelector('#rlW').value==='5'`, `기기에서 숫자를 치면 친 글자가 남는다(${await evaluate(`document.querySelector('#rlW').value`)})`);
@@ -520,7 +540,7 @@ try {
   await evaluate(`document.querySelector('#pnPick [data-sel="s26"]').scrollIntoView({ block: 'nearest' })`); await pause(100);
   await click('#pnPick [data-sel="s26"]');
   await untilOperable(until, `__store.st.focus.size?.device==='s26'`); await pause(300);
-  await check(`document.querySelector('#pnPick [data-sel="s26"]').getAttribute('aria-checked')==='true' && getComputedStyle(document.querySelector('#pnPick [data-sel="s26"]'),'::before').display==='none' && getComputedStyle(document.querySelector('#pnPick [data-sel="s26"]')).backgroundColor!=='rgba(0, 0, 0, 0)' && getComputedStyle(document.querySelector('#pnBody')).visibility==='visible' && ${panelAt} && getComputedStyle(document.body).getPropertyValue('--scene-below').trim()==='24px' && (()=>{const t=document.querySelector('#panel').getBoundingClientRect(),c=document.querySelector('.status').getBoundingClientRect(),w=document.querySelector('#rlW').getBoundingClientRect();return Math.abs(t.height-38)<=1 && Math.abs((t.top+t.bottom)/2-(c.top+c.bottom)/2)<=1 && w.top-t.bottom>=4})()`, `넓은 창에서는 메뉴를 열지 않고 고르고, 고른 줄은 라디오 점 없이 바탕으로, 목록은 열린 채 · 독은 헤더 띠에서 상태 캡슐과 같은 높이 · 아래 자리는 핸들 몫(아래 자리 ${await evaluate(`getComputedStyle(document.body).getPropertyValue('--scene-below')`)})`);
+  await check(`document.querySelector('#pnPick [data-sel="s26"]').getAttribute('aria-checked')==='true' && getComputedStyle(document.querySelector('#pnPick [data-sel="s26"]'),'::before').display==='none' && getComputedStyle(document.querySelector('#pnPick [data-sel="s26"]')).backgroundColor!=='rgba(0, 0, 0, 0)' && getComputedStyle(document.querySelector('#pnBody')).visibility==='visible' && ${panelAt} && getComputedStyle(document.body).getPropertyValue('--scene-below').trim()==='24px' && (()=>{const t=document.querySelector('#panel').getBoundingClientRect(),c=document.querySelector('#status').getBoundingClientRect(),w=document.querySelector('#rlW').getBoundingClientRect();return Math.abs(t.height-38)<=1 && Math.abs((t.top+t.bottom)/2-(c.top+c.bottom)/2)<=1 && w.top-t.bottom>=4})()`, `넓은 창에서는 메뉴를 열지 않고 고르고, 고른 줄은 라디오 점 없이 바탕으로, 목록은 열린 채 · 독은 헤더 띠에서 상태 캡슐과 같은 높이 · 아래 자리는 핸들 몫(아래 자리 ${await evaluate(`getComputedStyle(document.body).getPropertyValue('--scene-below')`)})`);
   const wideTop = await evaluate(`document.querySelector('#panel').getBoundingClientRect().top`);
   await send("Emulation.setDeviceMetricsOverride", { width: 1179, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(300);
   await check(`${dockAt} && ${zoomAt} && document.querySelector('#pnSum').checkVisibility() && Math.abs(document.querySelector('#panel').getBoundingClientRect().top-${wideTop})<=1`, "전환 폭(1180) 바로 아래 창도 독은 머리 줄 같은 높이 · 확대는 오른쪽 아래");
@@ -529,7 +549,7 @@ try {
   if (screenshot) { const r = await send("Page.captureScreenshot", { format: "png" }); await writeFile(screenshot, Buffer.from(r.data, "base64")); }
   await post("/viewer/exit", {});
   await until(`__store.st.screen==='board' && document.querySelector('#resizeScene').hidden`);
-  await check(`!document.body.classList.contains('resizing-ui') && document.querySelector('#stage').parentElement.classList.contains('wrap')`, "보드 복귀 때 피커와 크기 해제");
+  await check(`!document.body.classList.contains('resizing-ui') && document.querySelector('#stage')===__stage && __stage.parentElement===__parent && !__stage.closest('.resize-wrap')`, "보드 복귀 때 피커와 크기 해제");
   console.log(`총 ${checked}개 통과`);
 } finally {
   await browser?.close();

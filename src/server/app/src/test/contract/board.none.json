@@ -1,13 +1,17 @@
 {
-  "status": 200,
+  "status": 400,
   "schema": {
     "error": "string",
     "exitCode": "number",
-    "ok": "boolean"
+    "fresh": "null",
+    "ok": "boolean",
+    "rendered": "null"
   },
   "example": {
     "ok": false,
-    "exitCode": 0,
-    "error": "보드가 없다 — 파일 경로로 show 한다"
+    "exitCode": 1,
+    "rendered": null,
+    "fresh": null,
+    "error": "No board is open — call show with a file path first"
   }
 }

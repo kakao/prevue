@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import '../static/preparation.css';
-import { PreviewBoard } from '../src/components/PreviewBoard';
-import { useMessages } from '../src/messages';
-import type { Form as Kind } from '../src/preparation/form';
-import { land } from '../src/preparation/landing';
-import { motionMs } from '../src/runtime/motion';
-import { mountScene } from '../src/preparation/scene';
-import type { Card } from '../src/state';
+import { PreviewBoard } from '../src/widgets/preview-board';
+import { useMessages } from '../src/shared/i18n/context';
+import type { Form as Kind } from '../src/app/preparation/form';
+import { land, type Landing } from '../src/app/preparation/landing';
+import { motionMs, swapImage } from '../src/app/runtime/motion';
+import { mountScene } from '../src/app/preparation/scene';
+import type { Card } from '../src/entities/session';
 import { pearlBoard } from './pearl';
 
 export type Phase = 'project' | 'environment' | 'render' | 'drawn';
@@ -21,19 +21,9 @@ const cardOf = (form: Form): Card | null => form === 'flat' ? null : pearlBoard.
 
 export function SceneStory({ phase = 'environment', form = 'phone', failure, file, tempo, reduced, landed }: SceneArgs) {
   const messages = useMessages();
-  const place = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const parent = place.current!;
-    const root = document.documentElement, before = root.dataset.theme;
-    const surface = parent.closest<HTMLElement>('[data-theme]');
-    const follow = () => {
-      const theme = surface?.dataset.theme;
-      if (theme && theme !== 'system') root.dataset.theme = theme;
-      else if (before === undefined) delete root.dataset.theme; else root.dataset.theme = before;
-    };
-    follow();
-    const toolbar = new MutationObserver(follow);
-    if (surface) toolbar.observe(surface, { attributes: true, attributeFilter: ['data-theme'] });
+  const attach = useCallback((parent: HTMLDivElement | null) => {
+    if (!parent) return;
+    let landing: Landing | undefined;
     const card = cardOf(form);
     let scene: ReturnType<typeof mountScene> | null = null, gone = false;
     const timers: number[] = [];
@@ -48,11 +38,12 @@ export function SceneStory({ phase = 'environment', form = 'phone', failure, fil
         if (scene !== shown) return;
         const fast = tempo === 'fast', still = reduced ?? shown.reduced.matches;
         const ms = shown.reveal(fast, still);
-        const stage = landed && document.querySelector<HTMLElement>(`.card[data-i="${card.index}"] .cstage`);
+        const stage = landed && parent.parentElement?.querySelector<HTMLElement>(`[data-part=card][data-i="${card.index}"] [data-part=stage]`);
         if (!stage) return;
         timers.push(window.setTimeout(() => {
           if (scene !== shown) return;
-          land(shown, stage, { fast, reduced: still }).finished.then(() => {
+          landing = land(shown, stage, { fast, reduced: still });
+          landing.finished.then(() => {
             if (scene !== shown) return;
             shown.destroy(); scene = null; landed();
           });
@@ -69,20 +60,23 @@ export function SceneStory({ phase = 'environment', form = 'phone', failure, fil
     return () => {
       gone = true;
       timers.forEach(clearTimeout);
-      toolbar.disconnect();
+      landing?.cancel();
       scene?.destroy(); scene = null;
-      if (before === undefined) delete root.dataset.theme; else root.dataset.theme = before;
     };
   }, [messages, phase, form, failure, file, tempo, reduced, landed]);
-  return <div ref={place} />;
+  return <div ref={attach} />;
 }
 
 export function LandingStory({ tempo, form = 'phone', reduced }: SceneArgs) {
+  return <Replay key={JSON.stringify([tempo, form, reduced])} tempo={tempo} form={form} reduced={reduced} />;
+}
+
+function Replay({ tempo, form, reduced }: SceneArgs) {
   const [run, setRun] = useState(0);
   const [done, setDone] = useState(false);
-  const landed = useRef(() => setDone(true)).current;
+  const landed = useCallback(() => setDone(true), []);
   return <>
-    <PreviewBoard board={pearlBoard} screen="board" />
+    <PreviewBoard swapImage={swapImage} board={pearlBoard} screen="board" />
     <SceneStory key={run} tempo={tempo} form={form} reduced={reduced} file={pearlBoard.file} landed={landed} />
     {done && <button className="story-replay" onClick={() => { setDone(false); setRun(n => n + 1); }}>Replay</button>}
   </>;

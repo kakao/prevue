@@ -337,7 +337,7 @@ def run(mode, port, given, call):
                 server.wait()
                 raise RuntimeError("The preparation screen server didn't respond within %g seconds. Ask your agent to show the preview again." % SERVER_WAIT)
             time.sleep(.02)
-        info = json.loads((directory / "server.json").read_text())
+        info = json.loads(host.permissions.read_text(directory / "server.json"))
         url = "http://127.0.0.1:%d/?%s" % (info["port"], urlencode(dict(id=state["id"], **language(call.lang))))
         no_open = bool(given.get("noOpen")) or os.environ.get("NO_OPEN") == "1"
         reattach = reattaching(mode, port)
@@ -369,11 +369,11 @@ def run(mode, port, given, call):
             reattaching("start", port)
             for key in ("outcome", "exitCode"):
                 result.pop(key, None)
-            if result.get("ok") is True:
+            if result.get("ok") is True or result.get("rendered") is True:
                 result["outcome"] = "Done"
             result["preparation"] = {key: warmup[key] for key in ("classpath", "module", "variant", "gradle") if key in warmup}
         code = code or (1 if result.get("ok") is False else 0)
-        undrawn = code != 0 and result.get("ok") is not True
+        undrawn = code != 0 and result.get("rendered") is not True
         if reattach and (undrawn or not reattached(result.get("viewer"))):
             reattach = False
             opened = open_browser(url, no_open, directory) if undrawn or not result.get("viewer") else open_browser(result["viewer"], no_open)

@@ -10,18 +10,16 @@ REPO = Path(__file__).resolve().parent.parent
 
 def copy_client(repo, output):
     src = repo / "src"
-    mcp = src / "clients/mcp"
+    mcp = src / "mcp"
     (output / "bin").mkdir(parents=True, exist_ok=True)
     for command in ("prevue-mcp", "prevue-mcp.cmd"):
         shutil.copy2(mcp / "bin" / command, output / "bin" / command)
     runtime = output / "runtime"
-    for folder in ("clients/sdk", "clients/mcp", "launcher"):
-        dest = runtime / folder
-        dest.mkdir(parents=True, exist_ok=True)
-        for script in (src / folder).glob("*.py"):
-            shutil.copy2(script, dest / script.name)
+    subprocess.run(["node", str(repo / "tools/bundle-client.mjs"), str(runtime.resolve())], check=True)
+    shutil.copy2(mcp / "bin/node.sh", runtime / "node.sh")
     shutil.copytree(mcp / "help", runtime / "help", dirs_exist_ok=True)
-    shutil.copytree(src / "contract", runtime / "contract", dirs_exist_ok=True)
+    (runtime / "contract").mkdir()
+    shutil.copy2(src / "contract/commands.json", runtime / "contract")
 
 
 def bake(repo, output):

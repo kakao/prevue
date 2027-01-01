@@ -1,6 +1,6 @@
 package prevue.application.service
 
-import prevue.application.lang.MonotonicClock
+import prevue.common.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -13,28 +13,32 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
-import prevue.application.domain.model.Board
-import prevue.application.domain.model.BoardFill
-import prevue.application.domain.model.CardResult
-import prevue.application.domain.model.FocusResult
-import prevue.application.domain.model.EdgeToEdge
-import prevue.application.domain.model.ScreenSize
-import prevue.application.domain.model.SystemUi
-import prevue.application.domain.model.ShowResult
-import prevue.application.domain.model.SkipReason
-import prevue.application.domain.model.phrase
-import prevue.application.domain.rule.CardPolicy
-import prevue.application.domain.rule.CardPolicy.Decision
+import prevue.domain.model.Blocker
+import prevue.domain.model.Board
+import prevue.domain.model.BoardFill
+import prevue.domain.model.CardResult
+import prevue.domain.model.FocusResult
+import prevue.domain.model.EdgeToEdge
+import prevue.domain.model.ScreenSize
+import prevue.domain.model.SystemUi
+import prevue.domain.model.ShowResult
+import prevue.domain.model.SkipReason
+import prevue.domain.model.orBlocked
+import prevue.domain.model.phrase
+import prevue.domain.policy.CardPolicy
+import prevue.domain.policy.CardPolicy.Decision
+import prevue.domain.model.RenderAnswer
+import prevue.domain.model.StaleReason
+import prevue.domain.policy.RenderPolicy
 
 @SingleIn(AppScope::class)
-@Inject
-class Boards(
+class Boards @Inject internal constructor(
     private val monotonic: MonotonicClock,
     private val ws: Workspace,
     private val engine: Engine,
     private val live: LiveShot,
     private val callers: StaleCallers,
-    private val liveService: Live,
+    private val liveService: LivePreview,
     private val scope: CoroutineScope,
     private val writes: CardWrites,
 ) {
@@ -42,7 +46,7 @@ class Boards(
 
     private val filling = MutableStateFlow(0)
 
-    fun fill(by: String, since: Long? = null) {
+    internal fun fill(by: String, since: Long? = null) {
         val board = ws.now.board ?: return
         val t0 = monotonic.nowNs()
         filling.update { it + 1 }
@@ -65,7 +69,7 @@ class Boards(
         while (i < board.cards.size) {
             val now = sameRound(board)?.takeUnless { ws.now.interactive } ?: return null
             val index = i++
-            if (now.cards[index].fresh(board.gen)) continue
+            if (now.cards[index].hasResultFor(board.gen)) continue
             val tc = monotonic.nowNs()
             val result = try { drawCard(index, false, by, await = false) } catch (e: CancellationException) { throw e }
                     catch (e: Throwable) { System.err.println("[prevue] 보드 카드 $index 그리기 실패: $e"); null }
@@ -78,14 +82,21 @@ class Boards(
 
     private fun sameRound(board: Board): Board? = ws.now.board?.takeIf { it.epoch == board.epoch && it.gen == board.gen }
 
-    suspend fun drawCard(index: Int, force: Boolean, by: String, await: Boolean = true): CardResult {
-        val pending: Deferred<CardResult> = ws.exclusive { ed ->
-            val board = requireNotNull(ws.now.board) { "보드가 없다 — 파일 경로로 show 한다" }
-            require(index in board.cards.indices) { "카드 $index 없음 — ${board.cards.size}장" }
-            startCard(ed, board, index, force, by)
+    suspend fun drawCard(index: Int, force: Boolean, by: String, await: Boolean = true): CardResult =
+        drawCardSnapshot(index, force, by, await).result
+
+    suspend fun drawCardSnapshot(index: Int, force: Boolean, by: String, await: Boolean = true): CardSnapshot {
+        val (round, pending, stale) = ws.exclusive { ed ->
+            val board = boardWith(index)
+            val pending = startCard(ed, board, index, force, by)
+            Triple(board.round, pending, ws.now.stale)
         }
-        if (await || pending.isCompleted) return pending.await()
-        return CardResult.Pending(index)
+        val result = if (await || pending.isCompleted) pending.await() else CardResult.Pending(index)
+        val state = ws.now
+        val current = state.board?.takeIf { it.epoch == round.epoch }
+        val previous = current?.gen != round.gen
+        val changed = current?.cards?.getOrNull(index)?.takeIf { result is CardResult.Drawn && it.result === result }?.changed
+        return CardSnapshot(result, if (current == null) stale else state.stale, previous, changed)
     }
 
     internal suspend fun startNextAside(ed: WorkspaceEditor, from: Int, by: String): Int? {
@@ -102,11 +113,11 @@ class Boards(
         val gen = board.gen
         val running = board.cards[index].writing(gen)?.let(writes::running)
         val card = if (running == null) boardWith(index).cards[index] else board.cards[index]
-        return when (val decision = CardPolicy.decide(card.fresh(gen), running != null, index == board.focus, force, ws.now.interactive, ws.reloadPending)) {
+        val decision = CardPolicy.decide(card.hasResultFor(gen), running != null, index == board.focus, force, ws.now.interactive, ws.reloadPending)
+        return when (decision) {
             Decision.Fresh -> CompletableDeferred(when (val result = card.result!!) {
                 is CardResult.Drawn -> result.copy(index = index, cached = true)
                 is CardResult.WriteFailed -> result.copy(index = index, cached = true)
-                else -> result
             })
             Decision.Writing -> running!!
             is Decision.Skip -> CompletableDeferred(CardResult.Skipped(index, decision.reason))
@@ -172,8 +183,17 @@ class Boards(
     }
 
     private fun boardWith(index: Int): Board {
-        val board = requireNotNull(ws.now.board) { "보드가 없다 — 파일 경로로 show 한다" }
+        val board = ws.now.board.orBlocked(Blocker.NoBoard)
         require(index in board.cards.indices) { "카드 $index 없음 — ${board.cards.size}장" }
         return board
+    }
+
+    data class CardSnapshot(
+        val result: CardResult,
+        val stale: Map<String, StaleReason>,
+        val previous: Boolean,
+        val changed: Boolean?,
+    ) {
+        fun renderAnswer(): RenderAnswer = RenderPolicy.latest(RenderPolicy.card(result, stale, previous))
     }
 }

@@ -38,23 +38,23 @@ function describeScreen() {
     tab: document.querySelector('#railList [aria-selected="true"]')?.dataset.name ?? null,
     drawer: document.body.classList.contains('rail-drawer'),
     status: document.querySelector('#status').dataset.state,
-    notices: { strip: text('#strip.on'), build: text('#buildNotice'), vacant: text('#vacantMsg') },
+    notices: { strip: text('#strip[data-open]'), build: text('#buildNotice'), vacant: text('#vacantMsg') },
     board: shown(document.querySelector('#boardView')) ? {
-      cards: document.querySelectorAll('#cards .card').length,
-      images: [...document.querySelectorAll('#cards .cstage img:not(.ghost)')].filter(image => !image.hidden && image.naturalWidth).length,
-      cursor: document.querySelector('#cards .card.cursor')?.dataset.i ?? null,
-      first: text('#cards .card'),
+      cards: document.querySelectorAll('#cards [data-part=card]').length,
+      images: [...document.querySelectorAll('#cards [data-part=stage] img:not(.ghost)')].filter(image => !image.hidden && image.naturalWidth).length,
+      cursor: document.querySelector('#cards [data-part=card][data-cursor]')?.dataset.i ?? null,
+      first: text('#cards [data-part=card]'),
     } : null,
     gallery: shown(document.querySelector('#galleryView')) ? {
-      cards: document.querySelectorAll('.gcard').length,
-      visible: [...document.querySelectorAll('.gcard')].filter(onScreen).map(card => card.dataset.state),
+      cards: document.querySelectorAll('[data-gallery=card]').length,
+      visible: [...document.querySelectorAll('[data-gallery=card]')].filter(onScreen).map(card => card.dataset.state),
     } : null,
-    sheet: text('.gsheet[data-ready] .gsheet-head'),
+    sheet: text('[data-sheet=panel][data-ready] [data-sheet=head]'),
     quickOpen: shown(document.querySelector('#qoSheet')) ? {
-      query: document.querySelector('#q').value, rows: document.querySelectorAll('.qo-row').length, selected: text('.qo-row.sel .qo-name'), note: text('.qo-none'),
+      query: document.querySelector('#q').value, rows: document.querySelectorAll('#qoIn [role=option]').length, selected: text('#qoIn [aria-selected=true] > :nth-child(2)'), note: document.querySelector('#qoIn [role=option]') ? null : text('#qoIn'),
     } : null,
     workspace: shown(document.querySelector('#focusView')) ? { name: text('#wsName'), preparing: document.querySelector('#resizeScene').classList.contains('preparing') } : null,
-    boxes: Object.fromEntries(['#rail', '#bar', 'main', '#cards .card', '.gcard', '.gsheet', '#qoSheet .qo-col', '#panel', '#stage'].map(selector => [selector, box(selector)])),
+    boxes: Object.fromEntries(['#rail', '#bar', 'main', '#cards [data-part=card]', '[data-gallery=card]', '[data-sheet=panel]', '#qoSheet > div', '#panel', '#stage'].map(selector => [selector, box(selector)])),
     scroll: Math.round(scrollY),
     moving: document.getAnimations().filter(animation => animation.playState === 'running' && animation.effect?.getTiming().iterations !== Infinity).length,
   };
@@ -144,15 +144,15 @@ try {
     await attachStore(evaluate);
     await until('!!__store.st');
   };
-  const boardOf = name => until(`!document.querySelector('#boardView').hidden && __store.st.board?.file.endsWith('/${name}') && !__store.st.busy && [...document.querySelectorAll('#cards .cstage img:not(.ghost)')].every(image=>image.naturalWidth)`);
-  const visibleGallery = condition => until(`(cards=>cards.length>0 && cards.every(card=>${condition}))([...document.querySelectorAll('.gcard')].filter(card=>{const r=card.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight}))`);
+  const boardOf = name => until(`!document.querySelector('#boardView').hidden && __store.st.board?.file.endsWith('/${name}') && !__store.st.busy && [...document.querySelectorAll('#cards [data-part=stage] img:not(.ghost)')].every(image=>image.naturalWidth)`);
+  const visibleGallery = condition => until(`(cards=>cards.length>0 && cards.every(card=>${condition}))([...document.querySelectorAll('[data-gallery=card]')].filter(card=>{const r=card.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight}))`);
   const chooseTab = async name => {
     if (await evaluate(`getComputedStyle(document.querySelector('#railToggle')).display!=='none'`)) {
       await click('#railToggle');
       await until(`document.body.classList.contains('rail-drawer')`);
       await still();
     }
-    await click(`#railList .rt[data-name="${name}"]`);
+    await click(`#railList [role=tab][data-name="${name}"]`);
   };
 
   const recordBoard = async () => {
@@ -188,7 +188,7 @@ try {
   };
   const recordQuickOpen = async () => {
     await pressKey('/');
-    await until(`!!document.querySelector('.qo-row')`);
+    await until(`!!document.querySelector('#qoIn [role=option]')`);
     await pressKey('ArrowDown'); await pressKey('ArrowDown'); await pressKey('ArrowUp');
     await record('quickopen-ready');
     await typeText('zzzz');
@@ -229,16 +229,16 @@ try {
     await until(`!document.querySelector('#galleryView').hidden`);
     await visibleGallery(`card.dataset.state==='done' && [...card.querySelectorAll('img')].every(image=>image.naturalWidth)`);
     await record('gallery-ready');
-    await click('.gcard-hit');
-    await until(`!!document.querySelector('.gsheet:not([data-ready])')`);
+    await click('[data-gallery=open]');
+    await until(`!!document.querySelector('[data-sheet=panel]:not([data-ready])')`);
     await interrupt('Escape');
-    await until(`!document.querySelector('.gsheet')`);
+    await until(`!document.querySelector('[data-sheet=panel]')`);
     await record('sheet-cancelled');
-    await click('.gcard-hit');
-    await until(`!!document.querySelector('.gsheet[data-ready]')`);
+    await click('[data-gallery=open]');
+    await until(`!!document.querySelector('[data-sheet=panel][data-ready]')`);
     await record('sheet-ready');
     await pressKey('Escape');
-    await until(`!document.querySelector('.gsheet')`);
+    await until(`!document.querySelector('[data-sheet=panel]')`);
     await record('sheet-closed');
     await intercept(/preview-files\.json/, 'hold');
     await load();
@@ -252,7 +252,7 @@ try {
     await intercept(/gallery\/card/, 'hold');
     await pressKey('Escape');
     await visibleGallery(`card.dataset.state!=='done'`);
-    await until(`!!document.querySelector('.gcard[data-state="loading"]')`);
+    await until(`!!document.querySelector('[data-gallery=card][data-state="loading"]')`);
     await heldRequest();
     await record('gallery-waiting');
     await intercept(/gallery\/card/, 'fail');
@@ -303,6 +303,18 @@ try {
 
 if (options.compare) {
   const before = JSON.parse(await readFile(join(resolve(options.compare), 'scenes.json'), 'utf8')).scenes;
+  const selectors = new Map([
+    ['#cards .card', '#cards [data-part=card]'],
+    ['.gcard', '[data-gallery=card]'],
+    ['.gsheet', '[data-sheet=panel]'],
+    ['#qoSheet .qo-col', '#qoSheet > div'],
+  ]);
+  for (const { screen, inputs } of before) {
+    screen.boxes = Object.fromEntries(Object.entries(screen.boxes).map(([name, rect]) => [selectors.get(name) ?? name, rect]));
+    for (const input of inputs) {
+      if (input.click) input.click = input.click.replace('#railList .rt[', '#railList [role=tab][').replace('.gcard-hit', '[data-gallery=open]');
+    }
+  }
   assert.deepEqual(scenes, before);
   console.log(`이전 기록과 같음: ${scenes.length}장면`);
 }

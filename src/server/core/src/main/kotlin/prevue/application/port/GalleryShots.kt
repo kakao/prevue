@@ -1,10 +1,10 @@
 package prevue.application.port
 
-import prevue.application.domain.model.RenderOutput
-import prevue.application.domain.model.KeptGallery
-import prevue.application.domain.model.GalleryShot
-import prevue.application.domain.model.SourceId
-import prevue.application.domain.model.RenderArtifact
+import prevue.domain.model.RenderOutput
+import prevue.domain.model.KeptGallery
+import prevue.domain.model.GalleryShot
+import prevue.domain.model.SourceId
+import prevue.domain.model.RenderArtifact
 
 interface GalleryShots {
     suspend fun keep(file: SourceId, sheets: Int, index: Int, out: RenderOutput): GalleryShot

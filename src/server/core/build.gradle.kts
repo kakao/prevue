@@ -1,5 +1,3 @@
-// core — 안쪽(D-148). domain/model(값) · domain/rule(규칙) · port(나가는 인터페이스) · service(하는 일) · lang(어느 층이나 쓰는 언어 보조, D-211).
-// 코루틴과 Metro 만 안다 — 렌더러 · 컴파일러 · JSON 을 import 하면 컴파일이 안 된다. JDK(AWT · 파일 시스템 호출)와 안쪽 순서는 모듈로 못 막는다 — tools/lint/detekt.yml 의 층 규칙이 막는다(D-150).
 plugins {
     id("prevue.metro")
 }
@@ -17,10 +15,10 @@ val screenText = tasks.register("screenText") {
         fun lit(s: String) = s.chunked(100).joinToString("\" +\n        \"", "\"", "\"") { esc(it) }
         // 출력 자리를 비우고 쓴다 — 패키지를 옮기자 옛 자리의 표가 남아 함께 컴파일됐다(실측).
         out.get().asFile.deleteRecursively()
-        val file = out.get().file("prevue/application/domain/model/ScreenTextTable.kt").asFile
+        val file = out.get().file("prevue/domain/model/ScreenTextTable.kt").asFile
         file.parentFile.mkdirs()
         file.writeText(buildString {
-            append("package prevue.application.domain.model\n\ninternal val SCREEN_TEXT: Map<String, String> = mapOf(\n")
+            append("package prevue.domain.model\n\ninternal val SCREEN_TEXT: Map<String, String> = mapOf(\n")
             entries.toSortedMap().forEach { (k, v) -> append("    ").append(lit(k)).append(" to ").append(lit(v)).append(",\n") }
             append(")\n")
         })
@@ -78,9 +76,9 @@ val deviceTable = tasks.register("deviceTable") {
         } ?: "null"
 
         out.get().asFile.deleteRecursively()
-        val dir = out.get().dir("prevue/application/domain/model").asFile.apply { mkdirs() }
+        val dir = out.get().dir("prevue/domain/model").asFile.apply { mkdirs() }
         dir.resolve("DeviceModel.kt").writeText(buildString {
-            append("package prevue.application.domain.model\n\n")
+            append("package prevue.domain.model\n\n")
             append("enum class DeviceModel(\n    val id: String,\n    val label: String,\n    val open: Panel,\n    val cover: Panel?,\n")
             append("    val look: BarLook,\n    val status: IosStatusLayout?,\n) {\n")
             devices.forEach { d ->
@@ -94,7 +92,7 @@ val deviceTable = tasks.register("deviceTable") {
             append("    val postures: List<ScreenSize.Device> get() = posturesOf()\n}\n")
         })
         dir.resolve("DeviceInsetTable.kt").writeText(buildString {
-            append("package prevue.application.domain.model\n\n")
+            append("package prevue.domain.model\n\n")
             append("private fun source(kind: String) = InsetSource.entries.single { it.kind == kind }\n\n")
             val postures = devices.flatMap { d ->
                 obj(obj(d["measured"])["screens"]).flatMap { (screen, s) ->
@@ -140,10 +138,10 @@ val deviceReadings = tasks.register("deviceReadings") {
         fun obj(v: Any?) = v as Map<String, Any?>
         fun edges(e: Any?) = obj(e).entries.joinToString(", ", "InsetEdges(", ")") { (k, v) -> "$k = ${(v as Number).toDouble()}" }
         out.get().asFile.deleteRecursively()
-        val file = out.get().file("prevue/application/domain/model/DeviceReadingTable.kt").asFile
+        val file = out.get().file("prevue/domain/model/DeviceReadingTable.kt").asFile
         file.parentFile.mkdirs()
         file.writeText(buildString {
-            append("package prevue.application.domain.model\n\ninternal val DEVICE_READINGS: Map<Triple<String, Boolean, String>, DeviceReading> = mapOf(\n")
+            append("package prevue.domain.model\n\ninternal val DEVICE_READINGS: Map<Triple<String, Boolean, String>, DeviceReading> = mapOf(\n")
             specs.listFiles { f -> f.name.endsWith(".json") }!!.sortedBy { it.name }.forEach { f ->
                 val d = obj(groovy.json.JsonSlurper().parse(f, "UTF-8"))
                 obj(obj(d["measured"])["screens"]).forEach { (screen, s) ->
@@ -166,7 +164,7 @@ sourceSets.test { kotlin.srcDir(deviceReadings) }
 val apiSurface = tasks.register<Jar>("apiSurface") {
     archiveClassifier.set("api")
     from(sourceSets.main.get().output) {
-        include("prevue/application/service/**", "prevue/application/domain/model/**", "prevue/application/lang/**", "META-INF/*.kotlin_module")
+        include("prevue/application/service/**", "prevue/domain/model/**", "prevue/common/**", "META-INF/*.kotlin_module")
     }
 }
 

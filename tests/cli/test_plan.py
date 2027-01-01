@@ -641,6 +641,8 @@ class Doctor(Case):
         rows = ["8801\t" + st]
         self.assertEqual(P.warmup_servers(rows, ":core:ui", "debug", "/r", file)[0], ["8801"])
         self.assertEqual(P.warmup_servers(rows, ":core:ui", "debug", "/r", "/repo/Other.kt")[0], [])
+        alternate = file.upper().replace("/", os.sep)
+        self.assertEqual(P.restart_stale(st, alternate), ["compile"] if os.name == "nt" else [])
 
     def test_서버까지_있으면_show(self):
         plan, f = self.ready_plan()

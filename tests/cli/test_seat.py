@@ -13,7 +13,7 @@ import time
 from unittest.mock import patch
 
 from cli_source import sdk_argv
-from clients.sdk.contract import validate, Refusal
+from clients.agent.contract import validate, Refusal
 from auth_server import SignedHandler, register
 from test_plan import PORT_BASE, PORT_SPAN, Case, P
 from launcher.seats import absolute, working_directory
@@ -56,7 +56,7 @@ class SlowServer(SignedHandler, BaseHTTPRequestHandler):
     def do_POST(self):
         self.rfile.read(int(self.headers.get("Content-Length", 0)))
         type(self).waited.append(self.path)
-        self.reply({"ok": True, "complete": True, "cards": []})
+        self.reply({"ok": True, "rendered": True, "fresh": True, "cards": []})
 
     def reply(self, body):
         data = json.dumps(body, separators=(",", ":")).encode()

@@ -10,15 +10,15 @@ set -u
 SELF="$0"
 cd "$(dirname "$0")/.."
 
-INPUTS="src/clients/watcher src/server src/contract plugin/devices src/launcher src/clients/mcp src/clients/sdk src/clients/viewer skills-src tools/gen-agents.sh"
+INPUTS="src/server src/contract plugin/devices src/launcher src/mcp src/clients/agent src/clients/viewer src/clients/sdk package.json package-lock.json skills-src tools/gen-agents.sh"
 [ "${1:-}" = "--inputs" ] && { echo "$INPUTS"; exit 0; }
 
 FAIL=0
 
 python3 tools/lint/node_version.py sh "$SELF" "$@" || exit 1
 
-if [ ! -x src/clients/viewer/node_modules/.bin/vite ]; then
-  echo "실패  뷰어 굽기 — src/clients/viewer 에 vite 가 없다: npm ci --prefix src/clients/viewer"
+if [ ! -x node_modules/.bin/vite ]; then
+  echo "실패  뷰어 굽기 — 루트에 vite 가 없다: npm ci"
   exit 1
 elif ! sh tools/gen-viewer.sh >/dev/null; then
   echo "실패  뷰어 굽기"
@@ -28,9 +28,9 @@ fi
 # CI 는 python 3.9 로 돈다 — 있으면 그것으로 돌려 3.9 에서만 깨지는 문법을 밀기 전에 잡는다
 PY="$(command -v python3.9 || command -v python3)"
 if "$PY" -m unittest discover -s tests/cli; then
-  echo "통과  MCP · SDK · 실행기($("$PY" --version 2>&1))"
+  echo "통과  MCP · 에이전트 클라이언트 · 실행기($("$PY" --version 2>&1))"
 else
-  echo "실패  MCP · SDK · 실행기"
+  echo "실패  MCP · 에이전트 클라이언트 · 실행기"
   FAIL=1
 fi
 
@@ -41,13 +41,13 @@ else
   FAIL=1
 fi
 
-if [ ! -x src/clients/viewer/node_modules/.bin/vitest ]; then
-  echo "실패  뷰어 단위 테스트 — src/clients/viewer 에 vitest 가 없다: npm ci --prefix src/clients/viewer"
+if [ ! -x node_modules/.bin/vitest ]; then
+  echo "실패  TypeScript 단위 테스트 — 루트에 vitest 가 없다: npm ci"
   FAIL=1
-elif (cd src/clients/viewer && npm test --silent); then
-  echo "통과  뷰어 단위 테스트(Vitest)"
+elif npm test --silent; then
+  echo "통과  TypeScript 단위 테스트(Vitest)"
 else
-  echo "실패  뷰어 단위 테스트"
+  echo "실패  TypeScript 단위 테스트"
   FAIL=1
 fi
 
@@ -58,7 +58,7 @@ if git diff --quiet "$BASE" -- $INPUTS && [ -z "$(git status --porcelain -- $INP
 else
   GRADLE_JDK="$(python3 tools/lint/gradle_jdk.py)"
   if (cd src/server && JAVA_HOME="${GRADLE_JDK:-${JAVA_HOME:-}}" ./gradlew --offline test); then
-    TESTS="$(for module in src/server/* src/clients/watcher; do
+    TESTS="$(for module in src/server/* src/server/inbound/*; do
       [ -f "$module/build.gradle.kts" ] && [ -d "$module/src/test/kotlin" ] || continue
       cat "$module"/build/test-results/test/*.xml 2>/dev/null
     done \

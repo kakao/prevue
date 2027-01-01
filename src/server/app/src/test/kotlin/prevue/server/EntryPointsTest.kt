@@ -7,11 +7,10 @@ import java.util.concurrent.atomic.AtomicInteger
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import prevue.infrastructure.controller.browser.BrowserEndpoint
 import org.junit.jupiter.api.Assertions.assertSame
-import prevue.infrastructure.bindings.TargetRepo
+import prevue.inbound.http.bindings.TargetRepo
 import prevue.server.fake.Fixture
-import prevue.infrastructure.json.Json
+import prevue.json.Json
 
 class EntryPointsTest {
     private val fx = Fixture()
@@ -32,9 +31,8 @@ class EntryPointsTest {
         assertEquals(1, asked.get())
     }
 
-    @Test fun `HTTP 입구는 기여로 모이고 HttpGateway 와 같은 것을 쓴다`() {
-        val g = fx.graph()
-        assertEquals(setOf("BrowserEndpoint", "CliEndpoint"), g.endpoints.map { it.javaClass.simpleName }.toSet())
-        assertSame(g.browserEndpoint, g.endpoints.single { it is BrowserEndpoint })
+    @Test fun `서버 없이 요청을 처리하는 라우터는 HTTP 입구에서도 그대로 쓴다`() {
+        val graph = fx.graph()
+        assertSame(graph.router, fx.entryPoints(graph).gateway.router)
     }
 }

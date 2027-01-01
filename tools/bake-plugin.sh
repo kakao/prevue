@@ -15,7 +15,7 @@ bake() {
   J="$(python3 "$ROOT/tools/lint/gradle_jdk.py")"
   [ -n "$J" ] && export JAVA_HOME="$J"
   (cd "$ROOT/src/server" && ./gradlew -q ${GRADLE_FLAGS:-} bakePlugin -PbakeTo="$OUT" ${PINNED:+-Pprevue.bakeJavac=21} -Pkotlin.compiler.execution.strategy=in-process)
-  [ -x "$ROOT/src/clients/viewer/node_modules/.bin/vite" ] || { echo "뷰어를 구울 node_modules 가 없다 — npm ci --prefix src/clients/viewer" >&2; exit 1; }
+  [ -x "$ROOT/node_modules/.bin/vite" ] || { echo "뷰어를 구울 node_modules 가 없다 — npm ci" >&2; exit 1; }
   node "$ROOT/src/clients/viewer/build.mjs" --out "$OUT/viewer" >/dev/null
   python3 "$ROOT/tools/bake-client.py" "$OUT"
 }
@@ -30,7 +30,7 @@ case "${1:-}" in
     bake "$TMP"
     FAIL=0
     for part in bin runtime skills; do
-      diff -rq -x __pycache__ "$TMP/$part" "$WANT/$part" || FAIL=1
+      diff -rq "$TMP/$part" "$WANT/$part" || FAIL=1
     done
     [ -x "$WANT/bin/prevue-mcp" ] || { echo "$WANT/bin/prevue-mcp is not executable"; FAIL=1; }
     if [ -e "$WANT/cli" ] || [ -L "$WANT/cli" ]; then

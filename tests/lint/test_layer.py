@@ -9,14 +9,14 @@ import lint  # noqa: E402
 
 PATHS = [
     "src/server/core/src/main/kotlin/prevue/application/service/Tabs.kt",
-    "src/server/api/src/main/kotlin/prevue/infrastructure/controller/http/HttpGateway.kt",
+    "src/server/inbound/http/src/main/kotlin/prevue/inbound/http/controller/http/HttpGateway.kt",
 ]
 CONFIG = """style:
-  ForbiddenImport/application:
+  ForbiddenImport/core:
     includes: ['**/prevue/application/**']
   ForbiddenImport/technology:
-    includes: ['**/prevue/infrastructure/controller/**',
-               "**/prevue/infrastructure/render/**"]
+    includes: ['**/prevue/inbound/http/controller/**',
+               "**/prevue/outbound/render/**"]
     excludes: ['**/prevue/domain/**']
     forbiddenImports:
       - { value: 'java.awt.*', reason: 'x' }
@@ -24,7 +24,7 @@ CONFIG = """style:
     includes:
       - '**/prevue/application/**'
   ForbiddenImport/relative:
-    includes: ['src/server/core/**', '**/prevue/{application,infrastructure}/**']
+    includes: ['src/server/core/**', '**/prevue/{application,inbound}/**']
 """
 
 
@@ -74,10 +74,10 @@ class LayerSeeds(unittest.TestCase):
 
     def test_줄_끝_표시만_기대로_읽는다(self):
         expected = lint.seed_expectations()
-        self.assertIn(("tests/lint/layer/prevue/infrastructure/controller/http/Seed.kt", 5, "ForbiddenImport/http"), expected)
-        self.assertIn(("tests/lint/layer/prevue/application/service/Seed.kt", 4, "ForbiddenImport/application"), expected)
+        self.assertIn(("tests/lint/layer/prevue/inbound/http/controller/http/Seed.kt", 5, "ForbiddenImport/http"), expected)
+        self.assertIn(("tests/lint/layer/prevue/application/service/Seed.kt", 4, "ForbiddenImport/core"), expected)
         self.assertFalse(any(path.endswith("bindings/Seed.kt") for path, _, _ in expected))
-        self.assertIn(("tests/lint/layer/prevue/infrastructure/controller/Seed.kt", 6, "ForbiddenImport/controller"), expected)
+        self.assertIn(("tests/lint/layer/prevue/inbound/http/controller/Seed.kt", 6, "ForbiddenImport/controller"), expected)
 
     def test_갈래마다_심은_위반이_있다(self):
         with open(lint.DETEKT_CONFIG, encoding="utf-8") as f:

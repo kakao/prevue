@@ -1,0 +1,4 @@
+.icon { flex: 0 0 auto; width: var(--icon-medium); height: var(--icon-medium); color: var(--file-icon, var(--on-surface-variant)); }
+/* 그림 시작 — KMP 표식. 공식 단색판의 색 그대로라 크롬 역할 색으로 칠하지 않는다(D-134) */
+.kmp { color: var(--art-kmp); }
+/* 그림 끝 */

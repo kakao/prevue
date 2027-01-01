@@ -1,0 +1,17 @@
+Waits until the saved files compile and every card of that board is a new image, then answers in show's shape (detail as in show). Default 50 seconds, at most 110.
+Without files, it is the current board's file. If you edited a shared component (another module), give that file — the server watches every module the app contains.
+If an external build is updating the outputs, it waits for the new result within the time limit. stale.build.pending:true means waiting for that update; if it doesn't finish in time, it answers TIMEOUT with the reason it waited.
+
+  exit 0   cards[]'s images are the images of this save
+  exit 1   read failure — for COMPILE check stale.compile.remedyCall or fix the code (the image is from before the save). TIMEOUT means message says what it couldn't wait for
+           rendered:false means a card failed — read failure and message on the cards with rendered:false
+           interactive with message means a card is interactive and some other cards are still images from before the save (fresh:false on
+           those cards). They're redrawn once input is quiet for a second, and wait waits for that within the time limit. Read message:
+           either the time ran out and waiting again continues, or the rest can't be drawn until the card is turned off and waiting again won't help
+           stale.resources or stale.expect-actual means a save isn't in the images, even with rendered:true (fresh is null). It stays 1
+           for every file until that is cleared — follow the reason's remedy (remedyCall when present); waiting again doesn't clear it
+  exit 3   couldn't reach the server. networkBlocked:true means the environment blocks local access. authenticationFailed:true means the local server could not be verified. Stop in either case
+
+The verdict (ok · rendered · fresh · interactive · message · failure) comes first and cards last — reading just the start shows the verdict.
+wait answers only for the tab being viewed (tab). To see another tab's result, show that file.
+Don't guess the waiting time and read status after a sleep — you will take an old image for a new one.

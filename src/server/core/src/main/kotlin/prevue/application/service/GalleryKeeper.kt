@@ -3,15 +3,15 @@ package prevue.application.service
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import prevue.application.domain.model.SourceId
+import prevue.domain.model.SourceId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import prevue.application.domain.model.CardResult
-import prevue.application.domain.model.Shot
-import prevue.application.domain.model.WorkspaceEvent
-import prevue.application.domain.model.WorkspaceState
-import prevue.application.domain.rule.buildPending
+import prevue.domain.model.CardResult
+import prevue.domain.model.Shot
+import prevue.domain.model.WorkspaceEvent
+import prevue.domain.model.WorkspaceState
+import prevue.domain.policy.buildPending
 import prevue.application.port.GalleryShots
 
 @SingleIn(AppScope::class)

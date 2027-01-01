@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.server.fake.Fixture
-import prevue.application.domain.model.Status
+import prevue.domain.model.Status
 
 class WorkspaceSnapshotTest {
     private val fx = Fixture()

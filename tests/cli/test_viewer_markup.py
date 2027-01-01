@@ -24,27 +24,29 @@ class ViewerMarkup(HTMLParser):
                 break
 
 
-class GlobalPanels(unittest.TestCase):
-    def test_global_panels_are_independent_of_contextual_controls(self):
+class ViewerShell(unittest.TestCase):
+    def test_overlays_are_mounted_at_runtime(self):
         markup = ViewerMarkup()
         markup.feed((Path(__file__).resolve().parents[2] / "build/plugin/viewer/index.html").read_text())
-        for panel in ("chooser", "qoCurtain", "qoSheet", "help"):
-            with self.subTest(panel=panel):
-                self.assertEqual(markup.parents[panel], "body")
+        self.assertEqual(markup.parents["viewer"], "body")
+        self.assertEqual(markup.parents["bar"], "viewer")
+        self.assertNotIn("chooser", markup.parents)
 
 
-
-class ModuleScripts(HTMLParser):
+class PageResources(HTMLParser):
     def __init__(self):
         super().__init__()
+        self.styles = []
         self.modules = 0
         self.inline = []
         self.open_inline = False
 
     def handle_starttag(self, tag, attrs):
+        attributes = {k: (v or "") for k, v in attrs}
+        if tag == "link" and "stylesheet" in attributes.get("rel", "").lower().split():
+            self.styles.append(attributes.get("href"))
         if tag != "script":
             return
-        attributes = {k: (v or "") for k, v in attrs}
         if attributes.get("type", "").strip().lower() == "module":
             self.modules += 1
         self.open_inline = "src" not in attributes
@@ -59,13 +61,26 @@ class ModuleScripts(HTMLParser):
 
 
 class ModuleEntries(unittest.TestCase):
+    def test_stylesheets_are_linked_in_page_order(self):
+        viewer = Path(__file__).resolve().parents[2] / "build/plugin/viewer"
+        for page, expected in {
+            "prepare.html": ["tokens.css", "preparation.css", "modules.css"],
+            "index.html": ["tokens.css", "style.css", "resize.css", "preparation.css", "modules.css"],
+        }.items():
+            with self.subTest(page=page):
+                markup = PageResources()
+                markup.feed((viewer / page).read_text())
+                self.assertEqual(markup.styles, expected)
+                for name in expected:
+                    self.assertGreater((viewer / name).stat().st_size, 0)
+
     # strings.js 는 최상위 await 로 사전을 받는다. WebKit 은 진입 모듈이 둘이면 두 번째 그래프가 그 await 를 기다리지 않아
     # 사전 · 보드 모듈이 초기화 전에 불려(TDZ) 뷰어가 준비 화면에 멈췄다 — 진입점은 페이지마다 하나고, 인라인 스크립트도 모듈을 부르지 않는다.
     def test_each_page_has_one_module_entry(self):
         viewer = Path(__file__).resolve().parents[2] / "build/plugin/viewer"
         for page in ("index.html", "prepare.html"):
             with self.subTest(page=page):
-                scripts = ModuleScripts()
+                scripts = PageResources()
                 scripts.feed((viewer / page).read_text())
                 self.assertEqual(scripts.modules, 1)
                 self.assertFalse(any("import(" in code for code in scripts.inline))
@@ -74,7 +89,7 @@ class ModuleEntries(unittest.TestCase):
 class PreparationWordmark(unittest.TestCase):
     def test_preparation_wordmark_matches_rail_brand(self):
         root = Path(__file__).resolve().parents[2]
-        scene = (root / "src/clients/viewer/src/preparation/PreparationScene.tsx").read_text()
+        scene = (root / "src/clients/viewer/src/shared/ui/Glyph.tsx").read_text()
         page = (root / "build/plugin/viewer/index.html").read_text()
         brand = re.search(r'<span class="brand".*?</svg>', page, re.S).group(0)
         glyph = re.search(r"function Glyph.*?</svg>", scene, re.S).group(0)
@@ -90,7 +105,7 @@ class PreparationNames(unittest.TestCase):
     def test_preparation_names_do_not_appear_in_viewer_styles(self):
         root = Path(__file__).resolve().parents[2]
         viewer = root / "build/plugin/viewer"
-        markup = "".join(p.read_text() for p in sorted((root / "src/clients/viewer/src/preparation").glob("*.tsx")))
+        markup = "".join(p.read_text() for p in sorted((root / "src/clients/viewer/src/pages/preparation").glob("*.tsx")))
         names = [r"\." + re.escape(c) for attr in re.findall(r'className="([^"]+)"', markup) for c in attr.split()]
         names += ["#" + re.escape(i) for i in re.findall(r'id="([^"]+)"', markup)]
         sheets = [h for h in re.findall(r'<link rel="stylesheet" href="([^"]+)"', (viewer / "index.html").read_text()) if h != "preparation.css"]

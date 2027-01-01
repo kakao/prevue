@@ -6,7 +6,7 @@ import sys
 import unittest
 
 from cli_source import SRC
-from clients.sdk.contract import COMMANDS
+from clients.agent.contract import COMMANDS
 from launcher import prevue_result as P
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,19 +37,30 @@ class OutcomeTable(unittest.TestCase):
     def test_서버와_실행기의_응답이_선언한_앞머리와_갈래를_지킨다(self):
         declared = json.loads((SRC / "contract/commands.json").read_text(encoding="utf-8"))["answer"]
         seen = {row["side"] for row in rows()}
-        self.assertEqual(seen, {"server", "cli"})
+        self.assertEqual(seen, {"server", "launcher"})
         for row in rows():
             with self.subTest(scenario=row["scenario"]):
                 out = answer(row)
                 self.assertEqual(list(out)[:3], declared["head"])
                 self.assertIn(out["outcome"], declared["outcomes"])
                 self.assertEqual([type(out[key]) for key in declared["head"]], [bool, str, int])
+                image = declared["image"] if COMMANDS[row["command"]]["draws"] else []
+                self.assertEqual([key for key in declared["image"] if key in out], image)
 
     def test_갈래를_싣는_명령이_선언과_같다(self):
         self.assertEqual(set(P.LOOP), {name for name, spec in COMMANDS.items() if spec["outcome"]})
 
+    def test_그림을_다루는_명령이_선언과_같고_서버_전_응답도_그림_판정을_싣는다(self):
+        self.assertEqual(set(P.DRAWS), {name for name, spec in COMMANDS.items() if spec["draws"]})
+        for command in P.DRAWS:
+            with self.subTest(command):
+                for given in ({"ok": False, "error": "x"}, {"ok": False, "exitCode": 3, "error": "x"}):
+                    out = P.sealed(command, 3, json.dumps(given))[1]
+                    self.assertEqual((out["ok"], out["exitCode"], out["rendered"], out["fresh"]), (False, 3, None, None))
+        self.assertNotIn("rendered", P.sealed("doctor", 3, '{"ok":false}')[1])
+
     def test_서버가_판정한_응답은_다시_판정하지_않는다(self):
-        judged = {"ok": True, "outcome": "BoardDone", "exitCode": 1, "complete": False}
+        judged = {"ok": False, "outcome": "BoardDone", "exitCode": 1, "rendered": True, "fresh": False}
         self.assertEqual(P.sealed("wait", 1, json.dumps(judged)), ("", judged))
         self.assertEqual(P.exit_code(judged, "200"), 1)
         self.assertEqual([P.exit_code({}, status) for status in ("200", "422")], [0, 1])

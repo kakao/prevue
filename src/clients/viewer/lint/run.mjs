@@ -4,12 +4,19 @@ import { fileURLToPath } from 'node:url';
 import stylelint from 'stylelint';
 import { ESLint } from 'eslint';
 import { stylelintConfig } from '../stylelint.config.mjs';
+import { fsdFindings, layerFindings } from './fsd.mjs';
 import { sources } from './files.mjs';
 import { directiveProblems } from './eslint-plugin.mjs';
 
 const HERE = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const NEW_VALUE = '새 값이 필요하면 tokens.css 와 Storybook 재료/Tokens(src/clients/viewer/stories/Tokens.stories.tsx)를 같은 PR 에서 고친다. 색 역할이면 tests/viewer/contrast-pairs.json 도';
 const ADVICE = {
+  'architecture/no-effect': ['Effect 사용', '렌더 중 계산하거나 이벤트, 콜백 ref, useSyncExternalStore 로 처리한다'],
+  'architecture/direct-network': ['뷰어의 직접 통신', '서버 요청과 스트림은 runtime/api와 runtime/pictures를 거친다'],
+  'architecture/ui-network': ['UI 직접 통신', '통신은 api 에 두고 화면에는 값과 동작을 넘긴다'],
+  'architecture/pure-logic': ['순수 로직의 외부 의존', 'DOM 과 React 에서 읽은 값만 넘긴다'],
+  'fsd/forbidden-imports': ['의존 방향 위반', '하위 레이어만 참조하고 동급 기능은 상위에서 조합한다'],
+  'fsd/no-public-api-sidestep': ['공개 진입점 우회', '다른 슬라이스에는 index.ts 로 접근한다'],
   'viewer/raw-color': ['날색', '역할 이름(--surface · --on-surface · --outline · --pick …)을 쓴다'],
   'viewer/raw-type': ['글자 날값', 'font: var(--type-*) 한 줄로 쓴다. 굵기만 바꿀 때는 --weight-*'],
   'viewer/raw-corner': ['모서리 날값', '--corner-small · medium · large · full'],
@@ -17,7 +24,7 @@ const ADVICE = {
   'viewer/raw-motion': ['시간 · 이징 날값', '--duration-* · --easing-*, 계단 지연은 --motion-stagger 의 배수. JS 는 motionMs · motionToken 으로 읽는다'],
   'viewer/raw-space': ['간격 날값', '--space-*'],
   'viewer/primitive': ['원시값', '역할 이름을 쓴다. 색 원시값은 라이트 · 다크 한쪽 값이다'],
-  'viewer/scene-import': ['src/scene 직접 import', 'src/runtime/resize-scene 입구로만 부른다 — 직접 부르면 viewer.js 에 장면이 한 벌 더 든다'],
+  'viewer/scene-import': ['src/app/scene 직접 import', 'src/app/runtime/resize-scene 입구로만 부른다 — 직접 부르면 viewer.js 에 장면이 한 벌 더 든다'],
   'viewer/preparation-css-import': ['준비 스타일 직접 import', '준비 서버가 preparation.css 를 제공하고 두 HTML 이 링크한다'],
   'viewer/strings-import': ['컴포넌트의 사전 직접 import', 'MessagesContext 의 사전을 쓴다 — Storybook 과 SSR 도 자기 사전을 넘긴다'],
   'viewer/image-src': ['JSX의 이미지 src', '#shot 은 작업 공간에서 갱신하고, 보드 카드 그림은 swapImage 로 교체한다'],
@@ -94,7 +101,8 @@ async function scriptFindings(dir, files) {
   const eslint = scriptLinter(dir);
   const out = [];
   for (const result of await eslint.lintFiles(files)) {
-    for (const message of result.messages) {
+    const suppressed = result.suppressedMessages.filter(m => m.ruleId?.startsWith('architecture/'));
+    for (const message of [...result.messages, ...suppressed]) {
       const finding = !message.fatal && scriptFinding(message);
       if (!finding) throw new Unrunnable(`ESLint 가 ${result.filePath} 를 읽지 못했다 — ${message.line}행 ${message.message}`);
       out.push([result.filePath, ...finding]);
@@ -110,8 +118,10 @@ export async function check(root) {
   const files = sources(dir);
   if (!files.length) throw new Unrunnable(`${dir} 에 검사할 파일이 없다`);
   const found = [
+    ...layerFindings(dir, files),
+    ...await fsdFindings(dir),
     ...await styleFindings(dir, files.filter(f => /\.(css|html)$/.test(f))),
-    ...await scriptFindings(dir, files.filter(f => /\.(js|ts|tsx|html)$/.test(f))),
+    ...await scriptFindings(dir, files.filter(f => !f.endsWith('.css'))),
   ];
   return found
     .map(([file, line, rule, evidence]) => ({ path: path.relative(root, file).split(path.sep).join('/'), line, rule, advice: advice(rule, evidence) }))

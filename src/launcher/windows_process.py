@@ -42,6 +42,7 @@ QUERY_LIMITED_INFORMATION = 0x1000
 WINDOWS_EPOCH_MS = 11644473600000
 JOB_EXTENDED_LIMITS = 9
 JOB_BREAKAWAY_OK = 0x00000800
+JOB_KILL_ON_CLOSE = 0x00002000
 CREATE_BREAKAWAY_FROM_JOB = 0x01000000
 DETACHED_PROCESS = 0x00000008
 OWNED_JOB = "_PREVUE_OWNED_JOB"
@@ -163,7 +164,11 @@ class OwnedProcess:
 
     def terminate(self):
         if not terminate_job(self.job, 1):
-            raise c.WinError(c.get_last_error())
+            error = c.WinError(c.get_last_error())
+            limits = ExtendedJobLimits()
+            limits.basic.flags = JOB_BREAKAWAY_OK | JOB_KILL_ON_CLOSE
+            set_job_limits(self.job, JOB_EXTENDED_LIMITS, c.byref(limits), c.sizeof(limits))
+            raise error
 
     def close_job(self):
         _winapi.CloseHandle(self.job)

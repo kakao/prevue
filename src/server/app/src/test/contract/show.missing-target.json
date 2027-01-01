@@ -3,13 +3,17 @@
   "schema": {
     "error": "string",
     "exitCode": "number",
+    "fresh": "null",
     "ok": "boolean",
-    "outcome": "string"
+    "outcome": "string",
+    "rendered": "null"
   },
   "example": {
     "ok": false,
     "outcome": "Failed",
     "exitCode": 1,
+    "rendered": null,
+    "fresh": null,
     "error": "java.lang.IllegalArgumentException: target(파일 경로 또는 FQN)이 필요하다"
   }
 }

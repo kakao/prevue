@@ -1,7 +1,7 @@
 package prevue.server
 
 import prevue.server.fake.observedSource
-import prevue.infrastructure.bindings.SystemClocks
+import prevue.outbound.bindings.SystemClocks
 import android.graphics.Insets
 import android.graphics.Rect
 import android.view.DisplayCutout
@@ -24,26 +24,26 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.condition.EnabledIf
-import prevue.application.domain.model.AppInsets
-import prevue.application.domain.model.CardOverride
-import prevue.application.domain.model.ChromeMark
-import prevue.application.domain.model.DeviceModel
-import prevue.application.domain.model.DeviceOrientation
-import prevue.application.domain.model.InsetEdges
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.ScreenSize
-import prevue.application.domain.model.SystemUi
-import prevue.application.domain.model.ViewNode
-import prevue.application.domain.rule.DeviceChrome
+import prevue.domain.model.AppInsets
+import prevue.domain.model.CardOverride
+import prevue.domain.model.ChromeMark
+import prevue.domain.model.DeviceModel
+import prevue.domain.model.DeviceOrientation
+import prevue.domain.model.InsetEdges
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.ScreenSize
+import prevue.domain.model.SystemUi
+import prevue.domain.model.ViewNode
+import prevue.domain.policy.DeviceChrome
 import prevue.application.port.LiveSession
 import prevue.server.fake.realDispatchers
-import prevue.infrastructure.compile.HotCompiler
-import prevue.infrastructure.dump.ClasspathSpec
-import prevue.infrastructure.render.ApkWithAssets
-import prevue.infrastructure.render.DeviceChromePainter
-import prevue.infrastructure.render.LayoutlibSession
-import prevue.infrastructure.render.LayoutlibInsets
-import prevue.infrastructure.render.RenderEngine
+import prevue.outbound.compile.HotCompiler
+import prevue.outbound.dump.ClasspathSpec
+import prevue.outbound.render.ApkWithAssets
+import prevue.outbound.render.DeviceChromePainter
+import prevue.outbound.render.LayoutlibSession
+import prevue.outbound.render.LayoutlibInsets
+import prevue.outbound.render.RenderEngine
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal abstract class InsetsRenderChecks(

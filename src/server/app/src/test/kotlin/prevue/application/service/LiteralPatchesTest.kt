@@ -1,22 +1,24 @@
 package prevue.application.service
 
-import prevue.application.domain.model.BuildOutput
+import prevue.application.service.HotReload.Companion.reloadAnswer
+import prevue.domain.model.BuildOutput
 import prevue.server.fake.observedSource
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import prevue.server.fake.Fixture
 import prevue.server.fake.awaitBoardFilled
-import prevue.application.domain.model.BuildChange
-import prevue.application.domain.model.CompileResult
-import prevue.application.domain.model.LiteralSite
-import prevue.application.domain.model.LiteralTable
-import prevue.application.domain.model.SourceChange
-import prevue.application.domain.model.ReloadResult
-import prevue.application.domain.model.WaitResult
+import prevue.domain.model.BuildChange
+import prevue.domain.model.CompileResult
+import prevue.domain.model.LiteralSite
+import prevue.domain.model.LiteralTable
+import prevue.domain.model.SourceChange
+import prevue.domain.model.ReloadResult
+import prevue.domain.model.WaitResult
 import prevue.server.fake.TestGraph
 
 class LiteralPatchesTest {
@@ -29,10 +31,10 @@ class LiteralPatchesTest {
     private fun source(pad: Int, tail: String = "") =
         "package demo\nimport androidx.compose.ui.tooling.preview.Preview\n@Preview\nfun Card0() { pad($pad) }\n@Preview\nfun Card1() {}\n$tail"
 
-    private fun table(f: File, text: String = f.readText()): LiteralTable? {
-        val m = Regex("pad\\((\\d+)\\)").find(text) ?: return null
-        return LiteralTable(f.absolutePath, "demo.LiveLiterals\$${f.nameWithoutExtension}Kt",
-            listOf(LiteralSite(key, m.groups[1]!!.range.first, "Int", true, m.groupValues[1].toInt())))
+    private fun table(file: File, text: String = file.readText()): LiteralTable? {
+        val match = Regex("pad\\((\\d+)\\)").find(text) ?: return null
+        return LiteralTable(file.absolutePath, "demo.LiveLiterals\$${file.nameWithoutExtension}Kt",
+            listOf(LiteralSite(key, match.groups[1]!!.range.first, "Int", true, match.groupValues[1].toInt())))
     }
 
     private fun opened(): TestGraph {
@@ -41,15 +43,15 @@ class LiteralPatchesTest {
         return fx.graph().also { runBlocking { it.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }; it.workspace.awaitBoardFilled() }
     }
 
-    private fun TestGraph.write(text: String, f: File = fx.file) { f.writeText(text); f.setLastModified(f.lastModified() + 1_000) }
+    private fun TestGraph.write(text: String, file: File = fx.file) { file.writeText(text); file.setLastModified(file.lastModified() + 1_000) }
     private fun TestGraph.watch(vararg files: File = arrayOf(fx.file)): ReloadResult = runBlocking {
         hotReload.applySave(files.map(File::getPath), "watch", SourceChange(files.map(File::observedSource), files.maxOf { it.lastModified() }, System.currentTimeMillis(), System.nanoTime()))
     }
-    private fun TestGraph.waited(): WaitResult = runBlocking { status.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
+    private fun TestGraph.waited(): WaitResult = runBlocking { renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
 
     @Test fun `같은 내용의 감시 저장은 컴파일도 렌더도 하지 않는다`() {
         val uc = opened()
-        uc.write(source(16)); assertTrue(uc.watch().ok)
+        uc.write(source(16)); assertTrue(uc.watch().reloadAnswer().ok)
         assertEquals(1, fx.compiler.compiled.size)
         uc.workspace.awaitBoardFilled()
         val gen = uc.workspace.now.board!!.gen
@@ -60,7 +62,7 @@ class LiteralPatchesTest {
         assertEquals(1, fx.compiler.compiled.size)
         assertEquals(emptyList<Any>(), fx.renderer.shown.toList())
         assertEquals(gen, uc.workspace.now.board!!.gen)
-        assertTrue(uc.waited().ok)
+        assertTrue(RenderWait.Assessment(uc.waited()).ok)
     }
 
     @Test fun `리터럴만 바꾼 감시 저장은 컴파일 없이 값을 넣고 세대를 올린다`() {
@@ -70,13 +72,13 @@ class LiteralPatchesTest {
         val gen = uc.workspace.now.board!!.gen
 
         uc.write(source(24))
-        val r = uc.watch() as ReloadResult.Rendered
-        assertEquals(CompileResult.LITERALS, r.result.shot.compile?.exitCode)
+        val rendered = uc.watch() as ReloadResult.Rendered
+        assertEquals(CompileResult.LITERALS, rendered.result.shot.compile?.exitCode)
         assertEquals(1, fx.compiler.compiled.size)
         assertEquals(listOf(owner to mapOf<String, Any>(key to 24)), fx.renderer.patched.toList())
-        val w = uc.waited() as WaitResult.BoardDone
-        assertTrue(w.ok)
-        assertEquals(gen + 1, w.gen)
+        val waited = uc.waited() as WaitResult.BoardDone
+        assertTrue(RenderWait.Assessment(waited).ok)
+        assertEquals(gen + 1, waited.gen)
 
         uc.write(source(16))
         uc.watch()
@@ -111,7 +113,7 @@ class LiteralPatchesTest {
         uc.write(source(16)); uc.watch()
         uc.workspace.awaitBoardFilled()
         fx.renderer.exceptions.add("흔들리는 렌더")
-        uc.write(source(16, "// 코드가 바뀌었다\n")); assertTrue(!uc.watch().ok)
+        uc.write(source(16, "// 코드가 바뀌었다\n")); assertFalse(uc.watch().reloadAnswer().ok)
         uc.write(source(16, "// 코드가 바뀌었다\n"))
         assertTrue(uc.watch() is ReloadResult.Rendered)
         assertEquals(3, fx.compiler.compiled.size)
@@ -133,7 +135,7 @@ class LiteralPatchesTest {
         val uc = opened()
         uc.write(source(16)); uc.watch()
         uc.write(source(24))
-        runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "cli") }
+        runBlocking { uc.hotReload.applySave(listOf(fx.file.path), "agent") }
         assertEquals(2, fx.compiler.compiled.size)
 
         runBlocking { uc.boards.focus(0, by = "test") }
@@ -192,7 +194,7 @@ class LiteralPatchesTest {
     @Test fun `컴파일하는 사이 또 저장된 파일은 다음 리터럴 저장도 컴파일한다`() {
         val uc = opened()
         uc.write(source(16))
-        fx.compiler.literals = { f -> table(f, source(16)) }
+        fx.compiler.literals = { file -> table(file, source(16)) }
         fx.compiler.fails = { _, _ -> uc.write(source(20)); false }
         uc.watch()
         fx.compiler.fails = { _, _ -> false }
@@ -225,7 +227,7 @@ class LiteralPatchesTest {
     @Test fun `실패한 묶음에서 성공한 모듈의 값만 뺀다`() {
         val uc = opened()
         val lib = "package lib\nfun libCard() { pad(16) }\n"
-        fx.compiler.literals = { f -> table(f)?.let { t -> if (f == fx.libFile) t.copy(sites = t.sites.map { it.copy(key = "lib") }) else t } }
+        fx.compiler.literals = { file -> table(file)?.let { table -> if (file == fx.libFile) table.copy(sites = table.sites.map { it.copy(key = "lib") }) else table } }
         uc.write(source(16)); uc.write(lib, fx.libFile); uc.watch(fx.file, fx.libFile)
         uc.write(source(24)); uc.write(lib.replace("16", "24"), fx.libFile)
         assertEquals(CompileResult.LITERALS, (uc.watch(fx.file, fx.libFile) as ReloadResult.Rendered).result.shot.compile?.exitCode)
@@ -239,7 +241,7 @@ class LiteralPatchesTest {
     @Test fun `한 묶음에서 하나라도 못 넣으면 컴파일하고 앞서 넣은 값을 뺀다`() {
         val uc = opened()
         val lib = "package lib\nfun libCard() { pad(16) }\n"
-        fx.compiler.literals = { f -> table(f)?.let { t -> if (f == fx.libFile) t.copy(sites = t.sites.map { it.copy(key = "lib") }) else t } }
+        fx.compiler.literals = { file -> table(file)?.let { table -> if (file == fx.libFile) table.copy(sites = table.sites.map { it.copy(key = "lib") }) else table } }
         uc.write(source(16)); uc.write(lib, fx.libFile); uc.watch(fx.file, fx.libFile)
         fx.renderer.refuses = setOf("demo.LiveLiterals\$ThemeKt")
         fx.renderer.dropped.clear()

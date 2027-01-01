@@ -7,6 +7,7 @@
           "changed": "boolean",
           "failure": "null",
           "fqn": "string",
+          "fresh": "boolean",
           "gen": "number",
           "height": "number",
           "image": "string",
@@ -14,7 +15,6 @@
           "index": "number",
           "message": "null",
           "name": "string",
-          "ok": "boolean",
           "paramCount": "number",
           "paramIndex": "number",
           "paramLabel": "null",
@@ -23,7 +23,6 @@
           "previewId": "string",
           "renderMs": "number",
           "rendered": "boolean",
-          "stale": "boolean",
           "taskMs": "number",
           "thumb": "string",
           "tree": "string",
@@ -33,7 +32,9 @@
       ],
       "file": "string",
       "focus": "number",
-      "gen": "number"
+      "fresh": "boolean",
+      "gen": "number",
+      "rendered": "boolean"
     },
     "bootstrapMs": "number",
     "borrowedCount": "null",
@@ -73,6 +74,7 @@
         "frames": "number",
         "tickMs": "number"
       },
+      "fresh": "boolean",
       "freshLoader": "boolean",
       "height": "number",
       "image": "string",
@@ -91,6 +93,7 @@
         "previewId": "string"
       },
       "renderMs": "number",
+      "rendered": "boolean",
       "stale": {},
       "status": "string",
       "taskMs": "number",
@@ -113,6 +116,7 @@
     "modules": [
       "string"
     ],
+    "ok": "boolean",
     "out": "string",
     "outBytes": "number",
     "outMaxBytes": "number",
@@ -167,6 +171,7 @@
     "work": "null"
   },
   "example": {
+    "ok": true,
     "exitCode": 0,
     "repo": "<repo>",
     "module": ":app",
@@ -188,9 +193,11 @@
       "index": 1,
       "methodParams": []
     },
-    "shownBy": "cli",
+    "shownBy": "agent",
     "shownAt": "<at>",
     "board": {
+      "rendered": true,
+      "fresh": true,
       "file": "<repo>/app/src/main/kotlin/demo/Cards.kt",
       "focus": 0,
       "gen": 0,
@@ -202,12 +209,11 @@
           "name": "Card0",
           "params": {},
           "gen": 0,
-          "stale": false,
           "rendered": true,
+          "fresh": true,
           "paramIndex": 0,
           "paramCount": 1,
           "paramLabel": null,
-          "ok": true,
           "failure": null,
           "message": null,
           "width": 100,
@@ -229,12 +235,11 @@
           "name": "Card1",
           "params": {},
           "gen": 0,
-          "stale": false,
           "rendered": true,
+          "fresh": true,
           "paramIndex": 0,
           "paramCount": 1,
           "paramLabel": null,
-          "ok": true,
           "failure": null,
           "message": null,
           "width": 100,
@@ -312,7 +317,9 @@
         "burstMs": 0,
         "firstChangeMs": -1,
         "firstChangeTick": -1
-      }
+      },
+      "rendered": true,
+      "fresh": true
     },
     "work": null,
     "size": null,

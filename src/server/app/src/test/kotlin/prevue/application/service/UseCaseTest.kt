@@ -1,14 +1,17 @@
 package prevue.application.service
 
-import prevue.application.domain.model.BuildOutput
+import prevue.application.service.HotReload.Companion.reloadAnswer
+import prevue.domain.model.BuildOutput
 import prevue.server.fake.observedSource
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertNotNull
-import prevue.application.domain.model.Keyed
-import prevue.application.domain.model.PhraseException
-import prevue.application.domain.model.TabMove
-import prevue.application.domain.model.TargetCandidates
+import prevue.domain.model.Keyed
+import prevue.domain.model.BlockedRequest
+import prevue.domain.model.Blocker
+import prevue.domain.model.PhraseException
+import prevue.domain.model.TabMove
+import prevue.domain.model.TargetCandidates
 import app.cash.turbine.test
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -21,8 +24,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.future.future
-import prevue.application.domain.model.BoardFill
-import prevue.application.domain.model.Pointed
+import prevue.domain.model.BoardFill
+import prevue.domain.model.Pointed
 import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
@@ -34,21 +37,21 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.BuildChange
-import prevue.application.domain.model.FailureKind
-import prevue.application.domain.model.CardResult
-import prevue.application.domain.model.DeviceModel
-import prevue.application.domain.model.ScreenSize
-import prevue.application.domain.model.SystemUi
-import prevue.application.domain.model.SystemBars
-import prevue.application.domain.model.SystemUiState
+import prevue.domain.model.BuildChange
+import prevue.domain.model.FailureKind
+import prevue.domain.model.CardResult
+import prevue.domain.model.DeviceModel
+import prevue.domain.model.ScreenSize
+import prevue.domain.model.SystemUi
+import prevue.domain.model.SystemBars
+import prevue.domain.model.SystemUiState
 import org.junit.jupiter.api.assertThrows
-import prevue.application.domain.model.ExternalResult
-import prevue.application.domain.model.ReloadResult
-import prevue.application.domain.model.SkipReason
-import prevue.application.domain.model.Vacancy
-import prevue.application.domain.model.WaitResult
-import prevue.application.domain.model.WorkspaceEvent
+import prevue.domain.model.ExternalResult
+import prevue.domain.model.ReloadResult
+import prevue.domain.model.SkipReason
+import prevue.domain.model.Vacancy
+import prevue.domain.model.WaitResult
+import prevue.domain.model.WorkspaceEvent
 import prevue.server.fake.FakeClock
 import prevue.server.fake.Fixture
 import prevue.server.fake.awaitBoardFilled
@@ -72,11 +75,11 @@ class UseCaseTest {
         val during = CopyOnWriteArrayList<Any?>()
         fx.compiler.fails = { _, _ -> during += uc.status.read().work; false }
         uc.save(by = "watch")
-        assertEquals(listOf(prevue.application.domain.model.Work.Compiling(listOf(uc.sourceFiles.source(fx.file.observedSource().id)), "watch")), during.distinct())
+        assertEquals(listOf(prevue.domain.model.Work.Compiling(listOf(uc.sourceFiles.source(fx.file.observedSource().id)), "watch")), during.distinct())
         val after = uc.status.read()
         assertEquals("watch", after.shownBy)
         assertEquals(null, after.work)
-        assertTrue(after.lastShown is prevue.application.domain.model.ShowResult)
+        assertTrue(after.lastShown is prevue.domain.model.ShowResult)
     }
 
     @Test fun `컴파일이 실패해도 진행을 걷고 실패가 마지막으로 보여 준 것이다`() {
@@ -195,7 +198,7 @@ class UseCaseTest {
         uc.save()
         runBlocking { uc.boards.awaitFills() }
         assertEquals(listOf(ws.now.board!!.cards[0].spec), fx.renderer.shown.toList())
-        assertFalse(ws.now.board!!.cards[1].fresh(ws.now.board!!.gen))
+        assertFalse(ws.now.board!!.cards[1].hasResultFor(ws.now.board!!.gen))
     }
 
     @Test fun `current는 live 태스크이고 reload는 board focus부터 그린다`() {
@@ -208,7 +211,7 @@ class UseCaseTest {
         assertEquals(board.cards[board.focus].spec, fx.renderer.shown.first())
     }
 
-    @Test fun `render --at 은 자기 로더의 새 태스크에서 시계를 민다`() {
+    @Test fun `render at 은 자기 로더의 새 태스크에서 시계를 민다`() {
         val uc = opened()
         val current = uc.workspace.now.current!!
         val result = runBlocking { uc.live.renderAt(1600, "test") }
@@ -425,7 +428,7 @@ class UseCaseTest {
         fx.renderer.showGate = null; gate.countDown()
         holder.get(5, TimeUnit.SECONDS)
         assertEquals(CardResult.Skipped(1, SkipReason.RELOAD), card.get(5, TimeUnit.SECONDS))
-        assertTrue(reload.get(5, TimeUnit.SECONDS).ok)
+        assertTrue(reload.get(5, TimeUnit.SECONDS).reloadAnswer().ok)
     }
 
     @Test fun `await는 mtime과 컴파일 시각을 함께 본다`() {
@@ -434,22 +437,22 @@ class UseCaseTest {
         uc.save()
 
         fx.file.setLastModified(40_000_000)
-        val stale = runBlocking { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 20) }
+        val stale = runBlocking { uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 20) }
         assertTrue(stale is WaitResult.TimedOut)
 
         uc.save()
-        assertTrue(runBlocking { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }.ok)
+        assertTrue(RenderWait.Assessment(runBlocking { uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }).ok)
 
-        val waiting = queued { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
+        val waiting = queued { uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
         fx.file.setLastModified(60_000_000)
         uc.save()
-        assertTrue(waiting.get(5, TimeUnit.SECONDS).ok)
+        assertTrue(RenderWait.Assessment(waiting.get(5, TimeUnit.SECONDS)).ok)
     }
 
     @Test fun `저장 반영 대기의 마감과 경과는 벽시계 이동에 영향받지 않는다`() = runTest {
         var wallMs = 10_000_000L
         val uc = fx.graph(clock = { wallMs }, monotonic = { testScheduler.currentTime * 1_000_000 })
-        val waiting = async { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 50) }
+        val waiting = async { uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 50) }
         runCurrent()
 
         wallMs += 10_000
@@ -466,19 +469,19 @@ class UseCaseTest {
 
     @Test fun `기다릴 수 없는 파일은 기다리지 않고 거절한다`() {
         val idle = fx.graph()
-        val none = runCatching { runBlocking { idle.status.awaitRender(emptyList(), timeoutMs = 5_000) } }.exceptionOrNull()
-        assertTrue(none is IllegalArgumentException && "기다릴 파일이 없다" in none.message!!, "$none")
+        val none = runCatching { runBlocking { idle.renderWait.awaitRender(emptyList(), timeoutMs = 5_000) } }.exceptionOrNull()
+        assertEquals(Blocker.NothingToWait, (none as BlockedRequest).blocker)
 
         val uc = opened()
-        val gone = runCatching { runBlocking { uc.status.awaitRender(listOf(java.io.File(fx.srcRoot, "demo/Gone.kt").path), timeoutMs = 5_000) } }.exceptionOrNull()
+        val gone = runCatching { runBlocking { uc.renderWait.awaitRender(listOf(java.io.File(fx.srcRoot, "demo/Gone.kt").path), timeoutMs = 5_000) } }.exceptionOrNull()
         assertTrue(gone is IllegalArgumentException && "파일이 없다" in gone.message!!, "$gone")
         val outside = java.io.File(fx.root, "elsewhere/Out.kt").apply { parentFile.mkdirs(); writeText("package x\n") }
-        val out = runCatching { runBlocking { uc.status.awaitRender(listOf(outside.path), timeoutMs = 5_000) } }.exceptionOrNull()
-        assertTrue(out is IllegalArgumentException && "감시하지 않는 파일" in out.message!! && "Out.kt" in out.message!!, "$out")
+        val out = runCatching { runBlocking { uc.renderWait.awaitRender(listOf(outside.path), timeoutMs = 5_000) } }.exceptionOrNull()
+        assertEquals(Blocker.OutsideWatch(listOf("Out.kt")), (out as BlockedRequest).blocker)
 
         val unwatched = fx.graph(watchRoots = false)
-        val off = runCatching { runBlocking { unwatched.status.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) } }.exceptionOrNull()
-        assertTrue(off is IllegalArgumentException && "감시가 꺼져 있다" in off.message!!, "$off")
+        val off = runCatching { runBlocking { unwatched.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) } }.exceptionOrNull()
+        assertEquals(Blocker.WatchOff, (off as BlockedRequest).blocker)
     }
 
     @Test fun `조립이 화면이 든 그림을 산출물 상한에서 지킨다`() {
@@ -491,7 +494,7 @@ class UseCaseTest {
         val uc = fx.graph()
         runBlocking { uc.tabs.openPreview("demo.CardsKt.Card0", null, emptyMap(), "test") }
         uc.save()
-        val answer = runBlocking { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
+        val answer = runBlocking { uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
         assertEquals(fx.file.canonicalPath, (answer as WaitResult.BoardDone).file.id.location)
     }
 
@@ -502,13 +505,13 @@ class UseCaseTest {
         val reload = async { uc.hotReload.applySave(listOf(fx.file.path), "test") }
         assertTrue(fx.renderer.codeEntered.tryAcquire(5, TimeUnit.SECONDS))
 
-        val waiting = queued { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
+        val waiting = queued { uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 5_000) }
         assertFalse(waiting.isDone, "세대가 오르기 전에 await가 답했다")
 
         gate.countDown()
         val answer = waiting.get(5, TimeUnit.SECONDS) as WaitResult.BoardDone
         reload.get(5, TimeUnit.SECONDS)
-        assertTrue(answer.ok)
+        assertTrue(RenderWait.Assessment(answer).ok)
         assertEquals(1, answer.gen)
     }
 
@@ -535,7 +538,7 @@ class UseCaseTest {
 
     @Test fun `모듈을 넘는 저장은 모듈마다 의존 먼저 컴파일한다`() {
         val uc = opened()
-        assertTrue(runBlocking { uc.hotReload.applySave(listOf(fx.file.path, fx.libFile.path), "test") }.ok)
+        assertTrue(runBlocking { uc.hotReload.applySave(listOf(fx.file.path, fx.libFile.path), "test") }.reloadAnswer().ok)
         assertEquals(listOf(":lib" to listOf(fx.libFile), ":app" to listOf(fx.file)), fx.compiler.compiledBy.toList())
     }
 
@@ -595,7 +598,7 @@ class UseCaseTest {
         fx.compiler.callers = listOf(fx.file)
         fx.renderer.exceptions += "Exception raised during rendering: 'long lib.ThemeKt.accent(int, androidx.compose.runtime.Composer, int)'"
         val result = runBlocking { uc.hotReload.applySave(listOf(fx.libFile.path), "test") }
-        assertTrue(result.ok, (result as? ReloadResult.Rendered)?.result?.shot?.out?.message?.text)
+        assertTrue(result.reloadAnswer().ok, (result as? ReloadResult.Rendered)?.result?.shot?.out?.message?.text)
         assertEquals(uc.workspace.graph.roots, fx.compiler.callerRoots)
         assertEquals(listOf(":lib" to listOf(fx.libFile), ":lib" to listOf(fx.libFile), ":app" to listOf(fx.file)), fx.compiler.compiledBy.toList())
     }
@@ -644,7 +647,7 @@ class UseCaseTest {
         assertFalse(runBlocking { uc.workspace.exclusive { uc.tabs.catchUpIfFree("status") } })
         assertEquals(before, fx.renderer.rerenders.get())
         assertTrue(runBlocking { uc.tabs.catchUpIfFree("status") })
-        assertEquals("status", (uc.workspace.now.lastResult as prevue.application.domain.model.ShowResult).shot.by)
+        assertEquals("status", (uc.workspace.now.lastResult as prevue.domain.model.ShowResult).shot.by)
     }
 
     @Test fun `정착 그림을 아직 싣지 않았을 때 맞추면 다시 그리지 않고 그 그림을 싣는다`() {
@@ -662,7 +665,7 @@ class UseCaseTest {
                 async(start = CoroutineStart.UNDISPATCHED) { uc.tabs.catchUp("viewer"); ws.now.lastResult }.also { settled.await(); drawn = fx.renderer.rerenders.get() }
             }.await()
             assertTrue(caught !== before)
-            assertEquals(settled.await().pending.out.preview, (caught as prevue.application.domain.model.Settled).shot.out.preview)
+            assertEquals(settled.await().pending.out.preview, (caught as prevue.domain.model.Settled).shot.out.preview)
             assertEquals(drawn, fx.renderer.rerenders.get())
             ws.exclusive { }
             assertSame(caught, ws.now.lastResult)
@@ -680,7 +683,7 @@ class UseCaseTest {
         val rerendered = fx.renderer.rerenders.get()
         val sel = runBlocking { uc.live.select(fx.file.path, 3, Pointed("Text", listOf("Text"), null, id), "viewer") }
         assertEquals(rerendered, fx.renderer.rerenders.get())
-        assertEquals("viewer", (ws.now.lastResult as prevue.application.domain.model.ShowResult).shot.by)
+        assertEquals("viewer", (ws.now.lastResult as prevue.domain.model.ShowResult).shot.by)
         assertEquals(ws.now.lastResult!!.image!!.absolutePath, sel.image)
     }
 
@@ -690,7 +693,7 @@ class UseCaseTest {
         val index = ws.now.board!!.cards.indexOfFirst { it.spec.previewId == ws.now.current!!.previewId }
         val before = ws.now.board!!.cards[index].result
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
-        ws.state.awaitState("정착의 기록", 2_000) { it.lastResult is prevue.application.domain.model.Settled }
+        ws.state.awaitState("정착의 기록", 2_000) { it.lastResult is prevue.domain.model.Settled }
         runBlocking { ws.exclusive { } }
         val after = ws.now.board!!.cards[index].result as CardResult.Drawn
         assertTrue(after !== before)
@@ -705,13 +708,13 @@ class UseCaseTest {
         val before = ws.now.board!!.cards[0].result
         val shown = ws.now.lastResult
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
-        ws.state.awaitState("터치의 정착", 2_000) { it.lastResult is prevue.application.domain.model.Settled && it.lastResult !== shown }
+        ws.state.awaitState("터치의 정착", 2_000) { it.lastResult is prevue.domain.model.Settled && it.lastResult !== shown }
         runBlocking { ws.exclusive { } }
         assertTrue(ws.now.board!!.cards[0].result === before)
     }
 
     private fun Workspace.failWriting(index: Int) = runBlocking {
-        exclusive { ed -> ed.updateBoard { it.record(index, it.gen, CardResult.WriteFailed(index, prevue.application.domain.model.Verbatim("디스크 가득"))) } }
+        exclusive { ed -> ed.updateBoard { it.record(index, it.gen, CardResult.WriteFailed(index, prevue.domain.model.Verbatim("디스크 가득"))) } }
     }
 
     @Test fun `그림이 없는 카드는 정착한 그림을 제 그림으로 갖는다`() {
@@ -720,9 +723,9 @@ class UseCaseTest {
         val index = ws.now.board!!.cards.indexOfFirst { it.spec.previewId == ws.now.current!!.previewId }
         ws.failWriting(index)
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
-        ws.state.awaitState("정착의 기록", 2_000) { it.lastResult is prevue.application.domain.model.Settled }
+        ws.state.awaitState("정착의 기록", 2_000) { it.lastResult is prevue.domain.model.Settled }
         runBlocking { ws.exclusive { } }
-        val settled = ws.now.lastResult as prevue.application.domain.model.Settled
+        val settled = ws.now.lastResult as prevue.domain.model.Settled
         assertEquals(settled.shot.out, (ws.now.board!!.cards[index].result as CardResult.Drawn).shot.out)
     }
 
@@ -830,7 +833,7 @@ class UseCaseTest {
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
         runBlocking { uc.boards.exitInteractive(0, "viewer") }
         assertEquals(ws.now.board!!.focusCard.spec, fx.renderer.shown[entered])
-        val after = (ws.now.board!!.focusCard.result as prevue.application.domain.model.CardResult.Drawn).shot
+        val after = (ws.now.board!!.focusCard.result as prevue.domain.model.CardResult.Drawn).shot
         assertEquals("viewer", after.by)
         assertEquals(fx.renderer.opened.size, fx.renderer.closes.get())
     }
@@ -841,7 +844,7 @@ class UseCaseTest {
         runBlocking { uc.boards.focus(0, by = "test") }
         uc.save()
         val board = ws.now.board!!
-        assertTrue(board.cards.drop(1).none { it.fresh(board.gen) })
+        assertTrue(board.cards.drop(1).none { it.hasResultFor(board.gen) })
         runBlocking { uc.boards.exitInteractive(0, "viewer") }
         ws.awaitBoardFilled()
     }
@@ -887,17 +890,17 @@ class UseCaseTest {
         fx.compiler.ok = false
         runBlocking { uc.hotReload.applySave(listOf(fx.libFile.path), "test") }
         fx.compiler.ok = true
-        assertTrue(runBlocking { uc.status.awaitRender(listOf(fx.libFile.path), timeoutMs = 2_000) } is WaitResult.CompileFailed)
+        assertTrue(runBlocking { uc.renderWait.awaitRender(listOf(fx.libFile.path), timeoutMs = 2_000) } is WaitResult.CompileFailed)
 
         fx.file.setLastModified(1_000)
         runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
-        val answer = runBlocking { uc.status.awaitRender(listOf(fx.file.path), timeoutMs = 2_000) }
+        val answer = runBlocking { uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 2_000) }
         assertTrue(answer is WaitResult.BoardDone, "$answer")
         assertTrue("compile" in (answer as WaitResult.BoardDone).stale)
 
         fx.compiler.ok = false
         runBlocking { uc.hotReload.applySave(listOf(fx.libFile.path), "test") }
-        assertTrue(runBlocking { uc.status.awaitRender(emptyList(), timeoutMs = 2_000) } is WaitResult.CompileFailed)
+        assertTrue(runBlocking { uc.renderWait.awaitRender(emptyList(), timeoutMs = 2_000) } is WaitResult.CompileFailed)
     }
 
     @Test fun `채우기는 다 쓴 뒤 연 시각 기점으로 보드 시간을 한 번 알린다`() {
@@ -975,9 +978,9 @@ class UseCaseTest {
         val old = uc.heldCard(1, gate)
         assertEquals(ws.now.board!!.cards[1].spec, ws.now.current)
         runBlocking { uc.live.touch("tap", 1, 1, "viewer", settle = false) }
-        ws.state.awaitState("정착의 기록", 2_000) { it.lastResult is prevue.application.domain.model.Settled }
+        ws.state.awaitState("정착의 기록", 2_000) { it.lastResult is prevue.domain.model.Settled }
         runBlocking { ws.exclusive { } }
-        val settled = (ws.now.lastResult as prevue.application.domain.model.Settled).shot.out
+        val settled = (ws.now.lastResult as prevue.domain.model.Settled).shot.out
 
         gate.countDown()
         old.get(5, TimeUnit.SECONDS)

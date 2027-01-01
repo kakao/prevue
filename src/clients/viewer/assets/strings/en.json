@@ -1,4 +1,9 @@
 {
+  "blocked.notInteractive": "Open a card on its own to change its size or system UI",
+  "blocked.nothingShown": "No Preview is open",
+  "blocked.nothingToWait": "There's no file to wait for",
+  "blocked.outsideWatch": "{files} is outside the modules this viewer renders",
+  "blocked.watchOff": "File watching is off, so saves are not picked up",
   "board.count": "{n} previews",
   "board.count.one": "{n} preview",
   "board.failed": "{n} failed",

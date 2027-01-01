@@ -4,6 +4,8 @@
     "ok": false,
     "outcome": "CompileFailed",
     "exitCode": 1,
+    "rendered": null,
+    "fresh": null,
     "failure": "COMPILE",
     "message": "e: 가짜 실패",
     "stale": {
@@ -27,7 +29,7 @@
       ]
     },
     "totalMs": 0,
-    "by": "http",
+    "by": "agent",
     "preview": {
       "fqn": "demo.CardsKt.Card0",
       "previewId": "Card0",

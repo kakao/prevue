@@ -4,6 +4,8 @@
     "ok": true,
     "outcome": "Done",
     "exitCode": 0,
+    "rendered": true,
+    "fresh": true,
     "warnings": [],
     "preview": {
       "fqn": "demo.CardsKt.Card0",
@@ -35,7 +37,7 @@
       ]
     },
     "totalMs": 0,
-    "by": "http",
+    "by": "agent",
     "imageUrl": "/Card0-0.png?t=<t>",
     "treeUrl": "/Card0-0.viewinfo.json?t=<t>",
     "lines": 6,

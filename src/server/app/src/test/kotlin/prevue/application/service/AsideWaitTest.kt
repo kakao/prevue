@@ -10,8 +10,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.WaitResult
-import prevue.application.lang.Clock
+import prevue.domain.model.WaitResult
+import prevue.common.Clock
 import prevue.server.fake.Fixture
 import prevue.server.fake.TestGraph
 import prevue.server.fake.awaitBoardFilled
@@ -31,11 +31,11 @@ class AsideWaitTest {
     private fun TestGraph.save() = runBlocking { hotReload.applySave(listOf(fx.file.path), "test") }
 
     private fun TestGraph.waiting(timeoutMs: Long) =
-        fx.scope.future(start = CoroutineStart.UNDISPATCHED) { status.awaitRender(listOf(fx.file.path), timeoutMs) }
+        fx.scope.future(start = CoroutineStart.UNDISPATCHED) { renderWait.awaitRender(listOf(fx.file.path), timeoutMs) }
 
     private fun TestGraph.waited(timeoutMs: Long) = waiting(timeoutMs).get(10, TimeUnit.SECONDS) as WaitResult.BoardDone
 
-    private fun TestGraph.stale() = workspace.now.board!!.let { board -> board.cards.indices.filterNot { board.cards[it].fresh(board.gen) } }
+    private fun TestGraph.stale() = workspace.now.board!!.let { board -> board.cards.indices.filterNot { board.cards[it].hasResultFor(board.gen) } }
 
     @Test fun `조작 중 저장하면 옆 카드가 다 그려진 뒤에 한 번에 답한다`() {
         val uc = interactive(quietMs = 0)
@@ -60,7 +60,7 @@ class AsideWaitTest {
         val answer = uc.waited(200)
         assertFalse(answer.complete)
         assertFalse(answer.asidesEnded)
-        assertTrue(answer.ok)
+        assertTrue(answer.cards.all { it.ok == true })
         assertTrue(answer.waitedMs >= 200, "${answer.waitedMs}ms")
     }
 

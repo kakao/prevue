@@ -5,11 +5,11 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import prevue.application.domain.model.DeviceModel
-import prevue.application.domain.model.FocusResult
-import prevue.application.domain.model.ScreenSize
+import prevue.domain.model.DeviceModel
+import prevue.domain.model.FocusResult
+import prevue.domain.model.ScreenSize
 import prevue.server.fake.Fixture
-import prevue.infrastructure.controller.http.mapper.toJson
+import prevue.inbound.http.controller.http.mapper.toJson
 import prevue.server.fake.TestGraph
 import prevue.server.fake.awaitBoardFilled
 

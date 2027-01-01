@@ -4,18 +4,19 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
 import kotlinx.coroutines.CoroutineScope
-import prevue.infrastructure.bindings.EntryHooks
-import prevue.infrastructure.bindings.EntryPoints
-import prevue.infrastructure.bindings.PrevueCheckout
-import prevue.infrastructure.bindings.Closer
-import prevue.infrastructure.bindings.CompilerWarmUp
-import prevue.infrastructure.bindings.InfraConfig
-import prevue.infrastructure.bindings.RendererLoss
+import prevue.inbound.http.bindings.EntryHooks
+import prevue.inbound.http.bindings.EntryPoints
+import prevue.inbound.http.bindings.PrevueCheckout
+import prevue.outbound.bindings.Closer
+import prevue.outbound.bindings.CompilerWarmUp
+import prevue.outbound.bindings.InfraConfig
+import prevue.outbound.bindings.RendererLoss
 import prevue.application.service.HotReload
 import prevue.application.service.ResourcePatches
-import prevue.application.service.Status
+import prevue.application.service.PreviewCatalog
+import prevue.application.service.WorkspaceStatus
 import prevue.application.service.Watchers
-import prevue.application.lang.PrevueDispatchers
+import prevue.common.PrevueDispatchers
 
 @DependencyGraph(AppScope::class)
 internal interface PrevueGraph {
@@ -23,7 +24,8 @@ internal interface PrevueGraph {
     val startServer: StartServer
     val resourcePatches: ResourcePatches
     val hotReload: HotReload
-    val status: Status
+    val status: WorkspaceStatus
+    val catalog: PreviewCatalog
     val watchers: Watchers
     val entryPoints: EntryPoints
     val compilerWarmUp: CompilerWarmUp

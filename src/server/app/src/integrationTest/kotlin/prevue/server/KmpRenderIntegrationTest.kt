@@ -1,9 +1,9 @@
 package prevue.server
 
-import prevue.infrastructure.json.Json
-import prevue.infrastructure.source.sourceRoot
-import prevue.infrastructure.source.watchRoot
-import prevue.infrastructure.bindings.SystemClocks
+import prevue.json.Json
+import prevue.outbound.source.sourceRoot
+import prevue.outbound.source.watchRoot
+import prevue.outbound.bindings.SystemClocks
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
@@ -24,26 +24,26 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestMethodOrder
 import org.junit.jupiter.api.condition.EnabledIf
 import prevue.application.service.Workspace
-import prevue.infrastructure.compile.HotCompiler
-import prevue.infrastructure.dump.ClasspathSpec
-import prevue.infrastructure.render.ApkWithAssets
-import prevue.infrastructure.render.RenderEngine
-import prevue.infrastructure.source.SourcePreviewRepository
-import prevue.application.domain.model.CardResult
-import prevue.application.domain.model.FileMatch
-import prevue.application.domain.model.ModuleInfo
-import prevue.application.domain.model.Pointed
-import prevue.application.domain.model.ReloadResult
-import prevue.application.domain.rule.StaleReasons
-import prevue.application.domain.model.ModuleGraph
+import prevue.outbound.compile.HotCompiler
+import prevue.outbound.dump.ClasspathSpec
+import prevue.outbound.render.ApkWithAssets
+import prevue.outbound.render.RenderEngine
+import prevue.outbound.source.SourcePreviewRepository
+import prevue.domain.model.CardResult
+import prevue.domain.model.FileMatch
+import prevue.domain.model.ModuleInfo
+import prevue.domain.model.Pointed
+import prevue.domain.model.ReloadResult
+import prevue.domain.policy.StaleReasons
+import prevue.domain.model.ModuleGraph
 import prevue.server.fake.awaitBoardFilled
 import prevue.server.fake.TestGraph
-import prevue.infrastructure.bindings.PrevueCheckout
-import prevue.infrastructure.bindings.TargetRepo
+import prevue.inbound.http.bindings.PrevueCheckout
+import prevue.inbound.http.bindings.TargetRepo
 import prevue.server.fake.TestPorts
 import prevue.server.fake.testGraph
 import prevue.server.fake.realDispatchers
-import prevue.infrastructure.store.InMemoryWorkspaceStore
+import prevue.outbound.store.InMemoryWorkspaceStore
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
@@ -73,7 +73,7 @@ class KmpRenderIntegrationTest {
         compiler = PearlFixture.hotCompiler(home, File(out, "overlay"))
         val module = ModuleInfo(home.repoRoot.absolutePath, home.project, home.variant, home.kotlinModuleName, spec.borrowedFrom, null)
         ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots.map(File::sourceRoot), emptyList()), listOf(copies.watchRoot()), InMemoryWorkspaceStore(), SystemClocks.monotonic)
-        uc = testGraph(TestPorts(engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot, realDispatchers), ws, scope,
+        uc = testGraph(TestPorts(engine, engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot, realDispatchers), ws, scope,
             PrevueCheckout(File(out, "viewer")), TargetRepo(out))
     }
 
@@ -104,7 +104,7 @@ class KmpRenderIntegrationTest {
         val shot = (list.result as CardResult.Drawn).shot.out
         val node = PearlFixture.tree(shot.tree!!.asFile()).nodes.first { it.file == "DrinkCard.kt" && it.right > it.left && it.bottom > it.top }
         runBlocking { uc.sourceFiles.sourceFiles() }
-        val match = uc.status.resolveFile(node.file)
+        val match = uc.catalog.resolveFile(node.file)
         val path = (match as? FileMatch.Path)?.path ?: fail("${node.file}를 풀지 못했다 — $match")
         val expected = File(PearlKmpFixture.dir, "core/ui/src/commonMain/kotlin/com/example/pearl/core/ui/DrinkCard.kt")
         assertEquals(expected.canonicalPath, File(path).canonicalPath)
@@ -135,7 +135,10 @@ class KmpRenderIntegrationTest {
 
     @Test @Order(8) fun `Android 타깃이 없는 모듈은 warmup이 이유를 말하고 멈춘다`() {
         val json = PearlFixture.warmupJson(PearlKmpFixture.noAndroid, env = noKonan)
-        assertTrue("\"ok\": false" in json && "no Android target" in json, json)
+        val response = Json.parse(json) as Map<*, *>
+        assertEquals(false, response["ok"], json)
+        val error = response["error"]
+        assertTrue(error is String && "no Android target" in error, json)
         assertEquals(emptyList<String>(), konan.list().orEmpty().toList(), "Android 타깃 없는 모듈 덤프가 Kotlin/Native 자리에 받았다")
     }
 

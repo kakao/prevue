@@ -11,11 +11,11 @@ README 상단 영상을 찍는 출발점이다. 에이전트가 프롬프트 한
 ## 판마다
 
 ```sh
-python3 tools/setup-offline.py                                     # 저장소에서 — 영상은 개발판으로 찍는다
+node tools/setup-offline.mts                                     # 저장소에서 — 영상은 개발판으로 찍는다
 VIEWER_SURFACE=<cmux 브라우저 판> sh fixtures/pearl-demo/stage.sh   # 기본 ~/Desktop/pearl
 ```
 
-대상 폴더에 새로 복사하고 git 첫 커밋을 만든 뒤, 이 체크아웃에서 구운 SDK로 Gradle 덤프까지만 떠 둔다(지난 판의 서버는 내린다). **서버는 영상 속 에이전트가 띄운다** — 준비 화면이 보드로 걷히는 장면이 영상에 들어간다.
+대상 폴더에 새로 복사하고 git 첫 커밋을 만든 뒤, 이 체크아웃에서 구운 Python 클라이언트로 Gradle 덤프까지만 떠 둔다(지난 판의 서버는 내린다). **서버는 영상 속 에이전트가 띄운다** — 준비 화면이 보드로 걷히는 장면이 영상에 들어간다.
 끝에 에이전트를 띄울 명령을 찍는다. 그 명령은
 - `PATH` 앞에 `shim/open`을 둔다 — MCP `start`가 기본 브라우저로 여는 뷰어를 `PEARL_VIEWER_SURFACE` 판으로 보내고 `lang=en`으로 고정한다.
 - 이 체크아웃에서 구운 `build/plugin`을 `--plugin-dir`로 읽고, 설치된 마켓플레이스 판은 그 세션에서만 끈다.
@@ -38,4 +38,4 @@ VIEWER_SURFACE=<cmux 브라우저 판> sh fixtures/pearl-demo/stage.sh   # 기�
    When it's done, check it on Galaxy S26, then iPhone Duo unfolded, folded and unfolded again, then Pixel Tablet — stay on each for about 3 seconds so it can be seen.
    ```
 3. 에이전트가 기기를 바꿔 확인하고 Pixel Tablet에서 끝나면 멈춘다. 매끈하지 않은 판은 프롬프트를 바꾸지 않고 `stage.sh`부터 다시 찍는다.
-4. 편집 — `python3 fixtures/pearl-demo/edit.py <녹화.mp4> <그 판의 세션 로그.jsonl> assets/demo.webp`. 판마다 스크립트 위쪽 표(프롬프트 시각 · 컷 · 단계가 끝난 시각)를 다시 잡는다. 창 전체 한 프레임, 맨 앞에 완성 화면의 기기 셋, 그림이 뜨는 순간은 1배속, 나머지는 빨리 감기, 아래 팝업(마스코트 · 단계 n/5 · 목표 문장 · 에이전트의 핵심 한마디), 오른쪽 위 실제 경과 시계. 9MB 안에 드는 품질로 굽는다.
+4. 편집 — `node fixtures/pearl-demo/edit.mts <녹화.mp4> <그 판의 세션 로그.jsonl> assets/demo.webp`. 판마다 스크립트 위쪽 표(프롬프트 시각 · 컷 · 단계가 끝난 시각)를 다시 잡는다. 창 전체 한 프레임, 맨 앞에 완성 화면의 기기 셋, 그림이 뜨는 순간은 1배속, 나머지는 빨리 감기, 아래 팝업(마스코트 · 단계 n/5 · 목표 문장 · 에이전트의 핵심 한마디), 오른쪽 위 실제 경과 시계. 9MB 안에 드는 품질로 굽는다.

@@ -1,13 +1,13 @@
 package prevue.server
 
 import prevue.server.fake.testWatcher
-import prevue.infrastructure.source.sourceRoot
-import prevue.infrastructure.source.watchRoot
-import prevue.infrastructure.bindings.SystemClocks
+import prevue.outbound.source.sourceRoot
+import prevue.outbound.source.watchRoot
+import prevue.outbound.bindings.SystemClocks
 import prevue.application.service.Workspace
-import prevue.infrastructure.bindings.EntryPoints
-import prevue.infrastructure.bindings.PrevueCheckout
-import prevue.infrastructure.render.toBitmap
+import prevue.inbound.http.bindings.EntryPoints
+import prevue.inbound.http.bindings.PrevueCheckout
+import prevue.outbound.render.toBitmap
 import java.io.File
 import java.lang.management.ManagementFactory
 import java.lang.ref.WeakReference
@@ -17,6 +17,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.count
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
 import javax.imageio.ImageIO
@@ -30,37 +32,37 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestMethodOrder
 import org.junit.jupiter.api.condition.EnabledIf
-import prevue.infrastructure.dump.ClasspathSpec
-import prevue.infrastructure.render.RenderEngine
-import prevue.infrastructure.render.RendererSurfaces
-import prevue.infrastructure.render.ResourceOverlay
-import prevue.application.domain.model.ResourceKey
-import prevue.application.domain.model.ResourceLookup
-import prevue.infrastructure.source.SourcePreviewRepository
-import prevue.application.domain.model.DeviceInsetInputs
-import prevue.application.domain.model.CardResult
-import prevue.application.domain.model.DeviceModel
-import prevue.application.domain.model.DeviceOrientation
-import prevue.application.domain.model.FocusResult
-import prevue.application.domain.model.ModuleGraph
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.SystemUi
-import prevue.application.domain.model.SystemBars
-import prevue.application.domain.model.systemBars
-import prevue.application.domain.model.Semantics
-import prevue.application.domain.model.ModuleInfo
-import prevue.application.domain.model.FailureKind
-import prevue.infrastructure.compile.HotCompiler
-import prevue.infrastructure.render.ViewInfoJson
-import prevue.infrastructure.render.ComposeNode
-import prevue.infrastructure.json.Json
-import prevue.infrastructure.store.InMemoryWorkspaceStore
-import prevue.application.domain.model.ViewNode
-import prevue.application.domain.model.ScreenSize
-import prevue.application.domain.model.ScrollResult
-import prevue.application.domain.model.TouchResult
-import prevue.application.domain.rule.NodeTarget
-import prevue.application.domain.rule.ScrollReport
+import prevue.outbound.dump.ClasspathSpec
+import prevue.outbound.render.RenderEngine
+import prevue.outbound.render.RendererSurfaces
+import prevue.outbound.render.ResourceOverlay
+import prevue.domain.model.ResourceKey
+import prevue.domain.model.ResourceLookup
+import prevue.outbound.source.SourcePreviewRepository
+import prevue.domain.model.DeviceInsetInputs
+import prevue.domain.model.CardResult
+import prevue.domain.model.DeviceModel
+import prevue.domain.model.DeviceOrientation
+import prevue.domain.model.FocusResult
+import prevue.domain.model.ModuleGraph
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.SystemUi
+import prevue.domain.model.SystemBars
+import prevue.domain.model.systemBars
+import prevue.domain.model.Semantics
+import prevue.domain.model.ModuleInfo
+import prevue.domain.model.FailureKind
+import prevue.outbound.compile.HotCompiler
+import prevue.outbound.render.ViewInfoJson
+import prevue.outbound.render.ComposeNode
+import prevue.json.Json
+import prevue.outbound.store.InMemoryWorkspaceStore
+import prevue.domain.model.ViewNode
+import prevue.domain.model.ScreenSize
+import prevue.domain.model.ScrollResult
+import prevue.domain.model.TouchResult
+import prevue.domain.policy.NodeTarget
+import prevue.domain.policy.ScrollReport
 import prevue.server.fake.awaitBoardFilled
 import prevue.server.fake.awaitState
 import prevue.server.fake.awaitUntil
@@ -70,8 +72,8 @@ import prevue.server.fake.TestGraph
 import prevue.server.fake.awaitSettled
 import prevue.server.fake.frames
 import prevue.server.fake.screen
-import prevue.infrastructure.bindings.EntryHooks
-import prevue.infrastructure.bindings.TargetRepo
+import prevue.inbound.http.bindings.EntryHooks
+import prevue.inbound.http.bindings.TargetRepo
 import prevue.server.fake.TestPorts
 import prevue.server.fake.testGraph
 import prevue.server.fake.realDispatchers
@@ -107,10 +109,10 @@ class RenderIntegrationTest {
         screenFile = File(appFile.parentFile, "PearlScreen.kt")
         val watched = listOf(appRoot)
         ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots.map(File::sourceRoot), emptyList()), watched.map(File::watchRoot).distinct(), InMemoryWorkspaceStore(), SystemClocks.monotonic)
-        uc = testGraph(TestPorts(engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
-            realDispatchers, client = testWatcher(watched)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out), EntryHooks(0, prevue.infrastructure.controller.http.RequestAccess { ex, _ -> ex }, log = { logs += it }))
-        val r = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") }
-        assertTrue(r.ok, r.shot.out.message?.text)
+        uc = testGraph(TestPorts(engine, engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
+            realDispatchers, client = testWatcher(watched)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out), EntryHooks(0, prevue.inbound.http.controller.http.RequestAccess { ex, _ -> ex }, log = { logs += it }))
+        val opened = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") }
+        assertTrue(opened.ok, opened.shot.out.message?.text)
         ws.awaitBoardFilled(timeoutMs = 120_000)
     }
 
@@ -190,10 +192,10 @@ class RenderIntegrationTest {
             val insets = (spec.systemBars as SystemBars.Shown).insets!!
             val out = engine.show(spec).written()
             assertTrue(out.ok, out.message?.text)
-            val k = device.dpi / 160.0
+            val density = device.dpi / 160.0
             val row = PearlFixture.lineOf(screenFile, HEADER_ROW)
             val header = PearlFixture.tree(out.tree!!.asFile()).nodes.first { it.file == "PearlScreen.kt" && it.line == row }
-            val expected = Math.round(insets.statusDp * k) + Math.round(HEADER_PADDING_DP * k)
+            val expected = Math.round(insets.statusDp * density) + Math.round(HEADER_PADDING_DP * density)
             assertTrue(kotlin.math.abs(header.top - expected) <= 1, "${device.key} 머리 top ${header.top}px — 기대 ${expected}px")
         }
     }
@@ -224,22 +226,22 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    private fun assertSettled(d: ScreenSize.Device, opened: prevue.application.domain.model.RenderOutput): java.awt.image.BufferedImage {
-        val side = DeviceInsetInputs.of(d).values.displayCutout
-        assertTrue(side.left + side.right > 0, "${d.key} 에 옆 인셋이 없다 — 이 회귀를 잴 수 없다")
-        assertTrue(opened.warnings.isEmpty(), "${d.key} 켠 첫 그림 경고: ${opened.warnings}")
+    private fun assertSettled(device: ScreenSize.Device, opened: prevue.domain.model.RenderOutput): java.awt.image.BufferedImage {
+        val side = DeviceInsetInputs.of(device).values.displayCutout
+        assertTrue(side.left + side.right > 0, "${device.key} 에 옆 인셋이 없다 — 이 회귀를 잴 수 없다")
+        assertTrue(opened.warnings.isEmpty(), "${device.key} 켠 첫 그림 경고: ${opened.warnings}")
         val first = opened
         val firstImage = ImageIO.read(first.image!!.asFile())
         val firstCards = PearlFixture.cards(first.tree!!.asFile()).map { it.sameBox }
         @Suppress("UNCHECKED_CAST")
         val roots = (Json.parse(first.tree!!.asFile().readText()) as Map<String, Any?>)["composeViewInfo"] as List<*>
-        assertEquals(1, roots.size, "${d.key} 켠 첫 그림 트리의 컴포지션 루트가 ${roots.size}개 — 버린 컴포지션이 남았다")
+        assertEquals(1, roots.size, "${device.key} 켠 첫 그림 트리의 컴포지션 루트가 ${roots.size}개 — 버린 컴포지션이 남았다")
         val settled = runBlocking { uc.live.renderAt(SETTLE_MS, "test") }
         assertTrue(settled.ok, settled.shot.out.message?.text)
         val out = settled.shot.out
         val image = ImageIO.read(out.image!!.asFile())
-        assertTrue(samePixels(image, firstImage), "${d.key} 켠 첫 그림이 정착한 그림과 다르다 — 인셋 전 배치에서 칸이 움직이는 중이다")
-        assertEquals(PearlFixture.cards(out.tree!!.asFile()).map { it.sameBox }, firstCards, "${d.key} 켠 첫 그림 트리의 카드 자리가 정착한 그림과 다르다")
+        assertTrue(samePixels(image, firstImage), "${device.key} 켠 첫 그림이 정착한 그림과 다르다 — 인셋 전 배치에서 칸이 움직이는 중이다")
+        assertEquals(PearlFixture.cards(out.tree!!.asFile()).map { it.sameBox }, firstCards, "${device.key} 켠 첫 그림 트리의 카드 자리가 정착한 그림과 다르다")
         return image
     }
 
@@ -251,9 +253,9 @@ class RenderIntegrationTest {
     }
 
     private fun cardCenter(on: FocusResult.On): Pair<Int, Int> {
-        val o = on.result.shot.out
-        val c = PearlFixture.visibleCards(o.tree!!.asFile()).maxBy { it.bottom }
-        return (c.left + c.right) / 2 to (c.top + c.bottom) / 2
+        val output = on.result.shot.out
+        val card = PearlFixture.visibleCards(output.tree!!.asFile()).maxBy { it.bottom }
+        return (card.left + card.right) / 2 to (card.top + card.bottom) / 2
     }
 
     @Test @Order(1) fun `한 세대의 카드는 로더 하나를 같이 쓴다`() {
@@ -376,9 +378,9 @@ class RenderIntegrationTest {
         entries.forEach { assertEquals(ResourceLookup.Value(it.value), overlay.lookup(it.key), "${it.key}") }
         val card = ws.now.board!!.cards.first { it.spec.functionName == "PearlListPreview" }.spec
         fun draw(): ByteArray {
-            val o = runBlocking { engine.show(card).written() }
-            assertTrue(o.ok, o.message?.text)
-            return o.image!!.asFile().readBytes()
+            val output = runBlocking { engine.show(card).written() }
+            assertTrue(output.ok, output.message?.text)
+            return output.image!!.asFile().readBytes()
         }
         val before = draw()
         val gen = engine.loaderGen
@@ -437,29 +439,29 @@ class RenderIntegrationTest {
         val top = runBlocking { uc.live.scroll(-1.0, horizontal = false, at = null, by = "test") } as ScrollResult.Settled
         assertTrue(!top.moved, "맨 위에서 위로 굴렸는데 움직였다")
         val before = visible(line)
-        val r = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test") } as ScrollResult.Settled
-        assertTrue(r.moved, "한 화면 굴렸는데 노드 자리가 그대로다")
+        val scrolled = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test") } as ScrollResult.Settled
+        assertTrue(scrolled.moved, "한 화면 굴렸는데 노드 자리가 그대로다")
         val after = visible(line)
         assertTrue(after.map { it.node.sameBox } != before.map { it.node.sameBox }, "굴린 뒤에도 처음 트리다 — ${after.map { it.node.top }}")
         val pick = after.last()
-        val t = runBlocking { uc.live.touchAt("$line#${pick.n}", "tap", "test", settle = true) }
-        assertEquals(pick.node, (t as TouchResult.Settled).aim!!.node, "굴린 뒤의 트리로 겨냥하지 않는다")
+        val touched = runBlocking { uc.live.touchAt("$line#${pick.n}", "tap", "test", settle = true) }
+        assertEquals(pick.node, (touched as TouchResult.Settled).aim!!.node, "굴린 뒤의 트리로 겨냥하지 않는다")
         runBlocking { uc.boards.exitInteractive(0, "test") }
     }
 
-    private fun visible(at: String): List<prevue.application.domain.model.Numbered> =
-        when (val t = runBlocking { uc.live.touchAt(at, "tap", "test", settle = true) }) {
-            is TouchResult.Missed -> (t.miss as prevue.application.domain.model.Miss.Choose).candidates
-            else -> error("한 화면에 카드가 하나뿐이다 — $t")
+    private fun visible(at: String): List<prevue.domain.model.Numbered> =
+        when (val touched = runBlocking { uc.live.touchAt(at, "tap", "test", settle = true) }) {
+            is TouchResult.Missed -> (touched.miss as prevue.domain.model.Miss.Choose).candidates
+            else -> error("한 화면에 카드가 하나뿐이다 — $touched")
         }
 
-    private fun scrollUntil(at: String, n: Int): Int {
+    private fun scrollUntil(at: String, number: Int): Int {
         repeat(20) { i ->
-            if (visible(at).any { it.n == n }) return i
-            val r = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test") } as ScrollResult.Settled
-            assertTrue(r.moved, "#$n 에 닿기 전에 끝났다")
+            if (visible(at).any { it.n == number }) return i
+            val scrolled = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test") } as ScrollResult.Settled
+            assertTrue(scrolled.moved, "#$number 에 닿기 전에 끝났다")
         }
-        error("20화면 안에 #$n 이 안 보인다")
+        error("20화면 안에 #$number 이 안 보인다")
     }
 
     @Test @Order(9) fun `인터랙티브를 켜자마자 포커스가 없다`() {
@@ -492,7 +494,7 @@ class RenderIntegrationTest {
             val cards = PearlFixture.cards(runBlocking { now.pending.written() }.tree!!.asFile())
             assertTrue(cards.size >= 4, "트리의 목록 카드가 ${cards.size}개")
             assertTrue(cards.none { it.left == 0 }, "왼쪽이 0인 카드 — ${cards.filter { it.left == 0 }.map { it.sameBox }}")
-            val overlaps = cards.flatMapIndexed { i, a -> cards.drop(i + 1).filter { b -> a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom }.map { a.sameBox to it.sameBox } }
+            val overlaps = cards.flatMapIndexed { i, a -> cards.drop(i + 1).filter { other -> a.left < other.right && other.left < a.right && a.top < other.bottom && other.top < a.bottom }.map { a.sameBox to it.sameBox } }
             assertTrue(overlaps.isEmpty(), "겹친 카드 — $overlaps")
         } finally {
             runBlocking { uc.boards.exitInteractive(0, "test") }
@@ -502,7 +504,7 @@ class RenderIntegrationTest {
     private data class Screen(val name: String, val cards: List<ViewNode>, val shown: List<ViewNode>, val back: ViewNode?, val grid: ViewNode?) {
         val key get() = Triple(name, cards.map { it.sameBox }, back?.sameBox)
         fun back(why: String) = back ?: error("$why — 상세에 ← 노드가 없다")
-        fun card(i: Int, why: String) = shown.getOrNull(i) ?: error("$why — 다 보이는 카드가 ${shown.size}개라 ${i + 1}번째가 없다")
+        fun card(position: Int, why: String) = shown.getOrNull(position) ?: error("$why — 다 보이는 카드가 ${shown.size}개라 ${position + 1}번째가 없다")
     }
 
     private var app: EntryPoints? = null
@@ -514,8 +516,8 @@ class RenderIntegrationTest {
             val ui = uc.entryPoints
             app = ui
             ui.startWatching()
-            val r = runBlocking { uc.tabs.openPreview(appFile.path, null, emptyMap(), "test") }
-            assertTrue(r.ok, r.shot.out.message?.text)
+            val opened = runBlocking { uc.tabs.openPreview(appFile.path, null, emptyMap(), "test") }
+            assertTrue(opened.ok, opened.shot.out.message?.text)
             ws.awaitBoardFilled(timeoutMs = 60_000)
             focus(true)
             first = settled("list", "처음")
@@ -527,9 +529,9 @@ class RenderIntegrationTest {
 
     private fun focus(on: Boolean) {
         if (on) {
-            val r = runBlocking { uc.boards.focus(0, "test") }
-            assertTrue(r.result.ok, r.result.shot.out.message?.text)
-            app!!.frames.subscribe(java.io.OutputStream.nullOutputStream())
+            val focused = runBlocking { uc.boards.focus(0, "test") }
+            assertTrue(focused.result.ok, focused.result.shot.out.message?.text)
+            scope.launch { app!!.frames.subscribe().count() }
         } else {
             runBlocking { uc.boards.exitInteractive(0, "test") }
         }
@@ -553,24 +555,24 @@ class RenderIntegrationTest {
         var last: Screen? = null
         var calm: Screen? = null
         return awaitValue({ "$why — ${want ?: "목록 · 상세"}로 정착하지 않았다. 마지막 정착 ${calm?.name} · 마지막 ${last?.name}" }, timeoutMs = 15_000, pollMs = 300) {
-            val s = runCatching { screen() }.getOrNull() ?: return@awaitValue null
-            val same = s.key == last?.key
-            last = s
-            if (same) calm = s
-            s.takeIf { same && (if (want == null) s.name == "list" || s.name == "detail" else s.name == want) }
+            val screen = runCatching { screen() }.getOrNull() ?: return@awaitValue null
+            val same = screen.key == last?.key
+            last = screen
+            if (same) calm = screen
+            screen.takeIf { same && (if (want == null) screen.name == "list" || screen.name == "detail" else screen.name == want) }
         }
     }
 
-    private fun center(n: ViewNode) = (n.left + n.right) / 2 to (n.top + n.bottom) / 2
+    private fun center(node: ViewNode) = (node.left + node.right) / 2 to (node.top + node.bottom) / 2
 
-    private fun click(n: ViewNode) { val (x, y) = center(n); runBlocking { uc.live.touch("tap", x, y, "viewer", settle = false) } }
+    private fun click(node: ViewNode) { val (x, y) = center(node); runBlocking { uc.live.touch("tap", x, y, "viewer", settle = false) } }
 
-    private fun wheel(s: Screen, dy: Float) {
-        val (x, y) = center(s.grid ?: error("목록에 그리드 노드가 없다"))
+    private fun wheel(screen: Screen, dy: Float) {
+        val (x, y) = center(screen.grid ?: error("목록에 그리드 노드가 없다"))
         runBlocking { repeat(4) { assertTrue(uc.live.wheel(x, y, 0f, dy / 4, "viewer"), "휠을 넣지 못했다") } }
     }
 
-    private fun backToList(s: Screen, why: String): Screen = if (s.name == "list") s else { click(s.back(why)); settled("list", "$why ←") }
+    private fun backToList(screen: Screen, why: String): Screen = if (screen.name == "list") screen else { click(screen.back(why)); settled("list", "$why ←") }
 
     private fun assertAlive() {
         assertEquals(null, engine.lost.value?.reason, "렌더 스레드를 잃었다")
@@ -578,8 +580,8 @@ class RenderIntegrationTest {
         assertTrue(bad.isEmpty(), "감시 · 프레임 루프 로그 — $bad")
     }
 
-    private fun assertAtTop(s: Screen) {
-        val (want, got) = first.shown.first() to (s.shown.firstOrNull() ?: error("처음 화면이 아니다 — 다 보이는 카드가 없다"))
+    private fun assertAtTop(screen: Screen) {
+        val (want, got) = first.shown.first() to (screen.shown.firstOrNull() ?: error("처음 화면이 아니다 — 다 보이는 카드가 없다"))
         assertTrue(kotlin.math.abs(got.top - want.top) < (want.bottom - want.top) / 4, "처음 화면이 아니다 — 맨 위 카드 ${got.sameBox} / 처음 ${want.sameBox}")
     }
 
@@ -588,8 +590,8 @@ class RenderIntegrationTest {
         val text = file.readText()
         assertTrue(from in text, "${file.name}에 '$from'이 없다")
         file.writeText(text.replaceFirst(from, to))
-        val w = runBlocking { uc.status.awaitRender(listOf(file.path), 60_000) }
-        assertTrue(w !is prevue.application.domain.model.WaitResult.TimedOut && w !is prevue.application.domain.model.WaitResult.CompileFailed, "$w")
+        val waited = runBlocking { uc.renderWait.awaitRender(listOf(file.path), 60_000) }
+        assertTrue(waited !is prevue.domain.model.WaitResult.TimedOut && waited !is prevue.domain.model.WaitResult.CompileFailed, "$waited")
         return awaitValue({ "저장의 감시 로그 — ${logs.drop(before)}" }, 10_000, pollMs = 100) { logs.drop(before).firstOrNull { it.startsWith("reload [${file.name}]") } }
     }
 
@@ -604,22 +606,22 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    @Test @Order(12) fun `굴린 직후 touch --at 의 번호마다 그 카드를 눌러 상세로 간다`() {
+    @Test @Order(12) fun `굴린 직후 touch at 의 번호마다 그 카드를 눌러 상세로 간다`() {
         openApp()
         val at = "PearlScreen.kt:" + PearlFixture.lineOf(screenFile, "DrinkCard(drink, ambient = ambient, onClick = { onDrinkClick(drink) })")
-        for (n in 1..6) {
-            wheel(settled("list", "#$n 앞"), if (n % 2 == 1) 300f else -150f)
-            val list = settled("list", "#$n 앞 굴림")
-            val seen = (runBlocking { uc.live.touchAt(at, "tap", "test", settle = true) } as? TouchResult.Missed)?.miss as? prevue.application.domain.model.Miss.Choose
+        for (number in 1..6) {
+            wheel(settled("list", "#$number 앞"), if (number % 2 == 1) 300f else -150f)
+            val list = settled("list", "#$number 앞 굴림")
+            val seen = (runBlocking { uc.live.touchAt(at, "tap", "test", settle = true) } as? TouchResult.Missed)?.miss as? prevue.domain.model.Miss.Choose
                 ?: error("굴린 뒤 카드 줄이 하나뿐이다")
-            val k = seen.candidates.getOrNull(n - 1)?.n ?: error("화면 안 카드가 ${seen.candidates.size}개라 ${n}번째가 없다")
-            val t = runBlocking { uc.live.touchAt("$at#$k", "tap", "test", settle = true) }
-            val aim = (t as? TouchResult.Settled)?.aim ?: error("#$n 을 누르지 못했다 — $t")
-            val d = settled(null, "#$n")
-            assertEquals("detail", d.name, "#$n(${aim.node.sameBox} · ${aim.x},${aim.y})을 눌렀는데 상세가 아니다")
-            val back = runBlocking { uc.live.touchAt("DrinkDetailScreen.kt:${d.back("#$n").line}", "tap", "test", settle = true) }
+            val candidate = seen.candidates.getOrNull(number - 1)?.n ?: error("화면 안 카드가 ${seen.candidates.size}개라 ${number}번째가 없다")
+            val touched = runBlocking { uc.live.touchAt("$at#$candidate", "tap", "test", settle = true) }
+            val aim = (touched as? TouchResult.Settled)?.aim ?: error("#$number 을 누르지 못했다 — $touched")
+            val detail = settled(null, "#$number")
+            assertEquals("detail", detail.name, "#$number(${aim.node.sameBox} · ${aim.x},${aim.y})을 눌렀는데 상세가 아니다")
+            val back = runBlocking { uc.live.touchAt("DrinkDetailScreen.kt:${detail.back("#$number").line}", "tap", "test", settle = true) }
             assertTrue(back is TouchResult.Settled, "← 를 누르지 못했다 — $back")
-            assertEquals(list.shown.map { it.sameBox }, settled("list", "#$n 뒤 ←").shown.map { it.sameBox }, "#$n 에서 돌아온 목록의 자리가 다르다")
+            assertEquals(list.shown.map { it.sameBox }, settled("list", "#$number 뒤 ←").shown.map { it.sameBox }, "#$number 에서 돌아온 목록의 자리가 다르다")
         }
         assertAlive()
     }
@@ -627,8 +629,8 @@ class RenderIntegrationTest {
     @Test @Order(13) fun `카드를 길게 눌러도 상세로 간다`() {
         openApp()
         val (x, y) = center(settled("list", "시작").card(0, "롱프레스"))
-        val t = runBlocking { uc.live.touch("long", x, y, "test", settle = true) }
-        assertTrue(t is TouchResult.Settled && t.result.ok, "롱프레스를 넣지 못했다 — $t")
+        val touched = runBlocking { uc.live.touch("long", x, y, "test", settle = true) }
+        assertTrue(touched is TouchResult.Settled && touched.result.ok, "롱프레스를 넣지 못했다 — $touched")
         backToList(settled("detail", "롱프레스"), "롱프레스")
         assertAlive()
     }
@@ -684,14 +686,14 @@ class RenderIntegrationTest {
     @Test @Order(17) fun `인터랙티브를 다시 켜도 앞 세션의 로더가 남지 않는다`() {
         openApp()
         var weight = if ("FontWeight.ExtraBold" in screenFile.readText()) "ExtraBold" else "Bold"
-        fun session(i: Int) {
-            if (i % 2 == 0) { focus(false); focus(true) } else {
+        fun session(index: Int) {
+            if (index % 2 == 0) { focus(false); focus(true) } else {
                 val next = if (weight == "Bold") "ExtraBold" else "Bold"
                 save(screenFile, "fontWeight = FontWeight.$weight", "fontWeight = FontWeight.$next")
                 weight = next
             }
-            click(settled("list", "다시 시작 $i").card(0, "카드 클릭"))
-            backToList(settled("detail", "카드 클릭 $i"), "카드 클릭 $i")
+            click(settled("list", "다시 시작 $index").card(0, "카드 클릭"))
+            backToList(settled("detail", "카드 클릭 $index"), "카드 클릭 $index")
         }
         val retiredLoaders = List(6) { i ->
             session(i)
@@ -718,8 +720,8 @@ class RenderIntegrationTest {
         val at = "PearlScreen.kt:" + PearlFixture.lineOf(screenFile, "DrinkCard(drink, ambient = ambient, onClick = { onDrinkClick(drink) })")
         val screens = scrollUntil(at, 50)
         assertTrue(screens >= 1, "#50 이 처음부터 보였다 — 굴림을 재지 못한다")
-        val t = runBlocking { uc.live.touchAt("$at#50", "tap", "test", settle = true) }
-        assertTrue(t is TouchResult.Settled && t.aim!!.index == 50, "$t")
+        val touched = runBlocking { uc.live.touchAt("$at#50", "tap", "test", settle = true) }
+        assertTrue(touched is TouchResult.Settled && touched.aim!!.index == 50, "$touched")
         backToList(settled("detail", "#50 누름"), "#50")
         assertAlive()
     }
@@ -732,23 +734,23 @@ class RenderIntegrationTest {
             return grid.items.filter { ScrollReport.visible(grid, it) > 0 }.map { it.key }.toSet()
         }
         val before = seen()
-        val r = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test") } as ScrollResult.Settled
+        val scrolled = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test") } as ScrollResult.Settled
         val after = seen()
-        val list = r.container!!.list ?: error("게으른 그리드를 굴렸는데 container 에 목록 요약이 없다 — $r")
+        val list = scrolled.container!!.list ?: error("게으른 그리드를 굴렸는데 container 에 목록 요약이 없다 — $scrolled")
         assertEquals(PearlFixture.DRINKS, list.total)
         assertEquals(true, list.canScrollForward)
         assertEquals(true, list.canScrollBackward)
-        assertEquals(after - before, r.appeared.map { it.key }.toSet(), "나타난 카드가 굴리기 전후 key 의 차집합이 아니다")
-        assertEquals(before - after, r.disappeared.map { it.key }.toSet(), "사라진 카드가 굴리기 전후 key 의 차집합이 아니다")
-        assertTrue(r.appeared.isNotEmpty() && r.disappeared.isNotEmpty(), "$r")
-        for (item in r.appeared) {
+        assertEquals(after - before, scrolled.appeared.map { it.key }.toSet(), "나타난 카드가 굴리기 전후 key 의 차집합이 아니다")
+        assertEquals(before - after, scrolled.disappeared.map { it.key }.toSet(), "사라진 카드가 굴리기 전후 key 의 차집합이 아니다")
+        assertTrue(scrolled.appeared.isNotEmpty() && scrolled.disappeared.isNotEmpty(), "$scrolled")
+        for (item in scrolled.appeared) {
             assertTrue(item.key != null && item.box != null && item.at?.startsWith("PearlScreen.kt:") == true, "$item")
             assertTrue(item.semantics?.text?.isNotEmpty() == true && "click" in item.semantics!!.actions, "카드의 시맨틱이 없다 — $item")
         }
-        assertTrue(r.disappeared.all { it.semantics?.text != null }, "사라진 카드의 시맨틱이 없다 — ${r.disappeared}")
-        val pick = r.appeared.first { it.visible == 1.0 }
-        val t = runBlocking { uc.live.touchAt(pick.at!!, "tap", "test", settle = true) }
-        assertEquals(pick.box, (t as TouchResult.Settled).aim!!.node.sameBox, "나타난 카드의 at 이 그 카드가 아니다")
+        assertTrue(scrolled.disappeared.all { it.semantics?.text != null }, "사라진 카드의 시맨틱이 없다 — ${scrolled.disappeared}")
+        val pick = scrolled.appeared.first { it.visible == 1.0 }
+        val touched = runBlocking { uc.live.touchAt(pick.at!!, "tap", "test", settle = true) }
+        assertEquals(pick.box, (touched as TouchResult.Settled).aim!!.node.sameBox, "나타난 카드의 at 이 그 카드가 아니다")
         backToList(settled("detail", "${pick.at} 누름"), pick.at!!)
         assertAlive()
     }
@@ -764,8 +766,8 @@ class RenderIntegrationTest {
             settled("list", "머리글 저장")
             val at = "PearlScreen.kt:" + PearlFixture.lineOf(screenFile, "DrinkCard(drink, ambient = ambient, onClick = { onDrinkClick(drink) })")
             scrollUntil(at, 30)
-            val t = runBlocking { uc.live.touchAt("$at#30", "tap", "test", settle = true) }
-            assertTrue(t is TouchResult.Settled && t.aim!!.index == 30, "머리글 아래에서 #30 이 목록 순번이 아니다 — $t")
+            val touched = runBlocking { uc.live.touchAt("$at#30", "tap", "test", settle = true) }
+            assertTrue(touched is TouchResult.Settled && touched.aim!!.index == 30, "머리글 아래에서 #30 이 목록 순번이 아니다 — $touched")
             backToList(settled("detail", "#30 누름"), "#30")
         } finally {
             save(screenFile, header + items, items)
@@ -781,31 +783,31 @@ class RenderIntegrationTest {
         try {
             settled("list", "카드 패딩 저장")
             scrollUntil(at, 30)
-            val t = runBlocking { uc.live.touchAt("$at#30", "tap", "test", settle = true) }
-            assertTrue(t is TouchResult.Settled && t.aim!!.index == 30, "패딩 카드에서 #30 이 목록 순번이 아니다 — $t")
+            val touched = runBlocking { uc.live.touchAt("$at#30", "tap", "test", settle = true) }
+            assertTrue(touched is TouchResult.Settled && touched.aim!!.index == 30, "패딩 카드에서 #30 이 목록 순번이 아니다 — $touched")
             backToList(settled("detail", "#30 누름"), "#30")
         } finally {
             save(screenFile, padded, card)
         }
     }
 
-    @Test @Order(21) fun `render --at 은 애니메이션 API마다 그 시점의 프레임을 그리고 delay 도 같은 시계로 민다`() {
+    @Test @Order(21) fun `render at 은 애니메이션 API마다 그 시점의 프레임을 그리고 delay 도 같은 시계로 민다`() {
         fun fill(fn: String, ms: Long): Pair<Double, List<String>> {
             val fqn = "com.example.pearl.feature.pearl.AnimationPreviewsKt.$fn"
             assertTrue(runBlocking { uc.tabs.openPreview(fqn, null, emptyMap(), "test") }.ok, fqn)
-            val r = runBlocking { uc.live.renderAt(ms, "test") }
+            val shown = runBlocking { uc.live.renderAt(ms, "test") }
             runBlocking { engine.awaitWrites() }
-            assertTrue(r.ok, r.shot.out.message?.text)
-            val img = javax.imageio.ImageIO.read(r.shot.out.image!!.asFile())
+            assertTrue(shown.ok, shown.shot.out.message?.text)
+            val img = javax.imageio.ImageIO.read(shown.shot.out.image!!.asFile())
             val y = img.height / 2
             val red = (0 until img.width).count { x -> img.getRGB(x, y).let { (it shr 16 and 0xff) > 200 && (it shr 8 and 0xff) < 80 } }
-            return red.toDouble() / img.width to r.shot.out.warnings
+            return red.toDouble() / img.width to shown.shot.out.warnings
         }
         for (fn in listOf("AnimatableBarPreview", "TransitionBarPreview", "AnimateAsStateBarPreview")) {
-            assertEquals(0.0, fill(fn, 0).first, 0.02, "$fn --at 0")
-            assertEquals(0.3, fill(fn, 300).first, 0.05, "$fn --at 300")
+            assertEquals(0.0, fill(fn, 0).first, 0.02, "$fn at 0")
+            assertEquals(0.3, fill(fn, 300).first, 0.05, "$fn at 300")
             val (end, warnings) = fill(fn, 1600)
-            assertEquals(1.0, end, 0.02, "$fn --at 1600")
+            assertEquals(1.0, end, 0.02, "$fn at 1600")
             assertTrue(warnings.isEmpty(), "$fn $warnings")
         }
         for ((fn, ms, want) in listOf(
@@ -813,7 +815,7 @@ class RenderIntegrationTest {
             Triple("TickingBarPreview", 10_050L, 0.5),
         )) {
             val (red, warnings) = fill(fn, ms)
-            assertEquals(want, red, 0.02, "$fn --at $ms")
+            assertEquals(want, red, 0.02, "$fn at $ms")
             assertTrue(warnings.isEmpty(), "$fn $warnings")
         }
         val (_, warnings) = fill("BackgroundBarPreview", 300)
@@ -821,7 +823,7 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    @Test @Order(22) fun `공유 요소 전환으로 감싼 프리뷰도 트리에 화면이 실리고 touch --at 으로 누른다`() {
+    @Test @Order(22) fun `공유 요소 전환으로 감싼 프리뷰도 트리에 화면이 실리고 touch at 으로 누른다`() {
         val file = PearlFixture.sharedTransition
         assertTrue(runBlocking { uc.tabs.openPreview(file.path, null, emptyMap(), "test") }.ok)
         ws.awaitBoardFilled(timeoutMs = 60_000)
@@ -835,8 +837,8 @@ class RenderIntegrationTest {
             val ball = PearlFixture.lineOf(file, "Box(")
             val detail = PearlFixture.lineOf(file, "Text(\"detail\", Modifier.padding(8.dp))")
             assertTrue(ball in lines(), "목록의 공(${file.name}:$ball)이 트리에 없다 — ${lines()}")
-            val t = runBlocking { uc.live.touchAt("${file.name}:$ball", "tap", "test", settle = true) }
-            assertTrue(t is TouchResult.Settled, "$t")
+            val touched = runBlocking { uc.live.touchAt("${file.name}:$ball", "tap", "test", settle = true) }
+            assertTrue(touched is TouchResult.Settled, "$touched")
             assertTrue(detail in lines(), "눌렀는데 상세(${file.name}:$detail)가 트리에 없다 — ${lines()}")
         } finally {
             runBlocking { uc.boards.exitInteractive(0, "test") }
@@ -850,20 +852,20 @@ class RenderIntegrationTest {
         val on = runBlocking { uc.boards.focus(0, by = "test") }
         assertTrue(on.result.ok, on.result.shot.out.message?.text)
         try {
-            val r = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test") } as ScrollResult.Settled
-            assertTrue(r.moved, "$r")
-            assertEquals(null, r.container!!.list)
+            val scrolled = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test") } as ScrollResult.Settled
+            assertTrue(scrolled.moved, "$scrolled")
+            assertEquals(null, scrolled.container!!.list)
             fun row(text: String?) = text!!.removePrefix("행 ").toInt()
-            val came = r.appeared.map { row(it.semantics?.text) }
-            val went = r.disappeared.map { row(it.semantics?.text) }
-            assertTrue(came.isNotEmpty() && went.isNotEmpty(), "$r")
+            val came = scrolled.appeared.map { row(it.semantics?.text) }
+            val went = scrolled.disappeared.map { row(it.semantics?.text) }
+            assertTrue(came.isNotEmpty() && went.isNotEmpty(), "$scrolled")
             assertTrue(came.min() > went.max(), "아래로 굴렸는데 나타난 행($came)이 사라진 행($went) 아래가 아니다")
             val line = PearlFixture.lineOf(file, "Text(")
-            for (item in r.appeared) {
-                val s = item.semantics!!
-                assertEquals("Checkbox", s.role)
-                assertEquals(if (row(s.text) % 2 == 0) "On" else "Off", s.toggleableState)
-                assertEquals(setOf("click"), s.actions)
+            for (item in scrolled.appeared) {
+                val semantics = item.semantics!!
+                assertEquals("Checkbox", semantics.role)
+                assertEquals(if (row(semantics.text) % 2 == 0) "On" else "Off", semantics.toggleableState)
+                assertEquals(setOf("click"), semantics.actions)
                 assertTrue(item.at?.startsWith("${file.name}:$line") == true, "$item")
             }
         } finally {
@@ -871,7 +873,7 @@ class RenderIntegrationTest {
         }
     }
 
-    @Test @Order(24) fun `뷰어로 누른 정착과 CLI 로 누른 정착이 같은 그림 · 트리다`() {
+    @Test @Order(24) fun `뷰어로 누른 정착과 에이전트가 누른 정착이 같은 그림 · 트리다`() {
         val file = PearlFixture.sharedTransition
         assertTrue(runBlocking { uc.tabs.openPreview(file.path, null, emptyMap(), "test") }.ok)
         ws.awaitBoardFilled(timeoutMs = 60_000)
@@ -882,19 +884,19 @@ class RenderIntegrationTest {
             assertTrue(on.result.ok, on.result.shot.out.message?.text)
             try {
                 runBlocking { engine.awaitWrites() }
-                val n = PearlFixture.tree(on.result.shot.out.tree!!.asFile()).nodes.first { it.file == file.name && it.line == ball && it.right > it.left }
-                val (x, y) = center(n)
+                val node = PearlFixture.tree(on.result.shot.out.tree!!.asFile()).nodes.first { it.file == file.name && it.line == ball && it.right > it.left }
+                val (x, y) = center(node)
                 runBlocking { uc.awaitSettled() }
                 val out = if (viewer) {
                     runBlocking { uc.live.touch("tap", x, y, "viewer", settle = false) }
                     awaitValue("뷰어 경로의 상세 정착", 10_000) {
-                        (ws.now.lastResult as? prevue.application.domain.model.Settled)?.shot?.out
-                            ?.takeIf { o -> runCatching { PearlFixture.tree(o.tree!!.asFile()).nodes.any { it.file == file.name && it.line == detail } }.getOrDefault(false) }
+                        (ws.now.lastResult as? prevue.domain.model.Settled)?.shot?.out
+                            ?.takeIf { output -> runCatching { PearlFixture.tree(output.tree!!.asFile()).nodes.any { it.file == file.name && it.line == detail } }.getOrDefault(false) }
                     }
                 } else {
-                    val t = runBlocking { uc.live.touch("tap", x, y, "test", settle = true) } as TouchResult.Settled
-                    assertEquals(true, t.result.settled, "CLI 경로가 정착하지 않았다")
-                    t.result.shot.out
+                    val touched = runBlocking { uc.live.touch("tap", x, y, "test", settle = true) } as TouchResult.Settled
+                    assertEquals(true, touched.result.settled, "에이전트 경로가 정착하지 않았다")
+                    touched.result.shot.out
                 }
                 runBlocking { engine.awaitWrites() }
                 assertTrue(out.ok, out.message?.text)
@@ -904,36 +906,36 @@ class RenderIntegrationTest {
             }
         }
         val (viewerPng, viewerTree) = tap(viewer = true)
-        val (cliPng, cliTree) = tap(viewer = false)
+        val (agentPng, agentTree) = tap(viewer = false)
         assertTrue(viewerTree.any { it.file == file.name && it.line == detail }, "눌렀는데 상세가 아니다")
-        assertEquals(viewerTree, cliTree, "정착 트리가 경로마다 다르다")
-        assertTrue(viewerPng.contentEquals(cliPng), "정착 그림이 경로마다 다르다")
+        assertEquals(viewerTree, agentTree, "정착 트리가 경로마다 다르다")
+        assertTrue(viewerPng.contentEquals(agentPng), "정착 그림이 경로마다 다르다")
         assertAlive()
     }
 
-    @Test @Order(25) fun `scroll --until 은 네 모양에서 대상이 다 보일 때 멈추고 found 의 at 으로 그 칸을 누른다`() {
+    @Test @Order(25) fun `scroll until 은 네 모양에서 대상이 다 보일 때 멈추고 found 의 at 으로 그 칸을 누른다`() {
         val file = PearlFixture.until
         assertTrue(runBlocking { uc.tabs.openPreview(file.path, null, emptyMap(), "test") }.ok)
         ws.awaitBoardFilled(timeoutMs = 60_000)
         val line = PearlFixture.lineOf(file, "Text(")
         fun until(target: String, horizontal: Boolean, amount: Double = 10.0) =
             runBlocking { uc.live.scroll(amount, horizontal, at = null, by = "test", until = target) } as ScrollResult.Settled
-        for ((card, horizontal, n) in listOf(Triple(0, false, 87), Triple(1, true, 23), Triple(2, false, 27), Triple(3, true, 31))) {
-            for (target in listOf("${n}번", "${file.name}:$line#$n")) {
+        for ((card, horizontal, number) in listOf(Triple(0, false, 87), Triple(1, true, 23), Triple(2, false, 27), Triple(3, true, 31))) {
+            for (target in listOf("${number}번", "${file.name}:$line#$number")) {
                 val on = runBlocking { uc.boards.focus(card, by = "test") }
                 assertTrue(on.result.ok, on.result.shot.out.message?.text)
                 try {
-                    var r = until(target, horizontal)
+                    var scrolled = until(target, horizontal)
                     var calls = 1
-                    while (r.found == null && r.moved && calls < 3) { r = until(target, horizontal); calls++ }
-                    val found = r.found ?: error("카드 $card · $target 를 $calls 번에 못 찾았다: $r")
-                    assertEquals("${n}번", found.semantics?.text, "카드 $card · $target: $found")
+                    while (scrolled.found == null && scrolled.moved && calls < 3) { scrolled = until(target, horizontal); calls++ }
+                    val found = scrolled.found ?: error("카드 $card · $target 를 $calls 번에 못 찾았다: $scrolled")
+                    assertEquals("${number}번", found.semantics?.text, "카드 $card · $target: $found")
                     assertTrue(found.visible >= 0.99, "카드 $card · $target 가 다 보이지 않은 채 멈췄다: $found")
-                    val t = runBlocking { uc.live.touchAt(found.at!!, "tap", "test", settle = true) }
-                    assertTrue(t is TouchResult.Settled, "카드 $card · ${found.at}: $t")
+                    val touched = runBlocking { uc.live.touchAt(found.at!!, "tap", "test", settle = true) }
+                    assertTrue(touched is TouchResult.Settled, "카드 $card · ${found.at}: $touched")
                     val picked = until("선택됨", horizontal, amount = 0.0)
                     assertFalse(picked.moved, "$picked")
-                    assertEquals("${n}번 선택됨", picked.found?.semantics?.text, "카드 $card · ${found.at} 로 다른 칸을 눌렀다: $picked")
+                    assertEquals("${number}번 선택됨", picked.found?.semantics?.text, "카드 $card · ${found.at} 로 다른 칸을 눌렀다: $picked")
                 } finally {
                     runBlocking { uc.boards.exitInteractive(card, "test") }
                 }
@@ -941,21 +943,21 @@ class RenderIntegrationTest {
         }
     }
 
-    @Test @Order(26) fun `scroll --until 이 못 찾으면 상한만큼 굴리고 found 가 비며 더 굴릴 수 있는지 싣는다`() {
+    @Test @Order(26) fun `scroll until 이 못 찾으면 상한만큼 굴리고 found 가 비며 더 굴릴 수 있는지 싣는다`() {
         val file = PearlFixture.until
         assertTrue(runBlocking { uc.tabs.openPreview(file.path, null, emptyMap(), "test") }.ok)
         ws.awaitBoardFilled(timeoutMs = 60_000)
         val on = runBlocking { uc.boards.focus(0, by = "test") }
         assertTrue(on.result.ok, on.result.shot.out.message?.text)
         try {
-            val r = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test", until = "없는 칸") } as ScrollResult.Settled
-            assertTrue(r.sought && r.moved, "$r")
-            assertEquals(null, r.found)
-            assertEquals(true, r.container?.list?.canScrollForward, "$r")
+            val scrolled = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test", until = "없는 칸") } as ScrollResult.Settled
+            assertTrue(scrolled.sought && scrolled.moved, "$scrolled")
+            assertEquals(null, scrolled.found)
+            assertEquals(true, scrolled.container?.list?.canScrollForward, "$scrolled")
             val plain = runBlocking { uc.live.scroll(1.0, horizontal = false, at = null, by = "test") } as ScrollResult.Settled
-            val sought = r.container!!.list!!.first!!
+            val sought = scrolled.container!!.list!!.first!!
             val rolled = plain.container!!.list!!.first!! - sought
-            assertTrue(sought > 0 && kotlin.math.abs(sought - rolled) <= 1, "못 찾은 --until 이 그냥 scroll 과 다른 거리를 굴렸다: $sought / $rolled")
+            assertTrue(sought > 0 && kotlin.math.abs(sought - rolled) <= 1, "못 찾은 until 이 그냥 scroll 과 다른 거리를 굴렸다: $sought / $rolled")
         } finally {
             runBlocking { uc.boards.exitInteractive(0, "test") }
         }
@@ -970,11 +972,11 @@ class RenderIntegrationTest {
             val on = runBlocking { uc.boards.focus(card, by = "test") }
             assertTrue(on.result.ok, on.result.shot.out.message?.text)
             try {
-                val r = runBlocking { uc.live.scroll(5.0, horizontal, at = null, by = "test") } as ScrollResult.Settled
-                val was = numbers(r.disappeared.map { it.semantics })
-                val passed = numbers(r.passed.map { it.semantics })
-                val now = numbers(r.appeared.map { it.semantics })
-                assertTrue(passed.isNotEmpty(), "카드 $card: passed 가 비었다 — $r")
+                val scrolled = runBlocking { uc.live.scroll(5.0, horizontal, at = null, by = "test") } as ScrollResult.Settled
+                val was = numbers(scrolled.disappeared.map { it.semantics })
+                val passed = numbers(scrolled.passed.map { it.semantics })
+                val now = numbers(scrolled.appeared.map { it.semantics })
+                assertTrue(passed.isNotEmpty(), "카드 $card: passed 가 비었다 — $scrolled")
                 assertEquals((1..now.max()).toList(), was + passed + now, "카드 $card: 직전 $was · 지나감 $passed · 지금 $now")
             } finally {
                 runBlocking { uc.boards.exitInteractive(card, "test") }
@@ -982,16 +984,16 @@ class RenderIntegrationTest {
         }
     }
 
-    private fun single(fqn: String): prevue.application.domain.model.PreviewSpec {
+    private fun single(fqn: String): prevue.domain.model.PreviewSpec {
         assertTrue(runBlocking { uc.tabs.openPreview(fqn, null, emptyMap(), "test") }.ok, fqn)
         runBlocking { engine.awaitWrites() }
         return ws.now.current!!
     }
 
-    private fun forDirectEngine(fqn: String): prevue.application.domain.model.PreviewSpec {
-        val p = single(fqn)
+    private fun forDirectEngine(fqn: String): prevue.domain.model.PreviewSpec {
+        val preview = single(fqn)
         runBlocking { awaitDirectEngine() }
-        return p
+        return preview
     }
 
     private suspend fun awaitDirectEngine() {
@@ -1001,31 +1003,31 @@ class RenderIntegrationTest {
         engine.awaitWrites()
     }
 
-    private fun redShare(img: prevue.application.domain.model.Bitmap): Double {
+    private fun redShare(img: prevue.domain.model.Bitmap): Double {
         val y = img.height / 2
         return (0 until img.width).count { x -> img.pixels[y * img.width + x].let { (it shr 16 and 0xff) > 200 && (it shr 8 and 0xff) < 80 } }.toDouble() / img.width
     }
 
-    private fun aside(p: prevue.application.domain.model.PreviewSpec): prevue.application.domain.model.RenderOutput {
-        val out = runBlocking { engine.showAside(p.copy(previewId = p.previewId + "@aside")).out }
+    private fun aside(preview: prevue.domain.model.PreviewSpec): prevue.domain.model.RenderOutput {
+        val out = runBlocking { engine.showAside(preview.copy(previewId = preview.previewId + "@aside")).out }
         assertTrue(out.ok, out.message?.text)
         return out
     }
 
     @Test @Order(28) fun `옆 태스크로 한 장 그려도 라이브의 애니메이션 시각이 건너뛰지 않는다`() {
-        val bar = forDirectEngine("com.example.pearl.feature.pearl.AnimationPreviewsKt.AnimatableBarPreview")
+        val animatedBar = forDirectEngine("com.example.pearl.feature.pearl.AnimationPreviewsKt.AnimatableBarPreview")
         val other = forDirectEngine("com.example.pearl.feature.pearl.AnimationPreviewsKt.TransitionBarPreview")
-        val s = runBlocking { engine.open(bar, interactive = true, ownLoader = false) }
+        val session = runBlocking { engine.open(animatedBar, interactive = true, ownLoader = false) }
         try {
-            assertTrue(s.opened.out.ok, s.opened.out.message?.text)
-            val before = redShare(s.tick(forceImage = true).image!!)
+            assertTrue(session.opened.out.ok, session.opened.out.message?.text)
+            val before = redShare(session.tick(forceImage = true).image!!)
             aside(other)
-            val after = redShare(s.tick(forceImage = true).image!!)
+            val after = redShare(session.tick(forceImage = true).image!!)
             println("[spike] 옆 그림 전 $before · 뒤 $after")
             assertTrue(before < 0.4, "첫 틱에 막대가 ${before}만큼 찼다 — 건너뜀을 잴 수 없다")
             assertTrue(after - before < 0.4, "옆 그림 한 장 뒤 한 틱에 막대가 $before → $after — 라이브 시계가 건너뛰었다")
         } finally {
-            runBlocking { s.close() }
+            runBlocking { session.close() }
         }
         assertAlive()
     }
@@ -1033,28 +1035,28 @@ class RenderIntegrationTest {
     @Test @Order(29) fun `옆 태스크로 그리고 놓아도 라이브 세션은 끌면 그림이 바뀐다`() {
         val list = forDirectEngine("com.example.pearl.feature.pearl.PearlPreviewsKt.PearlListPreview")
         val other = forDirectEngine("com.example.pearl.feature.pearl.PearlPreviewsKt.PearlEmptyPreview")
-        val s = runBlocking { engine.open(list, interactive = true, ownLoader = false) }
+        val session = runBlocking { engine.open(list, interactive = true, ownLoader = false) }
         try {
-            assertTrue(s.opened.out.ok, s.opened.out.message?.text)
+            assertTrue(session.opened.out.ok, session.opened.out.message?.text)
             runBlocking { engine.awaitWrites() }
-            val c = PearlFixture.visibleCards(runBlocking { s.opened.written() }.tree!!.asFile()).maxBy { it.bottom }
-            val (x, y) = (c.left + c.right) / 2 to (c.top + c.bottom) / 2
-            val first = s.tick(forceImage = true).image!!
+            val card = PearlFixture.visibleCards(runBlocking { session.opened.written() }.tree!!.asFile()).maxBy { it.bottom }
+            val (x, y) = (card.left + card.right) / 2 to (card.top + card.bottom) / 2
+            val first = session.tick(forceImage = true).image!!
             repeat(3) { aside(other) }
             // 외부: Compose 속도 추적은 터치 사이가 40ms를 넘으면 멈춤으로 보고 관성을 버린다 — 걸음 시계로 부하와 떼어 놓는다
             runBlocking {
-                suspend fun step(ms: Long) = s.renderAt(ms, 16).out.also { assertTrue(it.ok, it.message?.text) }
+                suspend fun step(ms: Long) = session.renderAt(ms, 16).out.also { assertTrue(it.ok, it.message?.text) }
                 step(16)
-                s.touch("press", x, y)
-                for (i in 1..8) { step(16); s.touch("drag", x, y - i * 150) }
+                session.touch("press", x, y)
+                for (i in 1..8) { step(16); session.touch("drag", x, y - i * 150) }
                 step(16)
-                s.touch("release", x, y - 8 * 150)
+                session.touch("release", x, y - 8 * 150)
                 step(1000)
             }
-            val now = s.tick(forceImage = true).image!!
+            val now = session.tick(forceImage = true).image!!
             assertFalse(samePixels(first, now), "옆 그림 세 장 뒤 끌어도 그림이 같다 — 라이브 세션이 옆 태스크를 놓을 때 깨졌다")
         } finally {
-            runBlocking { s.close() }
+            runBlocking { session.close() }
         }
         assertAlive()
     }
@@ -1068,7 +1070,7 @@ class RenderIntegrationTest {
             assertTrue(on.result.ok, on.result.shot.out.message?.text)
             awaitUntil("자세별 그림 세 장 — ${uc.status.read().postures.keys}", 30_000, pollMs = 50) { uc.status.read().postures.keys.count { it is ScreenSize.Device && it.model == DeviceModel.GALAXY_Z_FOLD8 } == 5 }
             runBlocking { engine.awaitWrites() }
-            val sizes = uc.status.read().postures.filterKeys { it is ScreenSize.Device && it.model == DeviceModel.GALAXY_Z_FOLD8 }.map { (d, shot) -> d to javax.imageio.ImageIO.read(shot.out.image!!.asFile()).let { it.width to it.height } }.toMap()
+            val sizes = uc.status.read().postures.filterKeys { it is ScreenSize.Device && it.model == DeviceModel.GALAXY_Z_FOLD8 }.map { (size, shot) -> size to javax.imageio.ImageIO.read(shot.out.image!!.asFile()).let { it.width to it.height } }.toMap()
             assertEquals(
                 mapOf(
                     ScreenSize.Device(DeviceModel.GALAXY_Z_FOLD8, folded = true) to (1248 to 1972),
@@ -1096,18 +1098,18 @@ class RenderIntegrationTest {
         assertAlive()
     }
 
-    @Test @Order(37) fun `render --at 뒤 조작은 실제 시계로 애니메이션을 끝까지 돌린다`() {
+    @Test @Order(37) fun `render at 뒤 조작은 실제 시계로 애니메이션을 끝까지 돌린다`() {
         single("com.example.pearl.feature.pearl.AnimationPreviewsKt.AnimatableBarPreview")
         val at = runBlocking { uc.live.renderAt(300, "test") }
         assertTrue(at.ok, at.shot.out.message?.text)
-        val t = runBlocking { uc.live.touch("tap", 1, 1, "test", settle = true) }
-        val shot = (t as TouchResult.Settled).result
+        val touched = runBlocking { uc.live.touch("tap", 1, 1, "test", settle = true) }
+        val shot = (touched as TouchResult.Settled).result
         assertTrue(shot.ok, shot.shot.out.message?.text)
         runBlocking { engine.awaitWrites() }
         val img = ImageIO.read(shot.shot.out.image!!.asFile())
         val y = img.height / 2
         val red = (0 until img.width).count { x -> img.getRGB(x, y).let { (it shr 16 and 0xff) > 200 && (it shr 8 and 0xff) < 80 } }.toDouble() / img.width
-        assertEquals(1.0, red, 0.05, "render --at 뒤 터치로 정착한 막대가 $red 만큼만 찼다 — 걸음 시계가 남아 실제 시간을 따르지 않는다")
+        assertEquals(1.0, red, 0.05, "render at 뒤 터치로 정착한 막대가 $red 만큼만 찼다 — 걸음 시계가 남아 실제 시간을 따르지 않는다")
         assertAlive()
     }
 
@@ -1224,11 +1226,11 @@ class RenderIntegrationTest {
         assertTrue(engine.show(preview).out.ok)
     }
 
-    private fun samePixels(a: java.awt.image.BufferedImage, b: java.awt.image.BufferedImage): Boolean =
-        samePixels(a.toBitmap(), b.toBitmap())
+    private fun samePixels(one: java.awt.image.BufferedImage, other: java.awt.image.BufferedImage): Boolean =
+        samePixels(one.toBitmap(), other.toBitmap())
 
-    private fun samePixels(a: prevue.application.domain.model.Bitmap, b: prevue.application.domain.model.Bitmap): Boolean =
-        a.width == b.width && a.height == b.height && (0 until a.height step 4).all { y -> (0 until a.width step 4).all { x -> a.pixels[y * a.width + x] == b.pixels[y * b.width + x] } }
+    private fun samePixels(one: prevue.domain.model.Bitmap, other: prevue.domain.model.Bitmap): Boolean =
+        one.width == other.width && one.height == other.height && (0 until one.height step 4).all { y -> (0 until one.width step 4).all { x -> one.pixels[y * one.width + x] == other.pixels[y * other.width + x] } }
 
     @Test @Order(42) fun `직접 지은 가리키기 트리는 어댑터의 viewInfos 와 노드 · 파일 줄 · 영역이 같다`() = runBlocking {
         assertTrue(uc.tabs.openPreview(PearlFixture.until.path, null, emptyMap(), "test").ok)
@@ -1275,14 +1277,14 @@ class RenderIntegrationTest {
     private fun differing(before: java.awt.image.BufferedImage, after: java.awt.image.BufferedImage): Int =
         (0 until before.height).sumOf { y -> (0 until before.width).count { x -> before.getRGB(x, y) != after.getRGB(x, y) } }
 
-    private fun adapterNode(info: Any?): ComposeNode {
-        fun call(o: Any?, name: String): Any? = o?.let { runCatching { it.javaClass.getMethod(name).invoke(it) }.getOrNull() }
-        val bounds = call(info, "getBounds")
+    private fun adapterNode(adapterInfo: Any?): ComposeNode {
+        fun call(receiver: Any?, name: String): Any? = receiver?.let { runCatching { it.javaClass.getMethod(name).invoke(it) }.getOrNull() }
+        val bounds = call(adapterInfo, "getBounds")
         return ComposeNode(
-            call(info, "getName")?.toString() ?: "", call(info, "getFileName")?.toString() ?: "", call(info, "getLineNumber") as? Int ?: -1,
+            call(adapterInfo, "getName")?.toString() ?: "", call(adapterInfo, "getFileName")?.toString() ?: "", call(adapterInfo, "getLineNumber") as? Int ?: -1,
             listOf("getLeft", "getTop", "getRight", "getBottom").map { (call(bounds, it) as? Number)?.toInt() ?: 0 },
-            call(call(info, "getLocation"), "getPackageHash") as? Int, call(info, "getLayoutInfo"),
-            (call(info, "getChildren") as? List<*>).orEmpty().map(::adapterNode),
+            call(call(adapterInfo, "getLocation"), "getPackageHash") as? Int, call(adapterInfo, "getLayoutInfo"),
+            (call(adapterInfo, "getChildren") as? List<*>).orEmpty().map(::adapterNode),
         )
     }
 

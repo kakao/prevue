@@ -1,3 +1,0 @@
-The server's state — module · board · tabs · last (the last render result) · stale (why it is stale, and the remedy) · memory · viewer.
-If one repository has servers for two or more apps, servers lists their port · module · viewer.
-busy: true means the server was compiling or drawing and answered without waiting — last and its image may be one step behind. Call status again shortly to read the current screen.

@@ -1,31 +1,33 @@
 package prevue.application.service
 
-import prevue.application.domain.model.SourceFile
-import prevue.application.lang.MonotonicClock
+import prevue.domain.model.Blocker
+import prevue.domain.model.SourceFile
+import prevue.common.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
-import prevue.application.domain.model.Postures
-import prevue.application.domain.model.ReloadResult
-import prevue.application.domain.model.Work
-import prevue.application.domain.model.CardResult
-import prevue.application.domain.rule.buildPending
-import prevue.application.lang.runCatchingCancellable
+import prevue.domain.model.Postures
+import prevue.domain.model.ReloadResult
+import prevue.domain.model.Work
+import prevue.domain.model.CardResult
+import prevue.domain.model.orBlocked
+import prevue.domain.policy.buildPending
+import prevue.common.runCatchingCancellable
 import prevue.application.port.PendingRender
-import prevue.application.domain.model.CompileResult
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.RenderOutput
-import prevue.application.domain.model.FailureKind
-import prevue.application.domain.model.Settled
-import prevue.application.domain.model.Shot
-import prevue.application.domain.model.ShowResult
-import prevue.application.domain.model.WorkspaceEvent
-import prevue.application.domain.rule.StaleReasons
+import prevue.domain.model.CompileResult
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.RenderOutput
+import prevue.domain.model.FailureKind
+import prevue.domain.model.Settled
+import prevue.domain.model.Shot
+import prevue.domain.model.ShowResult
+import prevue.domain.model.WorkspaceEvent
+import prevue.domain.policy.StaleReasons
 
 @SingleIn(AppScope::class)
 @Inject
-class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace, private val engine: Engine) {
+internal class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace, private val engine: Engine) {
     suspend fun show(ed: WorkspaceEditor, spec: PreviewSpec, by: String, draw: Draw = Draw(), save: SaveDraw? = null): ShowResult = try {
         paint(ed, spec, by, draw, save)
     } finally {
@@ -124,7 +126,7 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
         val result = if (ws.now.warm) drawn else drawn.copy(coldMs = drawn.startedAtMs?.let { drawn.shot.artifactRevision - it } ?: drawn.shot.totalMs)
         val stamp = ws.nowInstant().toString()
         ed.update {
-            it.copy(lastRenderMs = at, lastRenderNs = renderedNs, lastResult = result, lastShown = result,
+            it.withLastResult(result).copy(lastRenderMs = at, lastRenderNs = renderedNs, lastShown = result,
                 boardFill = null, work = null, shownBy = by, shownAt = stamp, warm = true)
         }
         return result
@@ -147,8 +149,9 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
         val stamp = ws.nowInstant().toString()
         val at = ws.nowMs()
         ed.update { state ->
-            state.copy(
-                lastResult = if (recordLast) failed else state.lastResult, lastShown = failed, boardFill = null, shownBy = failed.by, shownAt = stamp,
+            val next = if (recordLast) state.withLastResult(failed) else state
+            next.copy(
+                lastShown = failed, boardFill = null, shownBy = failed.by, shownAt = stamp,
                 lastCompileFailure = failed, lastCompileFailureAtMs = at, work = null,
             )
         }
@@ -169,7 +172,7 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
         val out = settled.pending.out
         if (out.preview.previewId != current.previewId || !engine.take(settled)) return
         val body = Settled(shot(settled.pending, null, monotonic.nowNs() - out.renderMs * 1_000_000, "interactive"), ws.now.stale, settled.stats)
-        ed.update { it.copy(lastResult = body) }
+        ed.update { it.withLastResult(body) }
         if (ws.now.interactive || !out.ok) return
         ed.updateBoard { board ->
             val index = board.cards.indexOfFirst { it.spec.previewId == current.previewId }
@@ -182,7 +185,7 @@ class LiveShot(private val monotonic: MonotonicClock, private val ws: Workspace,
     }
 
     suspend fun session(ed: WorkspaceEditor, startedNs: Long, by: String): ShowResult? {
-        val current = requireNotNull(ws.now.current) { "보여 주는 프리뷰가 없다" }
+        val current = ws.now.current.orBlocked(Blocker.NothingShown)
         val opened = engine.ensure(current, ws.now.interactive) ?: return null
         return if (opened.out.ok) null else finish(ed, opened, null, startedNs, by)
     }

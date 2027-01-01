@@ -68,7 +68,7 @@ async function viewer(repo, files) {
   for (const f of abs) {
     const r = await previewCards("show", { target: f });
     if (r.code === 1 && r.json?.cards) {   // 실패한 카드가 있어도 탭은 열렸다 — 보드를 찍는 장면이면 파일을 바꾼다
-      const bad = r.json.cards.filter(x => !x.ok).map(x => `${x.index} ${x.name}(${x.failure})`);
+      const bad = r.json.cards.filter(x => !x.rendered).map(x => `${x.index} ${x.name}(${x.failure})`);
       console.warn(`  ${f.split("/").pop()}: 실패한 카드 ${bad.join(", ")}`);
     } else if (r.code !== 0) throw new Error(`show ${f}: ${r.text.slice(0, 400)}`);
   }
@@ -130,7 +130,7 @@ async function chrome() {
 // 보드가 다 찼다 — 알약이 그리는 중이 아니고 카드 그림이 전부 디코드됐다
 const BOARD = `(() => {
   if (document.getElementById("status").dataset.state === "busy") return false;
-  const imgs = [...document.querySelectorAll("#cards .card .cstage img")].filter(i => !i.hidden);
+  const imgs = [...document.querySelectorAll("#cards [data-part=card] [data-part=stage] img")].filter(i => !i.hidden);
   return imgs.length > 0 && imgs.every(i => i.complete && i.naturalWidth > 0);
 })()`;
 // 작업 공간에 들어와 그림이 섰다
@@ -547,10 +547,10 @@ const SCENES = {
     const repo = opt["pearl-a"];
     const url = await viewer(repo, [PEARL.showcase]);
     const w = +(opt.gw || 1280), h = +(opt.gh || 820);
-    const hit = f => `.gcard-slot[data-path$="/${f}"] .gcard-hit`;
-    const drawn = `(() => { const cs = [...document.querySelectorAll("#galleryView .gcard")].filter(e => e.getBoundingClientRect().top < innerHeight);
+    const hit = f => `[data-gallery=slot][data-path$="/${f}"] [data-gallery=open]`;
+    const drawn = `(() => { const cs = [...document.querySelectorAll("#galleryView [data-gallery=card]")].filter(e => e.getBoundingClientRect().top < innerHeight);
       return cs.length > 0 && cs.every(e => e.dataset.state !== "loading") && [...document.querySelectorAll("#galleryView img")].every(i => i.complete && i.naturalWidth > 0); })()`;
-    const sheet = `[...document.querySelectorAll(".gsheet img")].length >= 3 && [...document.querySelectorAll(".gsheet img")].every(i => i.complete && i.naturalWidth > 0)`;
+    const sheet = `[...document.querySelectorAll("[data-sheet=panel] img")].length >= 3 && [...document.querySelectorAll("[data-sheet=panel] img")].every(i => i.complete && i.naturalWidth > 0)`;
     await c.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "no-preference" }] });
     try {
       await c.send("Emulation.setDeviceMetricsOverride", { width: w, height: h - BAR, deviceScaleFactor: 1, mobile: false });
@@ -564,7 +564,7 @@ const SCENES = {
       await c.click(sc.x + sc.w / 2, sc.y + sc.h / 2);
       await c.until(sheet, 60_000);
       await c.key("Escape", "Escape");
-      await c.until(`!document.querySelector(".gsheet")`, 5_000);
+      await c.until(`!document.querySelector("[data-sheet=panel]")`, 5_000);
       await c.evaluate("document.activeElement?.blur(); true");
       await sleep(800);
       await c.evaluate(POINTER);
@@ -580,7 +580,7 @@ const SCENES = {
         await g.press(hit(basename(PEARL.showcase)));
         await c.until(sheet, 10_000);
         await sleep(pace(2400));
-        await g.press(".gsheet-go");
+        await g.press("[data-sheet=go]");
         await c.until(BOARD, 20_000);
         await sleep(pace(2000));
         await c.key("Escape", "Escape");
@@ -620,7 +620,7 @@ const SCENES = {
       await sleep(800);
       const g = glide(c, w * 0.5, (h - BAR) * 0.55);
       await g.at();
-      const go = `.card[data-i="${card.index}"] .go`;
+      const go = `[data-part=card][data-i="${card.index}"] [data-part=open]`;
       await c.evaluate(`document.querySelector('${go}').scrollIntoView({ block: "center" }); true`);
       await sleep(600);
       const frames = await record(c, async () => {
@@ -649,7 +649,7 @@ const SCENES = {
     if (!card) throw new Error("ShowcasePreviews 의 HomeTourPreview 카드가 없다");
     const w = +(opt.pw || 1280), h = +(opt.ph || 820);
     const named = name => `document.querySelector(".point-card .pc-name")?.textContent === ${JSON.stringify(name)}`;
-    const stage = `.card[data-i="${card.index}"] .cstage`;
+    const stage = `[data-part=card][data-i="${card.index}"] [data-part=stage]`;
     const tagged = '[data-rs="go"]';
     // 지금 줄 위에서 가장 가까운 그 이름의 조상 줄에 표지를 단다 — 줄 id 는 그림마다 달라 이름으로 찾는다
     const up = name => `(() => { const here = document.querySelector(".pc-tree .pc-node.here"); if (!here) return false;

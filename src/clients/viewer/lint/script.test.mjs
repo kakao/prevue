@@ -50,12 +50,14 @@ describe('JSX style', () => {
 
 describe('뷰어 구조', () => {
   test('준비 스타일과 사전을 컴포넌트에서 직접 부르면 실패다', async () => {
-    assert.deepEqual(await findings("import '../../static/preparation.css';", 'src/preparation/PreparationScene.tsx'),
-      [[1, 'viewer/preparation-css-import', '../../static/preparation.css']]);
-    assert.deepEqual(await findings("export { phrase } from '../runtime/strings.js';\nconst dict = import('../runtime/strings');", 'src/components/PreviewBoard.tsx'),
+    assert.deepEqual(await findings("import '../../../static/preparation.css';", 'src/pages/preparation/PreparationScene.tsx'),
+      [[1, 'viewer/preparation-css-import', '../../../static/preparation.css']]);
+    assert.deepEqual(await findings("export { phrase } from '../runtime/strings.js';\nconst dict = import('../runtime/strings');", 'src/widgets/dock/ui/Dock.tsx'),
       [[1, 'viewer/strings-import', '../runtime/strings.js'], [2, 'viewer/strings-import', '../runtime/strings']]);
+    assert.deepEqual(await findings("import '../../../static/preparation.css';\nimport { phrase } from '../runtime/strings';", 'src/app/preparation/scene.tsx'),
+      [[1, 'viewer/preparation-css-import', '../../../static/preparation.css'], [2, 'viewer/strings-import', '../runtime/strings']]);
     assert.deepEqual(await findings("import '../static/preparation.css';", 'stories/preparation.tsx'), []);
-    assert.deepEqual(await findings("import { phrase } from './runtime/strings';", 'src/main.tsx'), []);
+    assert.deepEqual(await findings("import { phrase } from './runtime/strings';", 'src/app/main.tsx'), []);
   });
 
   test('스트림과 보드 카드의 src를 JSX에 두면 실패다', async () => {
@@ -75,19 +77,19 @@ describe('뷰어 구조', () => {
       'const Next = () => <img ref={img} {...{ ...image }} />;',
       'const Good = () => <img ref={img} />;',
     ].join('\n');
-    assert.deepEqual(await findings(board, 'src/components/PreviewBoard.tsx'),
+    assert.deepEqual(await findings(board, 'src/widgets/preview-board/ui/PreviewCard.tsx'),
       [[1, 'viewer/image-src', '보드 카드 img'], [3, 'viewer/image-src', '보드 카드 img']]);
     assert.deepEqual(await findings('const Card = () => <img {...{src: url}} />;', 'src/components/Gallery.tsx'), []);
   });
 
   test('장면은 입구로만 부른다', async () => {
     const scene = async (code, filePath) => lines(await findings(code, filePath), ['viewer/scene-import']);
-    assert.deepEqual(await scene("import { x } from '../scene/dock';\nimport { createResizeScene } from '../runtime/resize-scene';\n", 'src/workspace/a.ts'), [[1, 'viewer/scene-import']]);
-    assert.deepEqual(await scene("const m = await import('../scene/state');\nexport { y } from \"../scene/types\";\n", 'src/workspace/b.tsx'), [[1, 'viewer/scene-import'], [2, 'viewer/scene-import']]);
-    assert.deepEqual(await scene("import '../src/scene/engine';\n", 'stories/c.tsx'), [[1, 'viewer/scene-import']]);
-    assert.deepEqual(await scene("import { z } from './scene-x';\n", 'src/preparation/entry-scene.ts'), []);
-    assert.deepEqual(await scene("import { createState } from '../scene/state';\n", 'src/runtime/resize-scene.ts'), []);
-    assert.deepEqual(await scene("import { fit } from './engine';\n", 'src/scene/dock.ts'), []);
+    assert.deepEqual(await scene("import { x } from '../scene/dock';\nimport { createResizeScene } from '../runtime/resize-scene';\n", 'src/app/workspace/a.ts'), [[1, 'viewer/scene-import']]);
+    assert.deepEqual(await scene("const m = await import('../scene/state');\nexport { y } from \"../scene/types\";\n", 'src/app/workspace/b.tsx'), [[1, 'viewer/scene-import'], [2, 'viewer/scene-import']]);
+    assert.deepEqual(await scene("import '../src/app/scene/engine';\n", 'stories/c.tsx'), [[1, 'viewer/scene-import']]);
+    assert.deepEqual(await scene("import { z } from './scene-x';\n", 'src/app/preparation/entry-scene.ts'), []);
+    assert.deepEqual(await scene("import { createState } from '../scene/state';\n", 'src/app/runtime/resize-scene.ts'), []);
+    assert.deepEqual(await scene("import { fit } from './engine';\n", 'src/app/scene/dock.ts'), []);
   });
 });
 

@@ -20,7 +20,7 @@ from cli_source import copy_client, sdk_argv
 from launcher import prevue_plan as P  # noqa: E402
 from launcher import prevue_background as B  # noqa: E402
 from launcher.call import Call, worker_argv  # noqa: E402
-from clients.mcp import prevue_mcp as M  # noqa: E402
+from mcp import prevue_mcp as M  # noqa: E402
 from test_plan import Repo, fake_jdk, fake_sdk  # noqa: E402
 from test_warmup import FAKE  # noqa: E402
 from test_toolchain_baked import COMPILER, LAYOUTLIB, LIB, write_env  # noqa: E402
@@ -72,6 +72,15 @@ class WindowsBackground(unittest.TestCase):
 
 
 class WorkerOutcomes(unittest.TestCase):
+    def test_worker_pipe_is_utf8_even_with_a_legacy_console(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp, "servers", "server-18999.log")
+            log.parent.mkdir()
+            log.write_text("한글 경로\n", encoding="utf-8")
+            env = dict(os.environ, PREVUE_HOME=tmp, PYTHONIOENCODING="cp949")
+            output = subprocess.check_output(worker_argv(Call(tmp), "log", {}, "18999"), env=env)
+            self.assertEqual(output.decode("utf-8").strip(), "한글 경로")
+
     def test_reservation_winner_finishes_before_the_loser_can_retry(self):
         with tempfile.TemporaryDirectory() as tmp:
             record, log, runs = (str(Path(tmp, name)) for name in ("preparing.json", "log", "runs"))

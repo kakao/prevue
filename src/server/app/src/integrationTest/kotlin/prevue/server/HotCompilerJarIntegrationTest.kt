@@ -17,12 +17,12 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.condition.EnabledIf
-import prevue.application.lang.PrevueDispatchers
+import prevue.common.PrevueDispatchers
 import prevue.server.fake.LaneSpy
 import prevue.server.fake.realDispatchers
-import prevue.infrastructure.compile.HotCompiler
-import prevue.infrastructure.dump.ClasspathSpec
-import prevue.infrastructure.json.Json
+import prevue.outbound.compile.HotCompiler
+import prevue.outbound.dump.ClasspathSpec
+import prevue.json.Json
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @EnabledIf("prevue.server.HotCompilerJarIntegrationTest#available")

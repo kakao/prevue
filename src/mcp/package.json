@@ -1,0 +1,9 @@
+{
+  "name": "@prevue/mcp",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": { "typecheck": "tsc --noEmit && tsc -p tsconfig.tests.json" },
+  "dependencies": { "@prevue/agent": "*", "@prevue/launcher": "*" },
+  "devDependencies": { "@types/node": "24.19.5" }
+}

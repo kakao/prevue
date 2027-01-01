@@ -1,0 +1,10 @@
+#!/bin/sh
+case "$0" in
+  */*) bin=${0%/*} ;;
+  *) bin=. ;;
+esac
+ROOT="$(CDPATH= cd "$bin/.." && pwd)" || exit 1
+if [ -f "$ROOT/runtime/mcp/index.js" ]; then
+  exec /bin/sh "$ROOT/runtime/node.sh" "$ROOT/runtime/mcp/index.js"
+fi
+exec /bin/sh "$ROOT/bin/node.sh" "$ROOT/src/index.ts"

@@ -1,10 +1,10 @@
 package prevue.server.fake
 
 import java.io.File
-import prevue.application.domain.model.ObservedSource
-import prevue.application.domain.model.RenderArtifact
-import prevue.application.domain.model.SourceFile
-import prevue.application.domain.model.SourceId
+import prevue.domain.model.ObservedSource
+import prevue.domain.model.RenderArtifact
+import prevue.domain.model.SourceFile
+import prevue.domain.model.SourceId
 
 fun File.observedSource(): ObservedSource = ObservedSource(SourceId(canonicalPath), path, name)
 

@@ -24,12 +24,12 @@ try {
   };
   const drawer = `document.body.classList.contains('rail-drawer')`;
   const railShown = `(() => { const r = document.getElementById('rail').getBoundingClientRect(); return getComputedStyle(document.getElementById('rail')).visibility === 'visible' && r.right > 0 && r.left >= 0; })()`;
-  const drinkCards = '#cards .card[data-fn="DrinkByKindPreview"]';
+  const drinkCards = '#cards [data-part=card][data-fn="DrinkByKindPreview"]';
   const drinkNames = ['FRUIT_TEA', 'MILK_TEA', 'MATCHA', 'COFFEE', 'SMOOTHIE', 'YOGURT'];
   const move = (x, y) => send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
   const checkDrinkName = async (card, name, lang, state) => {
     const measured = await evaluate(`(() => {
-      const card = ${card}, label = card.querySelector('.cap .fn'), button = card.querySelector('.go');
+      const card = ${card}, label = card.querySelector('[data-part=caption] [data-part=name]'), button = card.querySelector('[data-part=open]');
       const range = document.createRange();
       range.selectNodeContents(label);
       const text = range.getBoundingClientRect(), slot = label.getBoundingClientRect();
@@ -48,17 +48,17 @@ try {
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await size(360);
   await send("Page.navigate", { url: viewerFile(viewer) });
-  await until(`document.querySelectorAll('#cards > .group').length > 0 && [...document.querySelectorAll('#cards .card')].some(c => c.querySelector('.cstage img')?.style.width)`, 30_000);
+  await until(`document.querySelectorAll('#cards > [data-part=group]').length > 0 && [...document.querySelectorAll('#cards [data-part=card]')].some(c => c.querySelector('[data-part=stage] img')?.style.width)`, 30_000);
 
   for (const width of [360, 480, 640]) {
     await size(width);
     const m = await evaluate(`(() => {
       const main = document.querySelector('main'), cards = document.getElementById('cards'), rows = document.getElementById('staleRows');
-      const groups = [...cards.querySelectorAll(':scope > .group')].map(g => [...g.querySelectorAll('.card')].map(c => Math.round(c.getBoundingClientRect().top)));
+      const groups = [...cards.querySelectorAll(':scope > [data-part=group]')].map(g => [...g.querySelectorAll('[data-part=card]')].map(c => Math.round(c.getBoundingClientRect().top)));
       const multi = groups.filter(t => t.length > 1);
       return { iw: innerWidth, rail: getComputedStyle(document.body).getPropertyValue('--rail-w').trim(), mainLeft: main.getBoundingClientRect().left,
         multi: multi.length, oneColumn: multi.filter(t => t[0] !== t[1]).length,
-        cardLeft: Math.round(cards.querySelector('.card').getBoundingClientRect().left),
+        cardLeft: Math.round(cards.querySelector('[data-part=card]').getBoundingClientRect().left),
         staleText: Math.round(rows.getBoundingClientRect().left + parseFloat(getComputedStyle(rows).paddingLeft)),
         pad: getComputedStyle(main).paddingLeft };
     })()`);
@@ -84,26 +84,24 @@ try {
   check(true, "덮개를 누르면 닫힌다");
   await click("#railToggle");
   await until(`${drawer} && ${railShown}`);
-  // 폭이 넓은 창과 같아 줄임 규칙(D-103)이 서랍에서도 이름을 채운다
-  check(await evaluate(`[...document.querySelectorAll('#railList .rt:not(.leaving) .rt-name')].every(n => n.textContent.length > 0 && n.scrollWidth <= n.clientWidth)`), "서랍의 줄 이름이 줄임 규칙대로 들어간다");
-  await click("#railList .rt.active");
+  check(await evaluate(`[...document.querySelectorAll('#railList [role=tab]:not([data-leaving]) [data-part=name]')].every(n => n.textContent.length > 0 && n.scrollWidth <= n.clientWidth)`), "서랍의 줄 이름이 줄임 규칙대로 들어간다");
+  await click("#railList [aria-selected=true]:not([data-leaving])");
   await until(`!${drawer}`);
   check(true, "파일 줄을 누르면 닫힌다");
-  // 단축키 · 빠른 열기로 파일을 바꿔도 닫힌다 — 지금 파일이 바뀌는 길은 하나로 모인다. 탭이 둘 이상일 때만 잰다.
-  if (await evaluate(`document.querySelectorAll('#railList .rt:not(.leaving)').length > 1`)) {
-    const before = await evaluate(`document.querySelector('#railList .rt.active').dataset.key`);
+  if (await evaluate(`document.querySelectorAll('#railList [role=tab]:not([data-leaving])').length > 1`)) {
+    const before = await evaluate(`document.querySelector('#railList [aria-selected=true]:not([data-leaving])').dataset.key`);
     const shiftArrow = async k => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: k, code: k, modifiers: 8, windowsVirtualKeyCode: k === "ArrowLeft" ? 37 : 39 }); };
     await click("#railToggle");
     await until(drawer);
-    const last = await evaluate(`[...document.querySelectorAll('#railList .rt:not(.leaving)')].at(-1).classList.contains('active')`);
+    const last = await evaluate(`[...document.querySelectorAll('#railList [role=tab]:not([data-leaving])')].at(-1).ariaSelected === 'true'`);
     const [away, back] = last ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
     await shiftArrow(away);
-    await until(`document.querySelector('#railList .rt.active')?.dataset.key !== ${JSON.stringify(before)}`);
+    await until(`document.querySelector('#railList [aria-selected=true]:not([data-leaving])')?.dataset.key !== ${JSON.stringify(before)}`);
     await until(`!${drawer}`);
     check(true, "단축키로 탭을 옮기면 닫힌다");
     await shiftArrow(back);
-    await until(`document.querySelector('#railList .rt.active')?.dataset.key === ${JSON.stringify(before)}`);
-    await pause(800);   // 탭 전환의 view transition 동안은 클릭이 페이지에 닿지 않는다
+    await until(`document.querySelector('#railList [aria-selected=true]:not([data-leaving])')?.dataset.key === ${JSON.stringify(before)}`);
+    await pause(800);
   }
   await click("#railToggle");
   await until(drawer);
@@ -119,7 +117,6 @@ try {
     url.searchParams.set('lang', lang);
     await move(1, 1);
     await send("Page.navigate", { url: viewerFile(url.href) });
-    // await until(`location.href === ${JSON.stringify(url.href)}`);
     await until(`document.documentElement.lang === '${lang}'
       && document.querySelector(${JSON.stringify(drinkCards)})?.style.width`, 30_000);
     await evaluate('document.fonts.ready.then(() => true)');
@@ -127,7 +124,7 @@ try {
     assert.equal(await evaluate(`${cards}.length`), drinkNames.length, `${lang} · DrinkByKindPreview 카드 수`);
     for (const [index, name] of drinkNames.entries()) {
       const card = `${cards}[${index}]`;
-      const button = `${card}.querySelector('.go')`;
+      const button = `${card}.querySelector('[data-part=open]')`;
       await checkDrinkName(card, name, lang, '기본 상태');
       const { x, y } = await evaluate(`(() => {
         ${card}.scrollIntoView({ block: 'center' });

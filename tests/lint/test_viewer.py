@@ -29,20 +29,20 @@ class NodeDeps(unittest.TestCase):
 
     PACKAGE = {}
     for name in viewer.PACKAGES:
-        PACKAGE["src/clients/viewer/node_modules/%s/package.json" % name] = '{"exports": {".": {"types": "./t.d.ts", "default": "./lib/index.mjs"}}}'
-        PACKAGE["src/clients/viewer/node_modules/%s/lib/index.mjs" % name] = ""
+        PACKAGE["node_modules/%s/package.json" % name] = '{"exports": {".": {"types": "./t.d.ts", "default": "./lib/index.mjs"}}}'
+        PACKAGE["node_modules/%s/lib/index.mjs" % name] = ""
 
     def test_패키지가_없으면_npm_ci_를_안내한다(self):
-        self.assertIn("npm ci --prefix src/clients/viewer", self.problem({}))
+        self.assertIn("npm ci", self.problem({}))
         files = dict(self.PACKAGE)
-        del files["src/clients/viewer/node_modules/stylelint/package.json"]
+        del files["node_modules/stylelint/package.json"]
         self.assertIn("stylelint", self.problem(files))
 
     def test_받다_멈춰_진입_파일이_없으면_없는_것이다(self):
         files = dict(self.PACKAGE)
-        del files["src/clients/viewer/node_modules/eslint/lib/index.mjs"]
+        del files["node_modules/eslint/lib/index.mjs"]
         self.assertIn("eslint", self.problem(files))
-        files = dict(self.PACKAGE, **{"src/clients/viewer/node_modules/eslint/package.json": '{"main": "./lib/'})
+        files = dict(self.PACKAGE, **{"node_modules/eslint/package.json": '{"main": "./lib/'})
         self.assertIn("eslint", self.problem(files))
 
     def test_node_가_없으면_그것을_말한다(self):
@@ -62,15 +62,31 @@ class NodeDeps(unittest.TestCase):
 
 class Check(unittest.TestCase):
     def test_위반은_경로_줄_규칙_처방으로_돌려준다(self):
-        root = tree({"src/clients/viewer/static/a.css": ".a {\n  padding: 12px;\n}\n", "src/clients/viewer/src/b.ts": "export const b = 1;\n"})
+        root = tree({"src/clients/viewer/static/a.css": ".a {\n  padding: 12px;\n}\n", "src/clients/viewer/src/app/b.ts": "export const b = 1;\n"})
         found = viewer.check(root)
         self.assertEqual([(p, n, r) for p, n, r, _ in found], [("src/clients/viewer/static/a.css", 2, "viewer/raw-space")])
         self.assertTrue(found[0][3].startswith("간격 날값 12px — --space-*"))
 
+    def test_뷰어_경계와_훅도_날값과_함께_돌려준다(self):
+        root = tree({
+            "src/clients/viewer/src/features/open/index.ts": "",
+            "src/clients/viewer/src/shared/lib/format.ts": "import '../../features/open';\ndocument.title",
+            "src/clients/viewer/src/shared/ui/Panel.tsx": "new EventSource('/events')",
+            "src/clients/viewer/static/a.css": ".a { padding: 10px }",
+            "src/clients/viewer/stories/a.ts": "import {useEffect as run} from 'react'; run(fn)",
+        })
+        self.assertEqual([(os.path.basename(p), n, r) for p, n, r, _ in viewer.check(root)], [
+            ("format.ts", 1, "fsd/forbidden-imports"),
+            ("format.ts", 2, "architecture/pure-logic"),
+            ("Panel.tsx", 1, "architecture/direct-network"),
+            ("a.css", 1, "viewer/raw-space"),
+            ("a.ts", 1, "architecture/no-effect"),
+        ])
+
     def test_린트가_돌지_못하면_검사를_못_한_것이다(self):
         with self.assertRaises(RuntimeError) as caught:
             viewer.check(tree({"src/clients/viewer/static/a.css": ".a { padding: 12px"}))
-        self.assertIn("npm ci --prefix src/clients/viewer", str(caught.exception))
+        self.assertIn("npm ci", str(caught.exception))
         with self.assertRaises(RuntimeError):
             viewer.check(tree({"other/a.css": ""}))
 
@@ -86,6 +102,8 @@ class ChunkNames(unittest.TestCase):
               'js/react.js', 'js/strings.js', 'js/messages.js', 'js/motion.js'];
             checkChunkNames(valid, ['motion']);
             assert.throws(() => checkChunkNames([...valid, 'js/shared.js'], ['motion']), /js\/shared\.js/);
+            checkChunkNames([...valid, 'modules.css', 'preparation.css'], ['motion']);
+            assert.throws(() => checkChunkNames([...valid, 'shared.css'], ['motion']), /shared\.css/);
         """
         result = subprocess.run(["node", "--input-type=module", "-e", script], cwd=viewer.REPO, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)

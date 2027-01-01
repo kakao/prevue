@@ -12,21 +12,49 @@ import tempfile
 import traceback
 import zlib
 
+from pathlib import Path
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
+SRC = Path(ROOT) / "src"
+
+
+def copy_python_client(output):
+    output = Path(output)
+    runtime = output / "runtime"
+    (output / "bin").mkdir(parents=True, exist_ok=True)
+    entry = output / "bin/prevue-mcp"
+    entry.write_text('#!/bin/sh\nexec python3 "$(dirname "$0")/../runtime/mcp/prevue_mcp.py"\n')
+    entry.chmod(0o755)
+    for folder in ("clients/agent", "mcp", "launcher"):
+        dest = runtime / folder
+        dest.mkdir(parents=True, exist_ok=True)
+        for script in (SRC / folder).glob("*.py"):
+            shutil.copy2(script, dest / script.name)
+    shutil.copytree(SRC / "mcp/help", runtime / "help", dirs_exist_ok=True)
+    (runtime / "contract").mkdir()
+    shutil.copy2(SRC / "contract/commands.json", runtime / "contract")
+
+
 def install_fake(plugin):
-    sdk = os.path.join(plugin, "runtime", "clients", "sdk")
-    os.replace(os.path.join(sdk, "commands.py"), os.path.join(sdk, "real_commands.py"))
-    shutil.copy(os.path.join(ROOT, "tests", "evals", "fake_commands.py"), os.path.join(sdk, "commands.py"))
+    agent = os.path.join(plugin, "runtime", "clients", "agent")
+    os.replace(os.path.join(agent, "commands.py"), os.path.join(agent, "real_commands.py"))
+    shutil.copy(os.path.join(ROOT, "tests", "evals", "fake_commands.py"), os.path.join(agent, "commands.py"))
 
 
 def bake_eval_client(source, output, manifest):
-    subprocess.run([sys.executable, os.path.join(ROOT, "tools/bake-client.py"), output], check=True)
+    copy_python_client(output)
     install_fake(output)
-    if os.path.realpath(source) == os.path.realpath(ROOT):
+    generator = os.path.join(source, "tools/gen-agents.sh")
+    help_source = os.path.join(source, "src/mcp/help")
+    if os.path.isfile(generator) and os.path.isdir(help_source):
+        subprocess.run(["sh", generator, "--product", os.path.abspath(os.path.join(output, "skills"))], check=True)
+        if os.path.realpath(source) != os.path.realpath(ROOT):
+            helps = os.path.join(output, "runtime", "help")
+            shutil.rmtree(helps)
+            shutil.copytree(help_source, helps)
         return
-    for folder in (os.path.join(output, "skills"), os.path.join(output, "runtime", "help")):
-        shutil.rmtree(folder)
+    shutil.rmtree(os.path.join(output, "runtime", "help"))
     product = os.path.join(source, "plugin") if os.path.isdir(os.path.join(source, "plugin")) else source
     with tempfile.TemporaryDirectory() as scratch:
         if os.path.isfile(os.path.join(source, "tools/bake-client.py")):

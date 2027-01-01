@@ -7,7 +7,7 @@ and [register Prevue with Codex](#use-prevue-from-codex).
 
 ## Before you start
 
-- **Python 3.10 or later**, available as `python` in PowerShell.
+- **Node.js 24 or later**, available as `node` in PowerShell.
 - **A complete JDK 21 or later** for the preview server. Set `JAVA_HOME` to
   its installation directory, or set `PREVUE_JDK` if you want to keep
   `JAVA_HOME` pointing to your project's build JDK.
@@ -21,8 +21,8 @@ and [register Prevue with Codex](#use-prevue-from-codex).
 
 ## Build from source
 
-To build, install the Node version in
-[`src/clients/viewer/.node-version`](src/clients/viewer/.node-version) and
+To build, install Python 3.10 or later and the Node version in
+[`.node-version`](.node-version). Make Python available as `python` and
 make sure Git for Windows provides `sh` on `PATH`. The packaging step uses
 `sh`; you do not need WSL. Set `JAVA_HOME` to a JDK 21 or later for this
 build even if you use `PREVUE_JDK` to select the preview server's JDK.
@@ -33,7 +33,7 @@ before continuing.
 
 ```powershell
 $dist = Join-Path (Get-Location) 'build/windows-reference'
-npm.cmd ci --prefix src/clients/viewer
+npm.cmd ci
 Push-Location src/server
 .\gradlew.bat bakePlugin "-PbakeTo=$dist" -Pkotlin.compiler.execution.strategy=in-process
 Pop-Location
@@ -50,8 +50,8 @@ the commands in this guide from that directory.
 Register the built MCP server with Codex:
 
 ```powershell
-$entry = (Resolve-Path .\runtime\clients\mcp\prevue_mcp.py).Path
-codex mcp add prevue --env PYTHONUTF8=1 -- (Get-Command python.exe).Source -X utf8 $entry
+$entry = (Resolve-Path .\runtime\mcp\index.js).Path
+codex mcp add prevue -- (Get-Command node.exe).Source $entry
 codex mcp get prevue
 ```
 

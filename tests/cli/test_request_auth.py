@@ -36,6 +36,27 @@ class Sessions(unittest.TestCase):
             self.assertEqual("current", auth.read_private_file(path))
 
     @unittest.skipUnless(os.name == "nt", "Windows file sharing")
+    def test_preparation_reads_published_server_info_before_rename_handle_closes(self):
+        from launcher import windows_permissions as permissions
+        from launcher.call import Call
+        from unittest.mock import Mock
+
+        def publish(argv, **options):
+            path = Path(argv[-1]) / "server.json"
+            auth.write(path, json.dumps({"port": 18999}))
+            handle = permissions.create_file(str(path), permissions.DELETE_ACCESS, permissions.SHARE_ALL, None, 3, 0x80, None)
+            self.assertNotEqual(handle, permissions.PVOID(-1).value)
+            self.addCleanup(permissions.close_handle, handle)
+            return Mock(poll=lambda: None)
+
+        with patch.dict(os.environ, PREVUE_HOME=str(self.directory.parent)), \
+                patch.object(subprocess, "Popen", publish), \
+                patch.object(prevue_prepare, "open_browser", side_effect=RuntimeError("browser unavailable")):
+            result, _ = prevue_prepare.run("start", "18999", {}, Call(str(self.directory.parent)))
+        self.assertTrue(result["viewer"].startswith("http://127.0.0.1:18999/?"), result)
+        self.assertEqual(result["error"], "browser unavailable")
+
+    @unittest.skipUnless(os.name == "nt", "Windows file sharing")
     def test_denied_replacement_preserves_the_record_and_removes_the_temporary_file(self):
         path = auth.private(self.directory) / "server.pid"
         auth.write(path, "123 456")

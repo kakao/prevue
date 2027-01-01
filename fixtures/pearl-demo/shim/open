@@ -3,7 +3,7 @@
 case "${1:-}" in
   http://127.0.0.1:*)
     if [ -n "${PEARL_VIEWER_SURFACE:-}" ]; then
-      url=$(python3 -c 'import sys,urllib.parse as u; p=u.urlsplit(sys.argv[1]); q=[kv for kv in u.parse_qsl(p.query) if kv[0]!="lang"]+[("lang","en")]; print(u.urlunsplit(p._replace(query=u.urlencode(q))))' "$1")
+      url=$(node -e 'const url=new URL(process.argv[1]); url.searchParams.set("lang","en"); console.log(url.href)' "$1")
       exec cmux browser --surface "$PEARL_VIEWER_SURFACE" goto "$url"
     fi ;;
 esac

@@ -59,7 +59,7 @@ gh pr list --base main --head develop --state open --json number,url
 **스킬 평가.** 아래 두 명령으로 평가 입력의 변경을 확인한다. 매니페스트에서 버전만 바뀐 줄은 제외한다.
 
 ```sh
-git diff --name-only v$M origin/develop -- skills-src src/contract src/clients/mcp src/clients/sdk src/launcher tests/evals tools/skill-eval.sh tools/skill-eval-claude.py tools/skill-eval-codex.py tools/skill_eval_common.py tools/skill_eval_usage.py plugin/bin/prevue-mcp plugin/.mcp.json tools/bake-client.py tools/gen-agents.sh
+git diff --name-only v$M origin/develop -- skills-src src/contract src/mcp src/clients/agent src/launcher tests/evals tools/skill-eval.sh tools/skill-eval-claude.py tools/skill-eval-codex.py tools/skill_eval_common.py tools/skill_eval_usage.py plugin/bin/prevue-mcp plugin/.mcp.json tools/bake-client.py tools/gen-agents.sh
 git diff --name-only -I '^[[:space:]]*"version": "[^"]*",?$' v$M origin/develop -- plugin/.claude-plugin/plugin.json plugin/.codex-plugin/plugin.json
 ```
 
@@ -91,7 +91,7 @@ git diff --name-only -I '^[[:space:]]*"version": "[^"]*",?$' v$M origin/develop 
 printf '%s\n' 0.11.0 > plugin/VERSION
 sh tools/sync-version.sh            # 매니페스트 셋 · CHANGELOG 제목([Unreleased] → [0.11.0] — 날짜) · plugin/ 의 고지 사본. README 배지는 Release를 읽는 동적 배지다
 sh tools/sync-version.sh --check
-sh tools/bake-plugin.sh plugin      # 배포물을 굽는다 — plugin/server · plugin/toolchain · plugin/viewer · plugin/bin · plugin/runtime · plugin/skills(D-254). JDK 21 툴체인과 src/clients/viewer 의 node_modules 가 든다
+sh tools/bake-plugin.sh plugin      # 배포물을 굽는다 — plugin/server · plugin/toolchain · plugin/viewer · plugin/bin · plugin/runtime · plugin/skills(D-254). JDK 21 툴체인과 루트의 node_modules 가 든다
 sh tools/bake-plugin.sh --check
 git add plugin
 git diff HEAD --stat                # plugin/VERSION · plugin/.claude-plugin/plugin.json · plugin/.codex-plugin/plugin.json · plugin/.antigravity-plugin/plugin.json · CHANGELOG.md · 구운 plugin/server · plugin/toolchain · plugin/viewer · plugin/bin · plugin/runtime · plugin/skills와 이전 plugin/cli 삭제, 루트 고지가 바뀌었으면 plugin/LICENSE · plugin/NOTICE.md 뿐이다

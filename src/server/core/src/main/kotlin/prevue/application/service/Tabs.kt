@@ -3,32 +3,34 @@ package prevue.application.service
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import prevue.application.domain.model.PhraseException
-import prevue.application.domain.model.ensure
-import prevue.application.domain.model.phrase
+import prevue.domain.model.Blocker
+import prevue.domain.model.PhraseException
+import prevue.domain.model.ensure
+import prevue.domain.model.orBlocked
+import prevue.domain.model.phrase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.lang.runCatchingCancellable
+import prevue.domain.model.PreviewSpec
+import prevue.common.runCatchingCancellable
 import prevue.application.port.PreviewRepository
 import prevue.application.port.SourceFileRepository
-import prevue.application.domain.model.Board
-import prevue.application.domain.model.CardResult
-import prevue.application.domain.model.CloseResult
-import prevue.application.domain.model.ReloadResult
-import prevue.application.domain.model.SourceId
-import prevue.application.domain.model.SourceFile
-import prevue.application.domain.model.ShowResult
-import prevue.application.domain.model.Tab
-import prevue.application.domain.model.TabMove
-import prevue.application.domain.model.TargetCandidates
-import prevue.application.domain.model.Vacancy
-import prevue.application.domain.model.VacantTab
-import prevue.application.domain.model.WorkspaceEvent
-import prevue.application.domain.rule.PreviewExpansion
-import prevue.application.domain.rule.StaleReasons
-import prevue.application.domain.rule.TabPolicy
+import prevue.domain.model.Board
+import prevue.domain.model.CardResult
+import prevue.domain.model.CloseResult
+import prevue.domain.model.ReloadResult
+import prevue.domain.model.SourceId
+import prevue.domain.model.SourceFile
+import prevue.domain.model.ShowResult
+import prevue.domain.model.Tab
+import prevue.domain.model.TabMove
+import prevue.domain.model.TargetCandidates
+import prevue.domain.model.Vacancy
+import prevue.domain.model.VacantTab
+import prevue.domain.model.WorkspaceEvent
+import prevue.domain.policy.PreviewExpansion
+import prevue.domain.policy.StaleReasons
+import prevue.domain.policy.TabPolicy
 
 @SingleIn(AppScope::class)
 class Tabs @Inject internal constructor(
@@ -75,7 +77,7 @@ class Tabs @Inject internal constructor(
     }
 
     suspend fun showPreview(by: String): ShowResult = ws.exclusive { ed ->
-        live.show(ed, requireNotNull(ws.now.current) { "보여 주는 프리뷰가 없다 — 먼저 show" }, by)
+        live.show(ed, ws.now.current.orBlocked(Blocker.NothingShown), by)
     }
 
     suspend fun trackFiles(created: Collection<SourceId>, deleted: Collection<SourceId>, by: String = "watch"): Unit = ws.exclusive { ed ->

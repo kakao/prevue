@@ -1,0 +1,16 @@
+@media (hover: hover) and (pointer: fine) {
+  .menu button:hover { background: var(--state-hover); transition-duration: 0s; }
+  .menu button:active:not(:disabled) { background: var(--state-pressed); transition-duration: 0s; }
+}
+.menu { position: absolute; bottom: calc(100% + var(--space-12)); right: calc(var(--space-4) * -1); z-index: 2; display: flex; flex-direction: column; gap: var(--space-2); min-width: 150px; padding: var(--space-4); border-radius: var(--corner-large);
+             background: var(--material-menu); -webkit-backdrop-filter: var(--material-blur-thick); backdrop-filter: var(--material-blur-thick); box-shadow: 0 0 0 1px var(--material-edge), var(--elevation-3);
+             opacity: 0; visibility: hidden; transform: scale(var(--motion-enter-scale)); transform-origin: bottom right;
+             transition: opacity var(--duration-short3) var(--easing-decelerate), transform var(--duration-short3) var(--easing-decelerate), visibility 0s linear var(--duration-short3); }
+.menu[data-open] { opacity: 1; visibility: visible; transform: none; transition: opacity var(--duration-short4) var(--easing-decelerate), transform var(--duration-short4) var(--easing-decelerate), visibility 0s; }
+.menu button { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); width: 100%; height: var(--control-medium); padding: 0 var(--space-8);
+                    border: 0; border-radius: calc(var(--corner-large) - var(--space-4)); background: transparent; color: var(--on-surface); font: var(--type-body-medium); text-align: left; cursor: pointer;
+                    transition: background var(--duration-short3) var(--easing-standard); }
+.menu kbd { min-width: 18px; height: 18px; font: var(--type-code-small); background: transparent; border-bottom: 0; color: inherit; opacity: .7; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .menu { background: var(--surface-container); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

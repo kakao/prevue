@@ -1,7 +1,7 @@
 package prevue.server.fake
 
-import prevue.application.lang.Clock
-import prevue.infrastructure.bindings.SystemClocks
+import prevue.common.Clock
+import prevue.outbound.bindings.SystemClocks
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.DependencyGraph
@@ -14,57 +14,59 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import prevue.application.service.Workspace
-import prevue.infrastructure.controller.browser.BrowserEndpoint
-import prevue.infrastructure.controller.browser.BrowserGallery
-import prevue.infrastructure.controller.browser.BrowserInput
-import prevue.infrastructure.controller.browser.BrowserPointing
-import prevue.infrastructure.controller.browser.BrowserPresenter
-import prevue.infrastructure.controller.browser.BrowserTabs
-import prevue.infrastructure.bindings.EntryHooks
-import prevue.infrastructure.bindings.EntryPoints
-import prevue.infrastructure.bindings.PrevueCheckout
-import prevue.infrastructure.bindings.TargetRepo
+import prevue.inbound.http.controller.browser.BrowserGallery
+import prevue.inbound.http.controller.browser.BrowserInput
+import prevue.inbound.http.controller.browser.BrowserPointing
+import prevue.inbound.http.controller.browser.BrowserPresenter
+import prevue.inbound.http.controller.browser.BrowserTabs
+import prevue.inbound.http.bindings.EntryHooks
+import prevue.inbound.http.bindings.EntryPoints
+import prevue.inbound.http.bindings.PrevueCheckout
+import prevue.inbound.http.bindings.TargetRepo
 import prevue.server.HotSwapRunner
-import prevue.watcher.WatchClient
-import prevue.watcher.FileWatcher
-import prevue.watcher.BuildTargets
-import prevue.infrastructure.controller.http.HttpEndpoint
-import prevue.infrastructure.bindings.CompileBindings
-import prevue.infrastructure.bindings.PortBindings
-import prevue.infrastructure.bindings.RenderBindings
-import prevue.infrastructure.bindings.SourceBindings
-import prevue.infrastructure.bindings.TargetBindings
-import prevue.infrastructure.process.ProcessMemory
-import prevue.infrastructure.source.ProjectFiles
+import prevue.inbound.watcher.WatchClient
+import prevue.inbound.watcher.FileWatcher
+import prevue.inbound.watcher.BuildTargets
+import prevue.inbound.http.controller.http.HttpEndpoint
+import prevue.outbound.bindings.CompileBindings
+import prevue.outbound.bindings.PortBindings
+import prevue.outbound.bindings.RenderBindings
+import prevue.outbound.bindings.SourceBindings
+import prevue.outbound.bindings.TargetBindings
+import prevue.outbound.process.ProcessMemory
+import prevue.outbound.source.ProjectFiles
 import prevue.server.ServerBindings
 import prevue.server.StartServer
 import prevue.application.service.Boards
 import prevue.application.service.CardWrites
 import prevue.application.service.ExternalBuilds
-import prevue.application.domain.model.ModuleGraph
+import prevue.domain.model.ModuleGraph
 import prevue.application.service.HotReload
 import prevue.application.service.ResourcePatches
 import prevue.application.service.Watchers
-import prevue.application.service.Status
+import prevue.application.service.PreviewCatalog
+import prevue.application.service.RenderWait
+import prevue.application.service.WorkspaceStatus
 import prevue.application.service.Tabs
-import prevue.application.domain.model.LiveFrame
+import prevue.domain.model.LiveFrame
+import prevue.domain.model.FrameReport
 import prevue.application.service.SettledShot
 import prevue.application.port.Compiler
 import prevue.application.port.EngineLog
 import prevue.application.port.LiveSessionFactory
 import prevue.application.port.MemoryMeter
-import prevue.application.lang.MonotonicClock
+import prevue.common.MonotonicClock
 import prevue.application.port.PreviewRenderer
+import prevue.application.port.RendererMeter
 import prevue.application.port.GalleryShots
-import prevue.infrastructure.store.FileGalleryShots
+import prevue.outbound.store.FileGalleryShots
 import prevue.application.port.PreviewRepository
 import prevue.application.port.ResourceValues
 import prevue.application.port.SourceFileRepository
 import prevue.application.service.Engine
-import prevue.application.service.Live
+import prevue.application.service.LivePreview
 import prevue.application.service.QuietFill
-import prevue.application.service.LiveLoop
-import prevue.application.lang.PrevueDispatchers
+import prevue.common.PrevueDispatchers
 
 @DependencyGraph(
     AppScope::class,
@@ -76,7 +78,7 @@ internal interface TestGraph {
     val sourceFiles: SourceFileRepository
     val engine: Engine
     val startServer: StartServer
-    val live: Live
+    val live: LivePreview
 
     val hotReload: HotReload
     val resourcePatches: ResourcePatches
@@ -85,9 +87,11 @@ internal interface TestGraph {
     val boards: Boards
     val cardWrites: CardWrites
     val quietFill: QuietFill
-    val status: Status
+    val status: WorkspaceStatus
+    val renderWait: RenderWait
+    val catalog: PreviewCatalog
     val tabs: Tabs
-    val firstShow: prevue.infrastructure.controller.cli.FirstShow
+    val firstShow: prevue.inbound.http.controller.agent.FirstShow
 
     val entryPoints: EntryPoints
     val presenter: BrowserPresenter
@@ -96,9 +100,8 @@ internal interface TestGraph {
     val browserGallery: BrowserGallery
     val galleryShots: GalleryShots
     val browserPointing: BrowserPointing
-    val browserEndpoint: BrowserEndpoint
     val hotSwap: HotSwapRunner
-    val endpoints: Set<HttpEndpoint>
+    val router: HttpEndpoint
 
     @Provides fun moduleGraph(workspace: Workspace): ModuleGraph = workspace.graph
 
@@ -123,6 +126,7 @@ internal interface TestGraph {
 internal class TestPorts(
     private val renderer: PreviewRenderer,
     private val sessions: LiveSessionFactory,
+    private val rendererMeter: RendererMeter,
     private val compiler: Compiler,
     private val previews: PreviewRepository,
     private val repoRoot: File,
@@ -133,6 +137,7 @@ internal class TestPorts(
 ) {
     @Provides fun renderer(): PreviewRenderer = renderer
     @Provides fun sessions(): LiveSessionFactory = sessions
+    @Provides fun rendererMeter(): RendererMeter = rendererMeter
     @Provides fun compiler(): Compiler = compiler
     @Provides fun previews(): PreviewRepository = previews
     @Provides @SingleIn(AppScope::class)
@@ -151,13 +156,13 @@ internal class TestPorts(
 @Suppress("LongParameterList")
 internal fun testGraph(
     ports: TestPorts, workspace: Workspace, scope: CoroutineScope, checkout: PrevueCheckout, target: TargetRepo,
-    hooks: EntryHooks = EntryHooks(0, prevue.infrastructure.controller.http.RequestAccess { ex, _ -> ex }), quietMs: Long = QuietFill.QUIET_MS,
+    hooks: EntryHooks = EntryHooks(0, prevue.inbound.http.controller.http.RequestAccess { ex, _ -> ex }), quietMs: Long = QuietFill.QUIET_MS,
     clock: Clock = SystemClocks.wall, monotonic: MonotonicClock = SystemClocks.monotonic,
 ): TestGraph =
     createGraphFactory<TestGraph.Factory>().create(ports, workspace, scope, hooks, checkout, target, clock, monotonic, quietMs).also { it.startServer() }
 
 internal val TestGraph.screen: StateFlow<LiveFrame?> get() = live.screen
-internal val TestGraph.frames: StateFlow<LiveLoop.Report> get() = live.frames
+internal val TestGraph.frames: StateFlow<FrameReport> get() = live.frames
 internal val TestGraph.watching: StateFlow<Boolean> get() = live.watching
 internal suspend fun TestGraph.watchScreen(on: Boolean) = live.watch(on)
 internal suspend fun TestGraph.awaitSettled(): SettledShot = engine.settledLatest()

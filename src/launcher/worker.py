@@ -18,7 +18,7 @@ def main(request):
     launcher = Launcher(Call(**request["call"]))
     if command == "autostart":
         try:
-            result, code, port = launcher.start_for(arguments["file"], arguments["timeout"], port, arguments["name"])
+            result, code, port = launcher.start_for(explicit_port=port, **arguments)
         except AuthenticationFailed as failure:
             result, code, port = failure.response(), 3, None
         print(json.dumps({"result": result, "code": code, "port": port}, ensure_ascii=False))
@@ -44,6 +44,8 @@ def interrupted(_signal, _frame):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     signal.signal(signal.SIGTERM, interrupted)
     try:
         sys.exit(main(json.loads(sys.argv[1])))

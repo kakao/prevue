@@ -1,4 +1,4 @@
-"""clients/mcp/prevue_mcp.py — 공용 명령마다 도구 하나, 인자는 nextCall 그대로, 판정은 응답 안에. 실행: python3 -m unittest discover -s tests/cli"""
+"""mcp/prevue_mcp.py — 공용 명령마다 도구 하나, 인자는 nextCall 그대로, 판정은 응답 안에. 실행: python3 -m unittest discover -s tests/cli"""
 
 import base64
 import glob
@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,10 +15,10 @@ import unittest
 from unittest import mock
 
 from cli_source import SRC, REPO
-from clients.mcp import prevue_mcp as M  # noqa: E402
-from clients.mcp.job import TimedOut  # noqa: E402
-from clients.sdk import commands  # noqa: E402
-from clients.sdk.client import Reply  # noqa: E402
+from mcp import prevue_mcp as M  # noqa: E402
+from mcp.job import TimedOut  # noqa: E402
+from clients.agent import commands  # noqa: E402
+from clients.agent.reply import Reply  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.join(HERE, "..", "..", "plugin")
@@ -374,6 +375,18 @@ class ServeTest(unittest.TestCase):
         M.serve([json.dumps(request) for request in requests], out)
         return sorted((json.loads(line) for line in out.getvalue().splitlines()), key=lambda reply: reply["id"])
 
+    def test_failed_job_termination_does_not_interrupt_other_requests(self):
+        out = io.StringIO()
+        server = M.Server(out)
+        job = server.running[1] = M.Job()
+        job.child = mock.Mock()
+        with mock.patch.object(job, "end", side_effect=OSError("job unavailable")):
+            server.handle({"method": "notifications/cancelled", "params": {"requestId": 1}})
+        server.handle({"method": "ping", "id": 2})
+        self.assertEqual(json.loads(out.getvalue()), {"jsonrpc": "2.0", "id": 2, "result": {}})
+        with self.assertRaisesRegex(OSError, "job unavailable"):
+            job.check()
+
     def test_handshake_lists_the_tools(self):
         replies = self.exchange(
             {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
@@ -467,17 +480,41 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(list(agy), ["prevue"])
         self.assertEqual((agy["prevue"]["command"], agy["prevue"]["args"]), ("sh", ["./" + script]))
 
-    def test_launcher_starts_the_server_or_stops_without_python(self):
-        launcher = str(SRC / "clients/mcp/bin/prevue-mcp")
+    def test_launcher_finds_a_supported_node_or_reports_how_to_install_one(self):
+        launcher = str(SRC / "mcp/bin/prevue-mcp")
         request = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}) + "\n"
-        done = subprocess.run(["sh", launcher], input=request, stdout=subprocess.PIPE, universal_newlines=True, timeout=30)
-        self.assertEqual(json.loads(done.stdout)["result"], {})
-        empty = tempfile.mkdtemp()
-        os.symlink("/usr/bin/dirname", os.path.join(empty, "dirname"))
-        bare = subprocess.run(["/bin/sh", launcher], input=request, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                              universal_newlines=True, timeout=30, env={"PATH": empty})
-        self.assertEqual((bare.returncode, bare.stdout), (1, ""))
-        self.assertIn("python3", bare.stderr)
+        with tempfile.TemporaryDirectory() as tmp:
+            first = Path(tmp, "first")
+            second = Path(tmp, "other node")
+            brew = Path(tmp, "home brew")
+            for directory in (first, second, brew / "bin"):
+                directory.mkdir(parents=True)
+
+            def launch():
+                return subprocess.run(["/bin/sh", launcher], input=request, capture_output=True, text=True,
+                                      timeout=30, env={"PATH": f"{first}:{second}", "HOMEBREW_PREFIX": str(brew)})
+
+            def refused(reason):
+                done = launch()
+                self.assertEqual((done.returncode, done.stdout), (1, ""))
+                for text in (reason, "Node.js 24", "https://nodejs.org/", "restart"):
+                    self.assertIn(text, done.stderr)
+
+            refused("not found")
+            old = first / "node"
+            old.write_text("#!/bin/sh\necho v23.11.0\n")
+            old.chmod(0o755)
+            refused("v23.11.0")
+            (brew / "bin/node").symlink_to(shutil.which("node"))
+            self.assertEqual(json.loads(launch().stdout)["result"], {})
+            versioned = brew / "opt/node@24/bin"
+            versioned.mkdir(parents=True)
+            (brew / "bin/node").rename(versioned / "node")
+            self.assertEqual(json.loads(launch().stdout)["result"], {})
+            supported = second / "node"
+            supported.write_text('#!/bin/sh\nif [ "$1" = --version ]; then echo v24.0.0; else echo selected; fi\n')
+            supported.chmod(0o755)
+            self.assertEqual(launch().stdout, "selected\n")
 
 
 class Brief(unittest.TestCase):

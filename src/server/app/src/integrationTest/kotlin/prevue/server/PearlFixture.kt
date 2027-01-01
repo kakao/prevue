@@ -1,21 +1,21 @@
 package prevue.server
 
-import prevue.infrastructure.bindings.SystemClocks
-import prevue.infrastructure.bindings.InfraConfig
-import prevue.infrastructure.bindings.CompilerJars
-import prevue.infrastructure.bindings.AndroidPlatforms
+import prevue.outbound.bindings.SystemClocks
+import prevue.outbound.bindings.InfraConfig
+import prevue.outbound.bindings.CompilerJars
+import prevue.outbound.bindings.AndroidPlatforms
 import java.io.File
 import java.util.concurrent.TimeUnit
-import prevue.infrastructure.compile.HotCompiler
-import prevue.infrastructure.compile.CompilerClasspath
-import prevue.infrastructure.dump.ClasspathSpec
-import prevue.infrastructure.render.ViewInfoJson
-import prevue.application.domain.model.LiveTree
-import prevue.application.domain.model.ViewNode
-import prevue.application.domain.rule.NodeTarget
-import prevue.infrastructure.json.Json
+import prevue.outbound.compile.HotCompiler
+import prevue.outbound.compile.CompilerClasspath
+import prevue.outbound.dump.ClasspathSpec
+import prevue.outbound.render.ViewInfoJson
+import prevue.domain.model.LiveTree
+import prevue.domain.model.ViewNode
+import prevue.domain.policy.NodeTarget
+import prevue.json.Json
 import prevue.server.fake.realDispatchers
-import prevue.application.lang.PrevueDispatchers
+import prevue.common.PrevueDispatchers
 
 object PearlFixture {
     private val HOME = System.getProperty("user.home")
@@ -97,7 +97,7 @@ object PearlFixture {
         val log = File.createTempFile("prevue-warmup", ".json")
         try {
             val arguments = mapOf("file" to file.absolutePath, "variant" to variant, "resourcesFrom" to resourcesFrom).filterValues { it != null }
-            val p = ProcessBuilder("python3", File(ROOT, "../tools/fixture-warmup.py").path)
+            val p = ProcessBuilder("node", File(ROOT, "../tools/fixture-warmup.mts").path)
                 .redirectError(ProcessBuilder.Redirect.INHERIT)
                 .redirectOutput(log)
                 .apply {
@@ -137,4 +137,4 @@ object PearlFixture {
     fun visibleCards(tree: File): List<ViewNode> = tree(tree).let { t -> t.cards.filter { NodeTarget.shown(it, t.live) } }
 }
 
-internal fun prevue.application.domain.model.RenderArtifact.asFile(): File = File(absolutePath)
+internal fun prevue.domain.model.RenderArtifact.asFile(): File = File(absolutePath)

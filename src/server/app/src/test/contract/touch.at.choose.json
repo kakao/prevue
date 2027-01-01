@@ -1,8 +1,11 @@
 {
   "status": 409,
   "schema": {
+    "actionSucceeded": "boolean",
     "error": "string",
     "exitCode": "number",
+    "fresh": "null",
+    "inputSent": "boolean",
     "matches": [
       {
         "at": "string",
@@ -13,11 +16,16 @@
       }
     ],
     "need": "string",
-    "ok": "boolean"
+    "ok": "boolean",
+    "rendered": "null"
   },
   "example": {
     "ok": false,
     "exitCode": 2,
+    "rendered": null,
+    "fresh": null,
+    "inputSent": false,
+    "actionSucceeded": false,
     "error": "Cards.kt:3 에 노드가 2개다 — #N 으로 고른다(목록 아이템은 목록 전체에서 N번째, 아니면 읽는 순서)",
     "need": "choose",
     "matches": [

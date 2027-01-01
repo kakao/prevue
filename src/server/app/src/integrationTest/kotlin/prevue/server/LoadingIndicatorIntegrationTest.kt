@@ -1,16 +1,16 @@
 package prevue.server
 
 import prevue.server.fake.observedSource
-import prevue.infrastructure.bindings.SystemClocks
+import prevue.outbound.bindings.SystemClocks
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIf
-import prevue.application.domain.model.PreviewSpec
+import prevue.domain.model.PreviewSpec
 import prevue.server.fake.realDispatchers
-import prevue.infrastructure.render.RenderEngine
+import prevue.outbound.render.RenderEngine
 
 @EnabledIf("prevue.server.InsetsIntegrationTest#available")
 internal class LoadingIndicatorIntegrationTest {

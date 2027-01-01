@@ -3,9 +3,9 @@ package prevue.server
 import java.io.File
 import java.lang.management.ManagementFactory
 import java.nio.file.Files
-import prevue.application.lang.Clock
-import prevue.application.lang.runCatchingCancellable
-import prevue.infrastructure.bindings.replaceWindowsSessionFile
+import prevue.common.Clock
+import prevue.common.runCatchingCancellable
+import prevue.inbound.http.bindings.replaceWindowsSessionFile
 
 object Respawn {
     private const val ENV_AT = "PREVUE_RESPAWNED_AT"

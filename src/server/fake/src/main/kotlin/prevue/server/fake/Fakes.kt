@@ -1,37 +1,40 @@
 package prevue.server.fake
 
-import prevue.application.domain.model.ResourceFile
+import prevue.domain.model.TextEntry
+import prevue.domain.model.TypeResult
+import prevue.domain.model.ResourceFile
 import prevue.application.port.LiveLook
-import prevue.application.domain.model.Verbatim
+import prevue.domain.model.Verbatim
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
-import prevue.application.domain.model.Bitmap
-import prevue.application.domain.model.CompileResult
-import prevue.application.domain.model.FailureKind
-import prevue.application.domain.model.Frame
-import prevue.application.domain.model.LiteralTable
+import prevue.domain.model.Bitmap
+import prevue.domain.model.CompileResult
+import prevue.domain.model.FailureKind
+import prevue.domain.model.Frame
+import prevue.domain.model.LiteralTable
 import prevue.application.port.LiveSession
 import prevue.application.port.LiveSessionFactory
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.RenderOutput
-import prevue.application.domain.model.RenderArtifact
-import prevue.application.domain.model.SourceId
-import prevue.application.domain.model.SourceRoot
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.RenderOutput
+import prevue.domain.model.RenderArtifact
+import prevue.domain.model.SourceId
+import prevue.domain.model.SourceRoot
 import prevue.application.port.Compiler
 import prevue.application.port.PendingRender
 import prevue.application.port.PreviewRenderer
+import prevue.application.port.RendererMeter
 import prevue.application.port.RenderFiles
-import prevue.application.domain.model.ResourceEntry
-import prevue.application.domain.model.ResourceKey
-import prevue.application.domain.model.ResourceLookup
+import prevue.domain.model.ResourceEntry
+import prevue.domain.model.ResourceKey
+import prevue.domain.model.ResourceLookup
 import prevue.application.port.ResourceValues
-import prevue.application.lang.Clock
+import prevue.common.Clock
 
-class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactory {
+class FakePreviewRenderer(val outDir: File) : PreviewRenderer, RendererMeter, LiveSessionFactory {
     override val outputLocation: String get() = outDir.absolutePath
     val shown = CopyOnWriteArrayList<PreviewSpec>()
     val ownLoaderShown = CopyOnWriteArrayList<PreviewSpec>()
@@ -118,7 +121,7 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
             return true
         }
         override suspend fun touch(type: String, x: Int, y: Int) { touches += Triple(type, x, y); onTouch(type, x, y) }
-        override fun type(text: String): String? = typeError
+        override fun type(text: String): TextEntry = typeError?.let { TypeResult.NoField(it) } ?: textEntry
         override fun scroll(x: Int, y: Int, dx: Float, dy: Float): Boolean { scrolls += listOf(x.toFloat(), y.toFloat(), dx, dy); onScroll(dx, dy); return true }
         override fun tick(forceImage: Boolean, stepMs: Long?): Frame {
             ticks.incrementAndGet()
@@ -132,9 +135,10 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
             val drawn = rerender(preview).changed { it.copy(width = lookWidth ?: it.width) }
             return LiveLook(lookFails?.let { drawn.failed(FailureKind.EXCEPTION, it) } ?: drawn, liveTree)
         }
-        override fun cover(target: prevue.application.domain.model.ViewNode, x: Int, y: Int) = cover
-        override fun lists(): List<prevue.application.domain.model.ListState> { listReads.incrementAndGet(); return liveTree.states }
-        override fun semantics(): List<prevue.application.domain.model.SemanticNode> { semanticsReads.incrementAndGet(); return liveTree.semantics }
+        override fun cover(target: prevue.domain.model.ViewNode, x: Int, y: Int) = cover
+        override fun popupAt(x: Int, y: Int) = popup(x, y)
+        override fun lists(): List<prevue.domain.model.ListState> { listReads.incrementAndGet(); return liveTree.states }
+        override fun semantics(): List<prevue.domain.model.SemanticNode> { semanticsReads.incrementAndGet(); return liveTree.semantics }
         override suspend fun renderAt(ms: Long, frameMs: Long): PendingRender = rerender(preview)
         override suspend fun close() {
             onClose()
@@ -146,8 +150,9 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
     private fun rerender(spec: PreviewSpec): PendingRender { rerenders.incrementAndGet(); return output(spec) }
     @Volatile var onTouch: suspend (String, Int, Int) -> Unit = { _, _, _ -> }
     @Volatile var onLook: suspend () -> Unit = {}
-    @Volatile var liveTree = prevue.application.domain.model.LiveTree(1080, 1920, emptyList())
-    @Volatile var cover: prevue.application.domain.model.Cover = prevue.application.domain.model.Cover.Clear
+    @Volatile var liveTree = prevue.domain.model.LiveTree(1080, 1920, emptyList())
+    @Volatile var popup: (Int, Int) -> prevue.domain.model.Popup? = { _, _ -> null }
+    @Volatile var cover: prevue.domain.model.Cover = prevue.domain.model.Cover.Clear
     val looks = java.util.concurrent.atomic.AtomicInteger()
     val listReads = java.util.concurrent.atomic.AtomicInteger()
     val semanticsReads = java.util.concurrent.atomic.AtomicInteger()
@@ -157,6 +162,7 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, LiveSessionFactor
     @Volatile var onScroll: (Float, Float) -> Unit = { _, _ -> }
     val touches = CopyOnWriteArrayList<Triple<String, Int, Int>>()
     @Volatile var typeError: String? = null
+    @Volatile var textEntry: TextEntry = TextEntry.Commit.ACCEPTED
 
     override suspend fun codeChanged() {
         codeChanges++

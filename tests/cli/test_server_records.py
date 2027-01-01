@@ -434,25 +434,41 @@ class Cli(unittest.TestCase):
         return port, fake
 
     def test_워크트리_정리는_같은_홈의_다른_서버를_남긴다(self):
-        self.clean_worktree(legacy=False)
+        self.clean_worktree()
 
     def test_소스만_갱신해도_이전_배포본의_서버를_정리한다(self):
-        self.clean_worktree(legacy=True)
+        for folder in ("runtime", "cli"):
+            with self.subTest(folder=folder):
+                self.clean_worktree(folder)
 
-    def clean_worktree(self, legacy):
-        root = Path(self.home).resolve() / "checkout"
+    def clean_worktree(self, legacy=None):
+        root = Path(self.home).resolve() / (legacy or "checkout")
         copy_checkout(root)
         (root / "tools").mkdir()
-        for name in ("dev_client.py", "stop-worktree.py"):
+        for name in ("dev_client.mts", "stop-worktree.mts", "stop-worktree.py"):
             shutil.copy2(SRC.parent / "tools" / name, root / "tools")
-        copy_client(root / "build/plugin")
-        if legacy:
-            (root / "build/plugin/runtime").rename(root / "build/plugin/cli")
+        shutil.copytree(SRC / "clients/sdk", root / "src/clients/sdk")
+        packages = root / "node_modules/@prevue"
+        packages.mkdir(parents=True)
+        for name in ("clients/agent", "clients/sdk", "launcher"):
+            (packages / Path(name).name).symlink_to(root / "src" / name)
+        if not legacy:
+            runtime = root / "build/plugin/runtime"
+            subprocess.run(["node", "tools/bundle-client.mjs", str(runtime)], cwd=SRC.parent, check=True)
+            shutil.copytree(SRC / "contract", runtime / "contract")
+        else:
+            copy_client(root / "build/plugin")
+            runtime = root / "build/plugin/runtime"
+            sdk = (runtime / "clients/agent").rename(runtime / "clients/sdk")
+            for module in sdk.glob("*.py"):
+                module.write_text(module.read_text().replace("clients.agent", "clients.sdk"))
+            if legacy == "cli":
+                runtime.rename(root / "build/plugin/cli")
         _, mine = self.broken_server(root=str(root / "plugin"))
         _, demo = self.broken_server(root=str(root / "build/plugin"))
         _, other = self.broken_server(root=str(root.parent / "other/plugin"))
         for expected in (1, 0):
-            result = subprocess.run([sys.executable, str(root / "tools/stop-worktree.py")],
+            result = subprocess.run([str(root / "tools/stop-worktree.py")],
                                     cwd=self.home, env=prevue_env(self.home, HOME=self.home),
                                     capture_output=True, text=True, timeout=30, check=True)
             self.assertEqual([json.loads(line)["stopped"] for line in result.stdout.splitlines()], [expected, expected])
@@ -743,7 +759,7 @@ class Launch(unittest.TestCase):
 
                 def do_POST(self):
                     asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-                    self.answer({"ok": True, "outcome": "BoardDone", "exitCode": 0, "complete": True, "asked": [self.path, asked["target"]], "cards": []})
+                    self.answer({"ok": True, "outcome": "BoardDone", "exitCode": 0, "rendered": True, "fresh": True, "asked": [self.path, asked["target"]], "cards": []})
 
                 def answer(self, body):
                     payload = json.dumps(body).encode()
@@ -764,7 +780,7 @@ class Launch(unittest.TestCase):
                                  capture_output=True, text=True, timeout=5)
         self.assertEqual(queried.returncode, 0, queried.stderr or queried.stdout)
         launch, status = json.loads(started.stdout), json.loads(queried.stdout)
-        self.assertEqual((launch["ok"], launch["complete"], launch["exitCode"], launch["asked"]), (True, True, 0, ["/show", os.path.join(self.home, "Fixture.kt")]))
+        self.assertEqual((launch["ok"], launch["fresh"], launch["exitCode"], launch["asked"]), (True, True, 0, ["/show", os.path.join(self.home, "Fixture.kt")]))
         self.assertEqual(status["session"], status["pid"])
 
     def start_at(self, port, cwd):

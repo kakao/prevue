@@ -40,15 +40,14 @@ jobs:
         if: ${{ github.base_ref == 'main' }}
         run: sh tools/plugin-copies.sh --check
 
-      - name: Set up Node for viewer development
+      - name: Set up Node for development
         uses: actions/setup-node@v4
         with:
-          node-version-file: src/clients/viewer/.node-version
+          node-version-file: .node-version
           cache: npm
-          cache-dependency-path: src/clients/viewer/package-lock.json
+          cache-dependency-path: package-lock.json
 
-      - name: Install viewer development dependencies
-        working-directory: src/clients/viewer
+      - name: Install workspace dependencies
         run: npm ci --no-audit --no-fund
 
       - name: Check the viewer's generated sources
@@ -58,11 +57,11 @@ jobs:
       - name: Bake the viewer
         run: sh tools/gen-viewer.sh
 
-      - name: Check viewer types and the Storybook build
-        working-directory: src/clients/viewer
+      - name: Check workspace types, dependencies and the Storybook build
         run: |
           set -eu
           npm run typecheck
+          npm run check -w prevue-viewer
           npm run build-storybook
 
       - name: Set python3 to 3.9

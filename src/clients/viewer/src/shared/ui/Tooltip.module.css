@@ -1,0 +1,7 @@
+.tip { position: fixed; z-index: var(--layer-tooltip); top: 0; left: 0; max-width: min(var(--tip-max-w), calc(100vw - var(--space-16))); padding: var(--space-4) var(--space-8); border-radius: var(--corner-medium);
+       background: var(--primary); color: var(--on-primary); font: var(--type-body-small); white-space: pre-line; overflow-wrap: anywhere; pointer-events: none;
+       opacity: 0; visibility: hidden;
+       transition: opacity var(--duration-short2) var(--easing-decelerate), visibility 0s linear var(--duration-short2); }
+.tip[data-open] { opacity: 1; visibility: visible; transition: opacity var(--duration-short3) var(--easing-decelerate), transform var(--duration-short3) var(--easing-decelerate); }
+.tip[data-from] { transform: scale(var(--motion-enter-scale)); transition: none; }
+.tip[data-instant] { transition: none; }

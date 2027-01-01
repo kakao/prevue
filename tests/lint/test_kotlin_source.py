@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import kotlin_source  # noqa: E402
 import lint  # noqa: E402
 
-ADAPTER = "src/server/infra/src/main/kotlin/prevue/infrastructure/render/A.kt"
+ADAPTER = "src/server/outbound/src/main/kotlin/prevue/outbound/render/A.kt"
 
 
 class Mask(unittest.TestCase):
@@ -72,7 +72,7 @@ class Comments(unittest.TestCase):
         self.assertFalse(lint.in_scope("src/server/daemon/src/main/kotlin/prevue/daemon/Main.kt"))
 
     def test_층_모듈의_본체도_범위다(self):
-        for m, pkg in (("core", "application/service"), ("api", "infrastructure/controller/http"), ("infra", "infrastructure/render"), ("json", "infrastructure/json")):
+        for m, pkg in (("core", "application/service"), ("inbound/http", "inbound/http/controller/http"), ("inbound/watcher", "inbound/watcher"), ("outbound", "outbound/render"), ("json", "json")):
             self.assertTrue(lint.in_scope("src/server/%s/src/main/kotlin/prevue/%s/A.kt" % (m, pkg)), m)
         self.assertFalse(lint.in_scope("src/server/core/src/test/kotlin/A.kt"))
         self.assertFalse(lint.in_scope("src/server/domain/src/main/kotlin/prevue/domain/A.kt"))
@@ -96,8 +96,8 @@ class Comments(unittest.TestCase):
         self.assertEqual(len(reports), len(set(reports)))
 
     def test_헥사고날로_옮긴_파일은_옛_자리와_짝짓는다(self):
-        for old, new in (("entity/src/main/kotlin/prevue/entity/Bitmap.kt", "core/src/main/kotlin/prevue/application/domain/model/Bitmap.kt"),
-                         ("adapter/entry/src/main/kotlin/prevue/adapter/http/Server.kt", "api/src/main/kotlin/prevue/infrastructure/controller/http/Server.kt"),
+        for old, new in (("entity/src/main/kotlin/prevue/entity/Bitmap.kt", "core/src/main/kotlin/prevue/domain/model/Bitmap.kt"),
+                         ("adapter/entry/src/main/kotlin/prevue/adapter/http/Server.kt", "inbound/http/src/main/kotlin/prevue/inbound/http/controller/http/Server.kt"),
                          ("app/src/bridge/kotlin/prevue/compiler/B.kt", "app/src/bridge/kotlin/prevue/compiler/B.kt")):
             old, new = "plugin/daemon/" + old, "src/server/" + new
             self.assertEqual(lint.renames("D\t%s\nA\t%s\n" % (old, new)), {new: old})
@@ -105,7 +105,7 @@ class Comments(unittest.TestCase):
 
     def test_adapter_를_둘로_가르며_옮긴_파일은_옛_자리와_짝짓는다(self):
         old = "plugin/daemon/adapter/src/main/kotlin/prevue/adapter/render/A.kt"
-        new = "src/server/infra/src/main/kotlin/prevue/infrastructure/render/A.kt"
+        new = "src/server/outbound/src/main/kotlin/prevue/outbound/render/A.kt"
         self.assertEqual(lint.renames("R100\t%s\t%s\n" % (old, new)), {new: old})
         self.assertTrue(old.startswith(lint.OLD_ROOTS))
 

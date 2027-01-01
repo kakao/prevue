@@ -1,0 +1,6 @@
+On the interactive card (focus with index and on=true), types at the cursor of the focused text field like a keyboard and returns the settled PNG (settled:false if it doesn't stop within 3 seconds).
+First call touch with at="<file>:<line>" to focus it. Without a focused field it types nothing and returns inputSent:false (exit 1).
+inputSent:true means the text was sent, so don't type it again even on exit 1. With actionSucceeded:true only the image failed or isn't known to be current
+(read rendered · fresh · stale). With actionSucceeded:false the field failed while taking the text, and inputSent:null means it can't be told whether
+the text was sent: check the image with render before typing again.
+Any characters work, Korean included. There is no way to delete or replace — to start over, turn focus off and on (interactive always starts on the first screen).

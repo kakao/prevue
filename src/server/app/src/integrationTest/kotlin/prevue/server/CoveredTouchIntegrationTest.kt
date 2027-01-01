@@ -15,23 +15,28 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.condition.EnabledIf
-import prevue.application.domain.model.Miss
-import prevue.application.domain.model.ModuleGraph
-import prevue.application.domain.model.ModuleInfo
-import prevue.application.domain.model.ScrollResult
-import prevue.application.domain.model.SeenItem
-import prevue.application.domain.model.TouchResult
+import prevue.domain.model.ActionOutcome
+import prevue.domain.model.InputDelivery
+import prevue.domain.model.Miss
+import prevue.domain.model.RenderFact
+import prevue.domain.policy.ActionPolicy
+import prevue.domain.model.ModuleGraph
+import prevue.domain.model.ModuleInfo
+import prevue.domain.model.ScrollResult
+import prevue.domain.model.SeenItem
+import prevue.domain.model.TouchResult
+import prevue.domain.model.TypeResult
 import prevue.application.service.Workspace
-import prevue.infrastructure.bindings.PrevueCheckout
-import prevue.infrastructure.bindings.SystemClocks
-import prevue.infrastructure.bindings.TargetRepo
-import prevue.infrastructure.compile.HotCompiler
-import prevue.infrastructure.dump.ClasspathSpec
-import prevue.infrastructure.render.RenderEngine
-import prevue.infrastructure.source.SourcePreviewRepository
-import prevue.infrastructure.source.sourceRoot
-import prevue.infrastructure.source.watchRoot
-import prevue.infrastructure.store.InMemoryWorkspaceStore
+import prevue.inbound.http.bindings.PrevueCheckout
+import prevue.outbound.bindings.SystemClocks
+import prevue.inbound.http.bindings.TargetRepo
+import prevue.outbound.compile.HotCompiler
+import prevue.outbound.dump.ClasspathSpec
+import prevue.outbound.render.RenderEngine
+import prevue.outbound.source.SourcePreviewRepository
+import prevue.outbound.source.sourceRoot
+import prevue.outbound.source.watchRoot
+import prevue.outbound.store.InMemoryWorkspaceStore
 import prevue.server.fake.TestGraph
 import prevue.server.fake.TestPorts
 import prevue.server.fake.realDispatchers
@@ -56,7 +61,7 @@ class CoveredTouchIntegrationTest {
         val module = ModuleInfo(home.repoRoot.absolutePath, home.project, home.variant, home.kotlinModuleName, spec.borrowedFrom, null)
         val watched = listOf(File(out, "app").canonicalFile.apply { mkdirs() })
         val ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots.map(File::sourceRoot), emptyList()), watched.map(File::watchRoot), InMemoryWorkspaceStore(), SystemClocks.monotonic)
-        uc = testGraph(TestPorts(engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
+        uc = testGraph(TestPorts(engine, engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
             realDispatchers, client = testWatcher(watched)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out))
     }
 
@@ -81,6 +86,7 @@ class CoveredTouchIntegrationTest {
     private fun pressed(at: String): TouchResult.Settled {
         val touched = touch(at) as? TouchResult.Settled ?: error("$at 을 누르지 못했다")
         assertTrue(touched.result.ok, touched.result.shot.out.message?.text)
+        assertEquals(ActionOutcome.SUCCEEDED, ActionPolicy.assess(touched).action)
         assertEquals(emptyList<String>(), touched.result.shot.out.warnings)
         return touched
     }
@@ -92,7 +98,14 @@ class CoveredTouchIntegrationTest {
         return ((argb shr 16 and 0xff) + (argb shr 8 and 0xff) + (argb and 0xff)) / 3
     }
 
-    private fun covered(at: String) = (touch(at) as TouchResult.Missed).miss as Miss.Covered
+    private fun covered(at: String): Miss.Covered {
+        val result = touch(at) as TouchResult.Missed
+        val assessment = ActionPolicy.assess(result)
+        assertEquals(InputDelivery.NOT_SENT, assessment.delivery)
+        assertEquals(false, assessment.ok)
+        assertEquals(RenderFact.UNKNOWN, assessment.render.overall.rendered)
+        return result.miss as Miss.Covered
+    }
 
     private fun seen(text: String): SeenItem? =
         (runBlocking { uc.live.scroll(0.0, horizontal = false, at = null, by = "test", until = text) } as ScrollResult.Settled).found
@@ -164,6 +177,110 @@ class CoveredTouchIntegrationTest {
         assertTrue(covered(line(popups, "Text(\"far")).by != null, "메뉴가 덮은 것으로 나오지 않았다")
         pressed(line(popups, "Text(\"second"))
         assertTrue(seen("picked 2 open true") != null, "둘째 항목이 눌리지 않았다")
+    }
+
+    private fun scroll(amount: Double = 1.0, at: String? = null, until: String? = null) =
+        runBlocking { uc.live.scroll(amount, horizontal = false, at = at, by = "test", until = until) }
+
+    private fun texts(items: List<SeenItem>) = items.mapNotNull { it.semantics?.text }
+
+    @Test fun `떠 있는 창의 글자를 찾고 그 상자는 소스 줄로 찾은 상자와 같다`() {
+        for ((preview, text, marker) in listOf(
+            Triple("CoveredByDialogPreview", "dialog body", "Text(\"dialog body"), Triple("PlacedPopupPreview", "placed", "Text(\"placed\""),
+            Triple("HintPopupPreview", "hint", "Text(\"hint\""),
+        )) {
+            open("CoveredTouchPreviewsKt.$preview")
+            val found = seen(text)!!
+            assertEquals(text, found.semantics?.text)
+            assertEquals(line(popups, marker) to seen(line(popups, marker))!!.box, found.at to found.box, preview)
+        }
+        open("CoveredTouchPreviewsKt.CoveredByMenuPreview")
+        val (left, top, right, bottom) = seen("second")!!.box!!
+        val label = seen(line(popups, "Text(\"second"))!!.box!!
+        assertTrue(label[0] >= left && label[1] >= top && label[2] <= right && label[3] <= bottom, "메뉴 항목의 상자가 그 글자를 담지 않는다")
+    }
+
+    private val lists = "PopupScrollPreviews.kt"
+
+    @Test fun `다이얼로그가 떠 있으면 그 안의 목록을 굴려 찾고 뒤 목록은 움직이지 않는다`() {
+        open("PopupScrollPreviewsKt.ListInDialogPreview")
+        val sought = scroll(10.0, until = "city 17") as ScrollResult.Settled
+        assertEquals("city 17" to 17, sought.found?.semantics?.text to sought.found?.index)
+        assertTrue(sought.found!!.box!!.let { it[0] > 0 && it[1] > 0 && it[3] <= sought.container!!.box[3] }, "${sought.found}")
+        assertEquals("city 5", sought.passed.first().semantics?.text)
+        assertTrue(sought.appeared.isNotEmpty() && sought.appeared.all { it.semantics?.text == "city ${it.index}" }, "뒤 화면의 글자가 섞였다: ${sought.appeared}")
+        assertEquals(0, seen("back 0")!!.box!![1])
+        val missed = (scroll(at = line(lists, "LazyColumn(Modifier.fillMaxSize()")) as ScrollResult.Missed).miss as Miss.Behind
+        assertEquals(line(lists, "LazyColumn(Modifier.fillMaxWidth()"), missed.by?.at)
+        assertEquals(0, seen("back 0")!!.box!![1])
+    }
+
+    @Test fun `창 안의 목록에서 글자로 찾은 항목은 목록 전체 순번의 줄을 싣고 그 줄로 누르거나 굴려 찾는다`() {
+        val town = line(lists, "Text(\"town")
+        for (preview in listOf("PickInDialogPreview", "PickInWrappedDialogPreview", "PickInPopupPreview")) {
+            open("PopupScrollPreviewsKt.$preview")
+            assertEquals("$town#3" to 2, seen("town 2")?.let { it.at to it.index }, preview)
+            pressed("$town#3")
+            assertTrue(seen("picked 2") != null, "$preview 의 셋째 항목이 눌리지 않았다")
+            val sought = scroll(10.0, until = "$town#25") as ScrollResult.Settled
+            assertEquals("$town#25" to 24, sought.found?.let { it.at to it.index }, preview)
+            pressed("$town#25")
+            assertTrue(seen("picked 24") != null, "$preview 의 굴려 찾은 항목이 눌리지 않았다")
+            assertEquals(0, seen("back 0")!!.box!![1])
+        }
+    }
+
+    @Test fun `열린 메뉴의 아래쪽 항목을 굴려 찾고 뒤 목록은 움직이지 않는다`() {
+        open("PopupScrollPreviewsKt.LongMenuPreview")
+        val sought = scroll(10.0, until = "choice 22") as ScrollResult.Settled
+        assertTrue(sought.moved && sought.found?.semantics?.text == "choice 22", "$sought")
+        assertEquals(0, seen("back 0")!!.box!![1])
+    }
+
+    @Test fun `목록 위에 뜬 알림은 뒤 칸의 글자에 섞이지 않고 가운데를 덮지 않으면 목록이 굴러간다`() {
+        open("PopupScrollPreviewsKt.NoticeOverListPreview")
+        assertEquals("notice", seen("notice")?.semantics?.text)
+        val scrolled = scroll() as ScrollResult.Settled
+        assertTrue(scrolled.moved && "back 0" in scrolled.disappeared.map { it.semantics?.text }, "${scrolled.disappeared}")
+        assertTrue(texts(scrolled.appeared).all { it.startsWith("back") }, "${scrolled.appeared}")
+    }
+
+    private val fields = "PopupTypePreviews.kt"
+
+    private fun type(text: String): TypeResult = runBlocking { uc.live.type(text, "test") }
+
+    private fun typed(text: String) = assertEquals(ActionOutcome.SUCCEEDED, ActionPolicy.assess(type(text)).action, "'$text' 를 넣지 못했다")
+
+    @Test fun `다이얼로그 안의 필드를 누르면 그 필드에 글자가 들어가고 뒤 필드는 그대로다`() {
+        open("PopupTypePreviewsKt.FieldsInDialogPreview")
+        pressed(line(fields, "BasicTextField(back"))
+        typed("뒤")
+        pressed(line(fields, "Text(\"back"))
+        pressed(line(fields, "BasicTextField(name"))
+        typed("이름")
+        pressed(line(fields, "BasicTextField(memo"))
+        typed("메모")
+        assertTrue(seen("back <뒤> name <이름> memo <메모>") != null, "누른 필드에만 들어가지 않았다")
+    }
+
+    @Test fun `다이얼로그 안의 필드를 누르지 않으면 뒤 필드에 넣지 않고 다이얼로그를 닫으면 다시 뒤 필드에 넣는다`() {
+        open("PopupTypePreviewsKt.FieldsInDialogPreview")
+        pressed(line(fields, "BasicTextField(back"))
+        pressed(line(fields, "Text(\"back"))
+        assertTrue(type("샌 글자") is TypeResult.NoField, "다이얼로그가 떠 있는데 글자를 넣었다")
+        assertTrue(seen("back <> name <> memo <>") != null, "뒤 필드가 바뀌었다")
+        pressed(line(fields, "Text(\"close"))
+        typed("뒤")
+        assertTrue(seen("back <뒤> name <> memo <>") != null, "다이얼로그를 닫은 뒤 뒤 필드에 들어가지 않았다")
+    }
+
+    @Test fun `키 입력을 받지 않는 추천 목록이 떠 있으면 누른 필드에 이어서 글자를 넣는다`() {
+        open("PopupTypePreviewsKt.SuggestionsUnderFieldPreview")
+        pressed(line(fields, "BasicTextField(city"))
+        typed("서")
+        assertTrue(seen("suggestion for 서") != null, "추천 목록이 뜨지 않았다")
+        typed("울")
+        assertTrue(seen("city <서울>") != null, "추천 목록이 뜬 뒤 필드에 들어가지 않았다")
     }
 
     companion object {

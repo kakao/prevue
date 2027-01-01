@@ -1,10 +1,10 @@
 package prevue.server
 
 import prevue.server.fake.testWatcher
-import prevue.infrastructure.source.sourceRoot
-import prevue.infrastructure.source.watchRoot
+import prevue.outbound.source.sourceRoot
+import prevue.outbound.source.watchRoot
 import prevue.server.fake.observedSource
-import prevue.infrastructure.bindings.SystemClocks
+import prevue.outbound.bindings.SystemClocks
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
@@ -23,21 +23,21 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.condition.EnabledIf
 import prevue.application.service.Workspace
-import prevue.infrastructure.bindings.EntryPoints
-import prevue.infrastructure.bindings.PrevueCheckout
-import prevue.infrastructure.compile.HotCompiler
-import prevue.infrastructure.dump.ClasspathSpec
-import prevue.infrastructure.render.RenderEngine
-import prevue.infrastructure.source.SourcePreviewRepository
-import prevue.infrastructure.store.InMemoryWorkspaceStore
-import prevue.application.domain.model.ModuleInfo
-import prevue.application.domain.model.FailureKind
-import prevue.application.domain.model.ModuleGraph
+import prevue.inbound.http.bindings.EntryPoints
+import prevue.inbound.http.bindings.PrevueCheckout
+import prevue.outbound.compile.HotCompiler
+import prevue.outbound.dump.ClasspathSpec
+import prevue.outbound.render.RenderEngine
+import prevue.outbound.source.SourcePreviewRepository
+import prevue.outbound.store.InMemoryWorkspaceStore
+import prevue.domain.model.ModuleInfo
+import prevue.domain.model.FailureKind
+import prevue.domain.model.ModuleGraph
 import prevue.server.fake.awaitBoardFilled
-import prevue.infrastructure.json.Json
+import prevue.json.Json
 import javax.imageio.ImageIO
 import prevue.server.fake.TestGraph
-import prevue.infrastructure.bindings.TargetRepo
+import prevue.inbound.http.bindings.TargetRepo
 import prevue.server.fake.TestPorts
 import prevue.server.fake.testGraph
 import prevue.server.fake.realDispatchers
@@ -65,7 +65,7 @@ class BlankRenderIntegrationTest {
         stub = PearlFixture.stubCopy(appRoot)
         val watched = listOf(appRoot)
         ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots.map(File::sourceRoot), emptyList()), watched.map(File::watchRoot).distinct(), InMemoryWorkspaceStore(), SystemClocks.monotonic)
-        uc = testGraph(TestPorts(engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
+        uc = testGraph(TestPorts(engine, engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
             realDispatchers, client = testWatcher(watched)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out))
         ui = uc.entryPoints.also { it.startWatching() }
         val r = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") }
@@ -109,16 +109,16 @@ class BlankRenderIntegrationTest {
     @Test @Order(3) fun `같은 파일의 다음 저장은 한 번만 컴파일한다`() {
         val before = compiler.recompiled
         stub.writeText(FILLED.replace("Color.Blue", "Color.Green"))
-        val w = runBlocking { uc.status.awaitRender(listOf(stub.path), 60_000) }
-        assertTrue(w !is prevue.application.domain.model.WaitResult.TimedOut && w !is prevue.application.domain.model.WaitResult.CompileFailed, "$w")
+        val w = runBlocking { uc.renderWait.awaitRender(listOf(stub.path), 60_000) }
+        assertTrue(w !is prevue.domain.model.WaitResult.TimedOut && w !is prevue.domain.model.WaitResult.CompileFailed, "$w")
         assertEquals(before, compiler.recompiled)
     }
 
     @Test @Order(4) fun `핫 컴파일한 함수의 시그니처를 또 바꿔도 제 그림이다`() {
         val before = compiler.recompiled
         stub.writeText(FILLED.replace("fun BlankStub(modifier: Modifier = Modifier)", "fun BlankStub(modifier: Modifier = Modifier, tall: Boolean = true)"))
-        val w = runBlocking { uc.status.awaitRender(listOf(stub.path), 60_000) }
-        assertTrue(w !is prevue.application.domain.model.WaitResult.TimedOut && w !is prevue.application.domain.model.WaitResult.CompileFailed, "$w")
+        val w = runBlocking { uc.renderWait.awaitRender(listOf(stub.path), 60_000) }
+        assertTrue(w !is prevue.domain.model.WaitResult.TimedOut && w !is prevue.domain.model.WaitResult.CompileFailed, "$w")
         runBlocking { engine.awaitWrites() }
         val last = ws.now.lastResult!!
         val tree = Json.parse(last.tree!!.asFile().readText()) as Map<*, *>
@@ -129,12 +129,12 @@ class BlankRenderIntegrationTest {
 
     @Test @Order(5) fun `렌더 중 NoSuchMethodError는 공유 로더에서도 새 로더에서도 EXCEPTION이다`() {
         stub.writeText(THROWING)
-        val w = runBlocking { uc.status.awaitRender(listOf(stub.path), 60_000) }
+        val w = runBlocking { uc.renderWait.awaitRender(listOf(stub.path), 60_000) }
         runBlocking { engine.awaitWrites() }
         val spec = ws.now.board!!.focusCard.spec.copy(fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview", previewId = "BlankStubPreview", file = stub.observedSource().id)
         val shared = runBlocking { engine.show(spec, ownLoader = false).written() }
         val own = runBlocking { engine.show(spec, ownLoader = true).written() }
-        val seen = { o: prevue.application.domain.model.RenderOutput -> "ok=${o.ok} failure=${o.failure} warnings=${o.warnings} message=${o.message?.text}" }
+        val seen = { o: prevue.domain.model.RenderOutput -> "ok=${o.ok} failure=${o.failure} warnings=${o.warnings} message=${o.message?.text}" }
         assertTrue(!shared.freshLoader, "공유 로더가 이미 쓰인 것이어야 한다 · ${seen(shared)}")
         assertEquals(FailureKind.EXCEPTION, own.failure, "새 로더 · ${seen(own)} · wait=$w")
         assertEquals(FailureKind.EXCEPTION, shared.failure, "공유 로더 · ${seen(shared)} · wait=$w")
@@ -198,7 +198,7 @@ class ShadowedOverloadRenderIntegrationTest {
         stub = PearlFixture.stubCopy(appRoot)
         val watched = listOf(appRoot)
         ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots.map(File::sourceRoot), emptyList()), watched.map(File::watchRoot).distinct(), InMemoryWorkspaceStore(), SystemClocks.monotonic)
-        val uc = testGraph(TestPorts(engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
+        val uc = testGraph(TestPorts(engine, engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
             realDispatchers, client = testWatcher(watched)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out))
         val r = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") }
         assertTrue(r.ok, r.shot.out.message?.text)
@@ -218,7 +218,7 @@ class ShadowedOverloadRenderIntegrationTest {
         assertEquals(0, compiler.recompiled, "보정을 껐으면 다시 컴파일하지 않는다")
         runBlocking { engine.codeChanged() }
         val spec = ws.now.board!!.focusCard.spec.copy(fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview", previewId = "BlankStubPreview", file = stub.observedSource().id)
-        val seen = { o: prevue.application.domain.model.RenderOutput -> "ok=${o.ok} failure=${o.failure} freshLoader=${o.freshLoader} warnings=${o.warnings} message=${o.message?.text}" }
+        val seen = { o: prevue.domain.model.RenderOutput -> "ok=${o.ok} failure=${o.failure} freshLoader=${o.freshLoader} warnings=${o.warnings} message=${o.message?.text}" }
         val first = runBlocking { engine.show(spec, ownLoader = false).written() }
         val again = runBlocking { engine.show(spec, ownLoader = false).written() }
         assertTrue(!again.freshLoader, "공유 로더가 이미 쓰인 것이어야 한다 · ${seen(again)}")
@@ -239,7 +239,7 @@ class NoPreloadRenderIntegrationTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val appRoot = File(out, "app").canonicalFile
     private lateinit var stub: File
-    private lateinit var base: prevue.application.domain.model.PreviewSpec
+    private lateinit var base: prevue.domain.model.PreviewSpec
     private val preloaded = mutableMapOf<String, Report>()
     private var ownShadowed: Report? = null
 
@@ -254,7 +254,7 @@ class NoPreloadRenderIntegrationTest {
         stub = PearlFixture.stubCopy(appRoot)
         val watched = listOf(appRoot)
         val ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots.map(File::sourceRoot), emptyList()), watched.map(File::watchRoot).distinct(), InMemoryWorkspaceStore(), SystemClocks.monotonic)
-        val uc = testGraph(TestPorts(shared, shared, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
+        val uc = testGraph(TestPorts(shared, shared, shared, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
             realDispatchers, client = testWatcher(watched)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out))
         val r = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") }
         assertTrue(r.ok, r.shot.out.message?.text)
@@ -326,6 +326,6 @@ class NoPreloadRenderIntegrationTest {
         const val SHADOWED = "shadowed"
         const val THROWN = "thrown"
 
-        fun report(o: prevue.application.domain.model.RenderOutput) = Report(o.ok, o.failure, o.warnings, o.message?.text?.lineSequence()?.first())
+        fun report(o: prevue.domain.model.RenderOutput) = Report(o.ok, o.failure, o.warnings, o.message?.text?.lineSequence()?.first())
     }
 }

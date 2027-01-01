@@ -1,17 +1,17 @@
 package prevue.server
 
-import prevue.application.domain.model.Vacancy
+import prevue.domain.model.Vacancy
 import prevue.application.port.PreviewRepository
-import prevue.infrastructure.source.SourcePreviewRepository
+import prevue.outbound.source.SourcePreviewRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
-import prevue.watcher.WatchClient
-import prevue.watcher.WatchReceiver
-import prevue.watcher.WatchQueries
-import prevue.watcher.BuildBatch
-import prevue.watcher.FileBatch
-import prevue.watcher.ObservedFile
-import prevue.infrastructure.bindings.SystemClocks
+import prevue.inbound.watcher.WatchClient
+import prevue.inbound.watcher.WatchReceiver
+import prevue.inbound.watcher.WatchQueries
+import prevue.inbound.watcher.BuildBatch
+import prevue.inbound.watcher.FileBatch
+import prevue.inbound.watcher.ObservedFile
+import prevue.outbound.bindings.SystemClocks
 import app.cash.turbine.test
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -81,7 +81,7 @@ class HotSwapRunnerTest {
         val fresh = fx.previewFile("Fresh")
         val line = firstLog {
             client.fireStructure(created = listOf(fresh))
-            awaitUntil("목록에 오기") { uc.status.readPreviewFiles()!!.any { it.file.id == fresh.observedSource().id } }
+            awaitUntil("목록에 오기") { uc.catalog.list()!!.any { it.file.id == fresh.observedSource().id } }
             client.fire(fx.file)
         }
         assertTrue(line.startsWith("reload [${fx.file.name}]"), line)
@@ -104,12 +104,12 @@ class HotSwapRunnerTest {
         assertTrue(fx.file.delete())
         client.fireStructure(deleted = listOf(fx.file))
         assertEquals(Vacancy.DELETED, uc.workspace.now.activeTabOrNull()?.vacant)
-        assertTrue(uc.status.readPreviewFiles()!!.none { it.file.id == source })
+        assertTrue(uc.catalog.list()!!.none { it.file.id == source })
         fx.file.writeText(content)
         client.fireStructure(created = listOf(fx.file))
         uc.workspace.awaitBoardFilled()
         assertEquals(source, uc.workspace.now.board!!.file.id)
-        assertTrue(uc.status.readPreviewFiles()!!.any { it.file.id == source })
+        assertTrue(uc.catalog.list()!!.any { it.file.id == source })
     }
 
     @Test fun `색인 실패를 저장 결과 다음에 기록하고 다음 변경도 받는다`() {

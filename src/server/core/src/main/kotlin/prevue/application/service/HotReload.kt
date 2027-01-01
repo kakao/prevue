@@ -3,26 +3,26 @@ package prevue.application.service
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import prevue.application.domain.model.SourceId
-import prevue.application.domain.model.ResourceFile
-import prevue.application.domain.model.WatchedId
-import prevue.application.domain.model.CardResult
-import prevue.application.domain.model.Phrase
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.ReloadResult
-import prevue.application.domain.model.SaveTiming
-import prevue.application.domain.rule.StaleReasons
-import prevue.application.domain.model.CompileResult
-import prevue.application.domain.model.SourceChange
-import prevue.application.domain.model.StaleReason
+import prevue.domain.model.SourceId
+import prevue.domain.model.ResourceFile
+import prevue.domain.model.WatchedId
+import prevue.domain.model.Phrase
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.ReloadResult
+import prevue.domain.model.SaveTiming
+import prevue.domain.policy.StaleReasons
+import prevue.domain.model.CompileResult
+import prevue.domain.model.SourceChange
+import prevue.domain.model.StaleReason
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import prevue.domain.model.RenderAnswer
+import prevue.domain.policy.RenderPolicy
 
 @SingleIn(AppScope::class)
-@Inject
-class HotReload(
+class HotReload @Inject internal constructor(
     private val ws: Workspace,
     private val engine: Engine,
     private val modules: StaleCallers,
@@ -41,18 +41,22 @@ class HotReload(
 
     suspend fun applySave(paths: List<String>, by: String, change: SourceChange? = null): ReloadResult {
         val found = paths.map { modules.projectSource(it) to resources.resource(it) }
-        val code = found.filter { it.second == null }.map { it.first }.distinct()
-        return save(code, found.mapNotNull { it.second }.distinctBy { it.id }, by, change)
+        return saveChanges(found, by, change)
     }
 
-    suspend fun applyWatchedSources(change: SourceChange): ReloadResult =
+    internal suspend fun applyWatchedSources(change: SourceChange): ReloadResult =
         save(change.files.map { it.id }.distinct(), emptyList(), "watch", change)
 
-    suspend fun applyWatchedResources(change: SourceChange): ReloadResult {
+    internal suspend fun applyWatchedResources(change: SourceChange): ReloadResult {
         val events = change.files + change.created + change.deleted
         val found = events.map { it.id to resources.resource(it.path, it.id) }
+        return saveChanges(found, "watch", change)
+    }
+
+    private suspend fun saveChanges(found: List<Pair<SourceId, ResourceFile?>>, by: String, change: SourceChange?): ReloadResult {
         val code = found.filter { it.second == null }.map { it.first }.distinct()
-        return save(code, found.mapNotNull { it.second }.distinctBy { it.id }, "watch", change)
+        val values = found.mapNotNull { it.second }.distinctBy { it.id }
+        return save(code, values, by, change)
     }
 
     suspend fun applyCreated(change: SourceChange): ReloadResult? =
@@ -228,7 +232,11 @@ class HotReload(
         return prev?.let { next.copy(files = (it.files + next.files).distinct(), since = it.since) } ?: next
     }
 
-    private fun failing(): Boolean = ws.now.let { s -> s.lastResult?.ok == false || s.board?.cards.orEmpty().any { c ->
-        when (val r = c.result) { is CardResult.Drawn -> !r.shot.ok; is CardResult.WriteFailed -> true; else -> false }
-    } }
+    private fun failing(): Boolean = ws.now.let { s ->
+        s.lastResult?.ok == false || s.board?.cards.orEmpty().any { it.result?.ok == false }
+    }
+
+    companion object {
+        fun ReloadResult.reloadAnswer(): RenderAnswer = RenderPolicy.reload(this)
+    }
 }

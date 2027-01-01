@@ -1,31 +1,31 @@
 package prevue.application.service
 
-import prevue.application.lang.MonotonicClock
+import prevue.common.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import prevue.application.domain.model.SourceId
-import prevue.application.domain.model.WatchedId
-import prevue.application.domain.model.CompileResult
-import prevue.application.domain.model.FailureKind
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.RenderOutput
-import prevue.application.domain.model.ReloadResult
-import prevue.application.domain.model.Work
-import prevue.application.domain.model.lines
-import prevue.application.domain.model.phrase
-import prevue.application.domain.rule.CompileOrder
-import prevue.application.domain.rule.ExpectActual
-import prevue.application.domain.rule.FreshnessPolicy
-import prevue.application.domain.rule.LinkagePolicy
-import prevue.application.domain.rule.StaleReasons
+import prevue.domain.model.SourceId
+import prevue.domain.model.WatchedId
+import prevue.domain.model.CompileResult
+import prevue.domain.model.FailureKind
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.RenderOutput
+import prevue.domain.model.ReloadResult
+import prevue.domain.model.Work
+import prevue.domain.model.lines
+import prevue.domain.model.phrase
+import prevue.domain.policy.CompileOrder
+import prevue.domain.policy.ExpectActual
+import prevue.domain.policy.FreshnessPolicy
+import prevue.domain.policy.LinkagePolicy
+import prevue.domain.policy.StaleReasons
 import prevue.application.port.Compiler
 import prevue.application.port.SourceFileRepository
 import prevue.application.port.PendingRender
 
 @SingleIn(AppScope::class)
 @Inject
-class StaleCallers(
+internal class StaleCallers(
     private val monotonic: MonotonicClock,
     private val ws: Workspace,
     private val engine: Engine,
@@ -149,7 +149,7 @@ class StaleCallers(
 
     fun text(f: SourceId): String? = sources.read(f)
 
-    fun projectSource(path: String): SourceId = sources.requireInProject(sources.identify(path))
+    fun projectSource(path: String): SourceId = sources.requireProjectSource(path)
 
     fun sourcesOf(ids: List<SourceId>) = ids.map(sources::source)
 

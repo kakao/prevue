@@ -16,7 +16,6 @@ else:
     from launcher import posix_permissions as permissions, posix_process as processes
 
 GRADLE_WRAPPER = "gradlew.bat" if WINDOWS else "gradlew"
-MCP_COMMAND = "prevue-mcp.cmd" if WINDOWS else "prevue-mcp"
 JAVA = "java.exe" if WINDOWS else "java"
 ANDROID_SDK = "AppData/Local/Android/Sdk" if WINDOWS else "Library/Android/sdk"
 SUPPORTS_AOT = not WINDOWS
@@ -163,7 +162,7 @@ def background_output(log):
         return
     if sys.stdin.buffer.read(1) != b"1":
         sys.exit(1)
-    with open(log, "w") as output, redirect_stdout(output), redirect_stderr(output):
+    with open(log, "w", encoding="utf-8") as output, redirect_stdout(output), redirect_stderr(output):
         yield
 
 

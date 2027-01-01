@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["node", "vite/client"] },
+  "include": ["src/app/prerender.tsx", "src/**/*.test.*", "src/**/*.spec.*", "stories", ".storybook", "../../../prototypes/**/*.tsx", "../../../prototypes/**/*.ts"],
+  "exclude": []
+}

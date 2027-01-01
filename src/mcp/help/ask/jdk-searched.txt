@@ -1,0 +1,1 @@
+Drawing previews needs Java 21 or later. PREVUE_JDK isn't set, and no compatible JDK was found in Android Studio, JAVA_HOME or the system's JDK directories.

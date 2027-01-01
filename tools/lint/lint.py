@@ -18,6 +18,7 @@ from collections import Counter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import comments  # noqa: E402
 import gradle_jdk  # noqa: E402
+import io_dependencies
 import kotlin_source  # noqa: E402
 import viewer  # noqa: E402
 
@@ -47,19 +48,21 @@ def read_layers(properties):
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", PLUGIN, "gradle.properties"), encoding="utf-8") as _f:
     MODULES = read_layers(_f.read())
 # build-logic(D-140)의 convention plugin 도 제품 소스다.
-ROOTS = ("src/clients/watcher/src/main/kotlin/", "src/server/app/src/main/kotlin/", "src/server/app/src/bridge/kotlin/", "src/server/build-logic/src/main/kotlin/") + tuple(
+ROOTS = ("src/server/inbound/watcher/src/main/kotlin/", "src/server/app/src/main/kotlin/", "src/server/app/src/bridge/kotlin/", "src/server/build-logic/src/main/kotlin/") + tuple(
     "src/server/%s/src/main/kotlin/" % m for m in MODULES)
 # 옮기기 전의 자리 — src/server 앞(D-256), 헥사고날 두 원 앞(D-148), adapter 를 둘로 가르기 앞(D-141), :app 앞(D-140)과 plugin/daemon/ 앞(D-136), plugin/ 앞(D-123).
 # 그 판과 견주는 diff 에서 옮긴 파일의 옛 경로가 여기 있다
-OLD_ROOTS = ("src/server/daemon/src/main/kotlin/", "src/server/daemon/src/bridge/kotlin/",
-             "src/server/application/src/main/kotlin/", "src/server/infrastructure/src/main/kotlin/") + tuple("plugin/daemon/%s/src/main/kotlin/" % m for m in ("application", "infrastructure", "entity", "domain", "json", "adapter/infra", "adapter/entry", "app") + MODULES) + (
+OLD_ROOTS = ("src/server/api/src/main/kotlin/", "src/server/infra/src/main/kotlin/",
+             "src/clients/watcher/src/main/kotlin/", "src/server/daemon/src/main/kotlin/", "src/server/daemon/src/bridge/kotlin/",
+             "src/server/application/src/main/kotlin/", "src/server/infrastructure/src/main/kotlin/") + tuple("plugin/daemon/%s/src/main/kotlin/" % m for m in ("application", "infrastructure", "entity", "domain", "json", "adapter/infra", "adapter/entry", "app", "api", "infra") + MODULES) + (
              "plugin/daemon/daemon/src/main/kotlin/", "plugin/daemon/daemon/src/bridge/kotlin/", "plugin/daemon/build-logic/src/main/kotlin/",
              "plugin/daemon/app/src/bridge/kotlin/",
              "plugin/daemon/adapter/src/main/kotlin/", "plugin/daemon/src/main/kotlin/", "plugin/daemon/src/bridge/kotlin/",
              "plugin/src/main/kotlin/", "plugin/src/bridge/kotlin/", "src/main/kotlin/", "src/bridge/kotlin/")
 TEST_SETS = tuple((m, s) for m in ("app", "fake") + MODULES for s in ("test", "integrationTest")) + (("fake", "main"),)
-TEST_ROOTS = ("src/clients/watcher/src/test/kotlin/",) + tuple("src/server/%s/src/%s/kotlin/" % ms for ms in TEST_SETS)
-OLD_TEST_ROOTS = ("src/server/daemon/src/test/kotlin/", "src/server/daemon/src/integrationTest/kotlin/") + tuple("plugin/daemon/%s/src/%s/kotlin/" % ms for ms in TEST_SETS + (("daemon", "test"), ("daemon", "integrationTest")))
+TEST_ROOTS = ("src/server/inbound/watcher/src/test/kotlin/",) + tuple("src/server/%s/src/%s/kotlin/" % ms for ms in TEST_SETS)
+OLD_TEST_ROOTS = ("src/server/api/src/test/kotlin/", "src/server/infra/src/test/kotlin/",
+                  "src/clients/watcher/src/test/kotlin/", "src/server/daemon/src/test/kotlin/", "src/server/daemon/src/integrationTest/kotlin/") + tuple("plugin/daemon/%s/src/%s/kotlin/" % ms for ms in TEST_SETS + (("api", "test"), ("infra", "test"), ("daemon", "test"), ("daemon", "integrationTest")))
 TEST_GLOB = re.compile(r"/src/(?:test|integrationTest)/|/fake/src/main/")
 # 린트의 빌드 디렉터리 · 실행 기록 — 평소 빌드의 build/classes · .gradle 을 건드리지 않게 init script 에 넘긴다
 LINT_BUILD = "build/lint"
@@ -72,12 +75,12 @@ def detekt_reports(modules):
         "%s/%s/%s/reports/detekt/main.xml" % (PLUGIN, LINT_BUILD, m) for m in modules)
 
 
-DETEKT_REPORTS = detekt_reports(MODULES + ("watcher",))
+DETEKT_REPORTS = detekt_reports(MODULES + ("inbound/watcher",))
 
 
 def test_reports():
     return tuple("%s/%s/%s/reports/detekt/%s.xml" % (PLUGIN, LINT_BUILD, m, s)
-                 for (m, s), root in zip((("watcher", "test"),) + TEST_SETS, TEST_ROOTS) if os.path.isdir(root))
+                 for (m, s), root in zip((("inbound/watcher", "test"),) + TEST_SETS, TEST_ROOTS) if os.path.isdir(root))
 
 
 BASELINED = {"ForbiddenMethodCall/clock": "clock/direct-read", "ForbiddenMethodCall/test-sleep": "test/sleep",
@@ -95,6 +98,7 @@ KOTLIN_SOURCE_RULES = {
     "InjectedDefault": "kotlin/inject-default",
     "FileLength": "kotlin/file-length",
     "DirectDispatchers": "kotlin/direct-dispatchers",
+    "HttpTransport": "layer/http-transport",
     "ThreadDevice": "kotlin/thread-device",
 }
 BASELINE = "tools/lint/clock-sleep-baseline.txt"
@@ -172,7 +176,8 @@ class Source:
 
 def detekt_findings(gradle_args):
     tests = test_reports()
-    reports = DETEKT_REPORTS + tests + (SEED_REPORT, BUILD_LOGIC_REPORT)
+    graph = os.path.join(PLUGIN, LINT_BUILD, "server-graph.json")
+    reports = DETEKT_REPORTS + tests + (SEED_REPORT, BUILD_LOGIC_REPORT, graph)
     for r in reports:
         if os.path.exists(r):
             os.remove(r)
@@ -180,7 +185,7 @@ def detekt_findings(gradle_args):
     cmd = ["./gradlew", "-q", "--init-script", INIT_SCRIPT, "-Pprevue.lintBuildDir=" + LINT_BUILD,
            "-Pprevue.layerSeeds=" + os.path.abspath(LAYER_SEEDS),
            "--project-cache-dir", LINT_BUILD + "/.gradle"] + gradle_args + [
-               "detektMain", "detektBridge", "detektTest", "detektIntegrationTest", SEED_TASK, BUILD_LOGIC_TASK]
+               "detektServerGraph", "detektMain", "detektBridge", "detektTest", "detektIntegrationTest", SEED_TASK, BUILD_LOGIC_TASK]
     r = subprocess.run(cmd, capture_output=True, text=True, cwd=PLUGIN, env=gradle_jdk.gradle_env(os.environ))
     if r.returncode != 0 or not all(os.path.exists(p) for p in reports):
         tail = "\n".join((r.stdout + r.stderr).strip().splitlines()[-15:])
@@ -188,6 +193,7 @@ def detekt_findings(gradle_args):
     found = [f for report in DETEKT_REPORTS for f in report_findings(report)]
     found += [f for report in tests for f in report_findings(report) if f.source in TEST_RULES or f.source in NAME_RULES]
     found += [f for f in report_findings(BUILD_LOGIC_REPORT) if f.source in KOTLIN_SOURCE_RULES or f.source in NAME_RULES]
+    found.extend(Finding(*f) for f in io_dependencies.server_violations(graph))
     check_no_stray_seeds(found)
     seeded = [f for f in report_findings(SEED_REPORT) if f.source.startswith(LAYER_RULES) or f.source in KOTLIN_SOURCE_RULES or f.source in NAME_RULES]
     check_seeds(seed_expectations(), seeded)
@@ -342,7 +348,6 @@ def apply_baseline(findings, baseline, baseline_path=BASELINE, rules=None):
 
 
 def viewer_findings():
-    """뷰어 날값(D-96)."""
     try:
         return [Finding(*f) for f in viewer.check(".")]
     except RuntimeError as error:
@@ -387,8 +392,8 @@ def changed_lines(base):
     return diff_lines(base, ROOTS + OLD_ROOTS, in_scope)
 
 
-DEV_SCRIPTS = ("tools/dev_client.py", "tools/setup-offline.py", "tools/fixture-warmup.py", "tools/stop-worktree.py")
-SCRIPT_PATHS = DEV_SCRIPTS + ("src/clients/mcp", "src/clients/sdk", "src/launcher", "plugin/bin", "plugin/runtime")
+DEV_SCRIPTS = ("tools/dev_client.mts", "tools/setup-offline.mts", "tools/fixture-warmup.mts", "tools/stop-worktree.mts", "tools/stop-worktree.py")
+SCRIPT_PATHS = DEV_SCRIPTS + ("src/mcp", "src/clients/agent", "src/launcher", "plugin/bin", "plugin/runtime")
 BAKED_SCRIPT_COPIES = (":(exclude,glob)plugin/runtime/*/**",)
 VIEWER_PATH = "src/clients/viewer"
 OLD_VIEWER_PATH = "viewer-src"
@@ -396,7 +401,7 @@ VIEWER_SKIPPED = ("src/clients/viewer/node_modules/", "src/clients/viewer/storyb
 
 
 def script_file(path):
-    return path in DEV_SCRIPTS or re.fullmatch(r"(?:plugin|src/clients/mcp)/bin/[^/]+|(?:plugin/runtime|src/(?:launcher|clients/(?:sdk|mcp)))/[^/]+\.py", path) is not None
+    return path in DEV_SCRIPTS or re.fullmatch(r"(?:plugin|src/mcp)/bin/[^/]+|(?:plugin/runtime|src/(?:launcher|mcp|clients/agent))/[^/]+\.py", path) is not None
 
 
 def script_source(path):
@@ -425,7 +430,7 @@ def touched_files(base):
 
 def stale_comments(touched, new):
     found = []
-    for path in (p for p in touched if kotlin_file(p) or script_source(p)):
+    for path in (p for p in touched if kotlin_file(p) or script_source(p) and not p.endswith(".mts")):
         with open(path, encoding="utf-8") as f:
             text = f.read()
         skip = {f.line for f in new if f.path == path}
@@ -438,7 +443,7 @@ def stale_comments(touched, new):
                 raise Unrunnable("%s 의 주석을 읽지 못했다 — %s" % (path, error)) from error
         found.extend(Finding(path, line, "comment/stale", advice) for line in lines)
     try:
-        found.extend(Finding(*f) for f in viewer.stale_comments(".", [p for p in touched if viewer_file(p)]))
+        found.extend(Finding(*f) for f in viewer.stale_comments(".", [p for p in touched if viewer_file(p) or p.endswith(".mts")]))
     except RuntimeError as error:
         raise Unrunnable(str(error)) from error
     return found
@@ -449,7 +454,7 @@ def new_script_comments(base):
     pathspecs = SCRIPT_PATHS + BAKED_SCRIPT_COPIES
     moved = renames(git("diff", "-M", "--name-status", "--no-ext-diff", base, "--", *pathspecs))
     for path, lines in sorted(diff_lines(base, pathspecs, script_file).items()):
-        if not os.path.isfile(path):
+        if not os.path.isfile(path) or path.endswith(".mts"):
             continue
         with open(path, encoding="utf-8") as f:
             text = f.read()
@@ -529,6 +534,7 @@ def main(argv):
 
     srcs = {p: Source(p) for p in sources()}
     findings = viewer_findings() + stray_readmes(repo_files())
+    findings.extend(Finding(*f) for f in io_dependencies.python_violations())
     ci = bool(os.environ.get("CI"))
     with open(DETEKT_CONFIG, encoding="utf-8") as f:
         findings.extend(empty_includes(f.read(), list(srcs), test_sources()))

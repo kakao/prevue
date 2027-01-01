@@ -4,9 +4,18 @@ config:
 prevue:
   active: true
   includes: ['**/src/main/**', '**/src/bridge/**']
+  HttpTransport:
+    active: true
+    excludes: [
+      '**/prevue/inbound/http/controller/http/Http.kt',
+      '**/prevue/inbound/http/controller/http/HttpGateway.kt',
+      '**/prevue/inbound/http/controller/http/RequestAuth.kt',
+      '**/prevue/inbound/http/controller/http/RequestGuard.kt',
+      '**/prevue/inbound/http/controller/http/SignedExchange.kt',
+    ]
   BlockingFuture:
     active: true
-    includes: ['**/prevue/application/**']
+    includes: ['**/prevue/application/**', '**/prevue/domain/**', '**/prevue/common/**']
   IgnoredRename:
     active: true
   DiscardedCatchingResult:
@@ -36,23 +45,23 @@ prevue:
       # 종료 훅과 감시견 — JVM은 종료 훅에 Thread만 받고, 감시견은 코루틴이 멈춰도 돌아야 한다
       '**/prevue/server/lifecycle/PrevueServer.kt',
       # JVM 클래스 수명 — 캐시를 클래스에 매단다. 클래스를 키로 쥐는 맵은 버린 로더를 붙잡는다
-      '**/prevue/infrastructure/render/LazyListReflection.kt',
+      '**/prevue/outbound/render/LazyListReflection.kt',
       # JVM 클래스 수명 — 캐시를 클래스에 매단다. 클래스를 키로 쥐는 맵은 버린 로더를 붙잡는다
-      '**/prevue/infrastructure/render/SemanticsTree.kt',
+      '**/prevue/outbound/render/SemanticsTree.kt',
       # JVM 클래스 수명 — 캐시를 클래스에 매단다. 클래스를 키로 쥐는 맵은 버린 로더를 붙잡는다
-      '**/prevue/infrastructure/render/ModifierChain.kt',
+      '**/prevue/outbound/render/ModifierChain.kt',
       # JVM 클래스 수명 — 캐시를 클래스에 매단다. 클래스를 키로 쥐는 맵은 버린 로더를 붙잡는다
-      '**/prevue/infrastructure/render/ToolingTree.kt',
+      '**/prevue/outbound/render/ToolingTree.kt',
       # 렌더러 API — layoutlib이 렌더 스레드의 ThreadLocal과 Future로 세션을 정리한다
-      '**/prevue/infrastructure/render/SessionDisposal.kt',
+      '**/prevue/outbound/render/SessionDisposal.kt',
       # 렌더러 API — layoutlib의 RenderTask가 CompletableFuture를 돌려준다
-      '**/prevue/infrastructure/render/LayoutlibSession.kt',
+      '**/prevue/outbound/render/LayoutlibSession.kt',
       # 렌더러 API — layoutlib이 세션 큐를 그 큐 자신의 모니터로 잠근다
-      '**/prevue/infrastructure/render/PendingWork.kt',
+      '**/prevue/outbound/render/PendingWork.kt',
       # 렌더러 API — layoutlib의 RenderService가 CompletableFuture를 돌려준다
-      '**/prevue/infrastructure/render/RendererLease.kt',
+      '**/prevue/outbound/render/RendererLease.kt',
       # 렌더러 API — layoutlib의 RenderTask가 CompletableFuture를 돌려준다
-      '**/prevue/infrastructure/render/RippleCalmer.kt',
+      '**/prevue/outbound/render/RippleCalmer.kt',
     ]
 
 prevue-naming:
@@ -107,92 +116,111 @@ style:
   # import 만 본다 — import 없이 전체 이름으로 쓰는 것은 놓친다(D-150).
   # 갈래마다 심은 위반이 tests/lint/layer 에 있다 — lint.py 가 같은 실행에서 돌려 줄 끝 `// 잡는다 <규칙 이름/갈래> …` 와 개수까지 견준다.
   # 판을 올려 갈래가 죽거나 허용 목록 · 경로 한정이 안 먹으면 거기서 멈춘다. 갈래를 더하면 심은 위반도 함께 둔다.
-  ForbiddenImport/application:
+  ForbiddenImport/core:
     active: true
-    includes: ['**/prevue/application/**']
+    includes: ['**/prevue/application/**', '**/prevue/domain/**', '**/prevue/common/**']
     forbiddenImports:
       - { value: 'java.awt.*', reason: &awt ':core는 AWT · javax 를 모른다 — 그림은 Bitmap 값으로 든다(D-139)' }
       - { value: 'javax.*', reason: *awt }
       - { value: 'java.io.*', reason: ':core는 JDK 파일 입출력을 모른다 — 파일 역할별 값과 포트로' }
       - { value: 'java.nio.file.*', reason: &nio ':core는 파일 시스템을 모른다 — SourceFileRepository · PreviewRenderer 포트로(D-139)' }
       - { value: 'kotlin.io.path.*', reason: *nio }
-  # :core 안쪽 순서 — 값(model)과 포트(port)는 규칙(rule) · 하는 일(service)을 모르고, 규칙은 하는 일을 모른다.
   ForbiddenImport/domain:
     active: true
-    includes: ['**/prevue/application/domain/model/**', '**/prevue/application/port/**']
+    includes: ['**/prevue/domain/**']
     forbiddenImports:
-      - { value: 'prevue.application.*', reason: '값 · 포트는 규칙 · 서비스를 모른다 — 그쪽이 값 · 포트를 안다' }
-    allowedImports: ['prevue.application.domain.model.*', 'prevue.application.port.*', 'prevue.application.lang.*']
-  ForbiddenImport/rule:
+      - { value: 'prevue.*', reason: '도메인은 모델과 정책, 공통 보조만 쓴다' }
+      - { value: 'kotlinx.coroutines.*', reason: '도메인은 코루틴을 모른다 — 실행과 대기는 서비스가 맡는다' }
+    allowedImports: ['prevue.domain.model.*', 'prevue.domain.policy.*', 'prevue.common.*']
+  ForbiddenImport/model:
     active: true
-    includes: ['**/prevue/application/domain/rule/**']
+    includes: ['**/prevue/domain/model/**']
     forbiddenImports:
-      - { value: 'prevue.application.*', reason: '규칙은 서비스를 모른다 — 서비스가 규칙을 부른다' }
-    allowedImports: ['prevue.application.domain.*', 'prevue.application.port.*', 'prevue.application.lang.*']
-  ForbiddenImport/lang:
+      - { value: 'prevue.domain.policy.*', reason: '모델은 정책을 모른다' }
+  ForbiddenImport/port:
     active: true
-    includes: ['**/prevue/application/lang/**']
+    includes: ['**/prevue/application/port/**']
     forbiddenImports:
-      - { value: 'prevue.application.*', reason: 'lang 은 어느 층이나 쓰는 언어 보조라 다른 층을 모른다(D-211)' }
-    allowedImports: ['prevue.application.lang.*']
+      - { value: 'prevue.*', reason: '포트는 모델과 포트, 공통 보조만 쓴다' }
+    allowedImports: ['prevue.domain.model.*', 'prevue.application.port.*', 'prevue.common.*']
+  ForbiddenImport/common:
+    active: true
+    includes: ['**/prevue/common/**']
+    forbiddenImports:
+      - { value: 'prevue.*', reason: '공통 보조는 다른 층을 모른다' }
+    allowedImports: ['prevue.common.*']
+  ForbiddenImport/service:
+    active: true
+    includes: ['**/prevue/application/service/**']
+    forbiddenImports:
+      - { value: 'prevue.inbound.*', reason: 'Core 서비스는 HTTP와 감시 구현을 모른다' }
+      - { value: 'prevue.outbound.*', reason: 'Core 서비스는 출력 포트를 쓴다' }
+  ForbiddenImport/input:
+    active: true
+    includes: ['**/prevue/inbound/http/**']
+    forbiddenImports:
+      - { value: 'prevue.outbound.*', reason: 'HTTP 입력은 출력 구현을 직접 참조할 수 없다' }
+      - { value: 'prevue.application.port.*', reason: 'HTTP 입력은 Core 서비스를 거친다' }
   ForbiddenImport/controller:
     active: true
-    includes: ['**/prevue/infrastructure/controller/**']
+    includes: ['**/prevue/inbound/http/controller/**']
     forbiddenImports:
-      - { value: 'prevue.infrastructure.bindings.*', reason: '입구는 입구 조립을 모른다' }
+      - { value: 'prevue.inbound.http.bindings.*', reason: '입구는 입구 조립을 모른다' }
   # 입구끼리는 http 만 함께 쓴다 — 입구마다 따로 건다(제 입구 안의 중첩 타입 import 가 있다 — BrowserPresenter.PointResult).
   ForbiddenImport/http:
     active: true
-    includes: ['**/prevue/infrastructure/controller/http/**']
+    includes: ['**/prevue/inbound/http/controller/http/**']
     forbiddenImports:
-      - { value: 'prevue.infrastructure.controller.*', reason: &entry '입구끼리는 http 만 함께 쓴다' }
-    allowedImports: ['prevue.infrastructure.controller.http.*']
-  ForbiddenImport/cli:
+      - { value: 'prevue.inbound.http.controller.*', reason: &entry '입구끼리는 http 만 함께 쓴다' }
+    allowedImports: ['prevue.inbound.http.controller.http.*']
+  ForbiddenImport/agent:
     active: true
-    includes: ['**/prevue/infrastructure/controller/cli/**']
+    includes: ['**/prevue/inbound/http/controller/agent/**']
     forbiddenImports:
-      - { value: 'prevue.infrastructure.controller.*', reason: *entry }
-    allowedImports: ['prevue.infrastructure.controller.cli.*', 'prevue.infrastructure.controller.http.*']
+      - { value: 'prevue.inbound.http.controller.*', reason: *entry }
+    allowedImports: ['prevue.inbound.http.controller.agent.*', 'prevue.inbound.http.controller.http.*']
   ForbiddenImport/browser:
     active: true
-    includes: ['**/prevue/infrastructure/controller/browser/**']
+    includes: ['**/prevue/inbound/http/controller/browser/**']
     forbiddenImports:
-      - { value: 'prevue.infrastructure.controller.*', reason: *entry }
-    allowedImports: ['prevue.infrastructure.controller.browser.*', 'prevue.infrastructure.controller.http.*']
+      - { value: 'prevue.inbound.http.controller.*', reason: *entry }
+    allowedImports: ['prevue.inbound.http.controller.browser.*', 'prevue.inbound.http.controller.http.*']
   ForbiddenImport/watcher:
     active: true
-    includes: ['**/prevue/watcher/**']
+    includes: ['**/prevue/inbound/watcher/**']
     forbiddenImports:
       - { value: 'prevue.*', reason: '감시 클라이언트는 서버의 자료형과 구현을 모른다' }
-    allowedImports: ['prevue.watcher.*']
-  # 기술 폴더(controller · bindings 밖 전부)는 포트를 구현한다 — 부르는 쪽(controller · service)과 조립(bindings)을 모른다.
+    allowedImports: ['prevue.inbound.watcher.*']
+  # 출력 구현(bindings 밖 전부)는 포트를 구현한다 — 부르는 쪽(controller · service)과 조립(bindings)을 모른다.
   ForbiddenImport/technology:
     active: true
-    includes: ['**/prevue/infrastructure/**']
-    excludes: ['**/prevue/infrastructure/controller/**', '**/prevue/infrastructure/bindings/**', '**/prevue/infrastructure/json/**']
+    includes: ['**/prevue/outbound/**']
+    excludes: ['**/prevue/outbound/bindings/**']
     forbiddenImports:
-      - { value: 'prevue.infrastructure.bindings.*', reason: '기술 폴더는 조립을 모른다 — 조립이 기술을 짓는다' }
+      - { value: 'prevue.outbound.bindings.*', reason: '기술 폴더는 조립을 모른다 — 조립이 기술을 짓는다' }
       - { value: 'prevue.application.service.*', reason: '기술 폴더는 포트를 구현한다 — 서비스를 모른다' }
   # 렌더러의 Disposable 수명(IntelliJ Disposer)은 렌더러 연결 파일 하나에만 둔다 — 세션 수명은 엔진 레인이 갖는다.
   # 렌더러 API 가 com.intellij 를 쓰는 자리는 Disposable 뿐이라 패키지째 막는다 — 별표 import 도 잡힌다.
   ForbiddenImport/renderer:
     active: true
     includes: ['**/prevue/**']
-    excludes: ['**/prevue/infrastructure/render/RendererLease.kt']
+    excludes: ['**/prevue/outbound/render/RendererLease.kt']
     forbiddenImports:
       - { value: 'com.intellij.*', reason: 'Disposable · Disposer 는 render/RendererLease 만 쓴다 — 임대(RendererLease)로 놓는다' }
-  # 조립(:app)은 :api · :infra를 바인딩으로만 안다. 작업 공간 저장소만 조립이 직접 짓는다 — 그것을 받는 서비스 Workspace 의 인자(모듈 · 그래프)가 조립에 있어 함께 짓는다.
+  # 조립(:app)은 :inbound:http · :outbound를 바인딩으로만 안다. 작업 공간 저장소만 조립이 직접 짓는다 — 그것을 받는 서비스 Workspace 의 인자(모듈 · 그래프)가 조립에 있어 함께 짓는다.
   ForbiddenImport/assembly:
     active: true
     includes: ['**/prevue/server/**']
     forbiddenImports:
-      - { value: 'prevue.infrastructure.*', reason: '조립은 :api · :infra를 bindings 로 안다' }
-    allowedImports: ['prevue.infrastructure.bindings.*', 'prevue.infrastructure.store.InMemoryWorkspaceStore']
+      - { value: 'prevue.inbound.http.*', reason: &assembly '조립은 입력과 출력의 바인딩을 사용한다' }
+      - { value: 'prevue.outbound.*', reason: *assembly }
+      - { value: 'prevue.json.*', reason: '조립은 코덱을 직접 사용하지 않는다' }
+    allowedImports: ['prevue.inbound.http.bindings.*', 'prevue.outbound.bindings.*', 'prevue.outbound.store.InMemoryWorkspaceStore']
   # 시계 · sleep · runBlocking 은 층 규칙이 아니라 기준선(clock-sleep-baseline.txt)을 타는 갈래다 — lint.py 가 clock/ · test/ · coroutine/ 으로 묶고 기준선과 개수로 견준다.
   ForbiddenMethodCall/clock:
     active: true
     includes: ['**/src/main/**', '**/src/bridge/**']
-    excludes: ['**/prevue/infrastructure/bindings/SystemClocks.kt']
+    excludes: ['**/prevue/outbound/bindings/SystemClocks.kt']
     methods:
       - { value: 'java.lang.System.nanoTime', reason: &clock '시계를 직접 읽었다 — 구간은 MonotonicClock, 시각은 Clock 을 주입받는다' }
       - { value: 'java.lang.System.currentTimeMillis', reason: *clock }
@@ -217,9 +245,9 @@ style:
       # onEvent — 알림을 낸 스레드에서 그 순간의 상태를 읽는 콜백
       '**/src/test/**/prevue/server/fake/Fakes.kt',
       # 가상 시계 — runTest 안의 awaitItem은 다음 방출까지 시계를 밀어 늦음을 가린다. advanceTimeBy 뒤 리스트로 본다
-      '**/src/test/**/prevue/watcher/PollingBuildWatcherTest.kt',
+      '**/src/test/**/prevue/inbound/watcher/PollingBuildWatcherTest.kt',
       # 가상 시계 — runTest 안의 awaitItem은 다음 방출까지 시계를 밀어 늦음을 가린다. advanceTimeBy 뒤 리스트로 본다
-      '**/src/test/**/prevue/watcher/PollingSourceWatcherTest.kt',
+      '**/src/test/**/prevue/inbound/watcher/PollingSourceWatcherTest.kt',
       # 가상 시계 — runTest 안의 awaitItem은 다음 방출까지 시계를 밀어 늦음을 가린다. advanceTimeBy 뒤 리스트로 본다
       '**/src/test/**/prevue/application/service/LiveLoopTest.kt',
     ]
@@ -234,7 +262,7 @@ style:
       # 실제 시간 — 기다림 도우미의 폴링 간격
       '**/fake/src/main/**/prevue/server/fake/Await.kt',
       # 부정 확인 — 멈춘 서버가 진행 중인 요청을 기다리는 동안 끝나지 않음을 볼 신호가 없다
-      '**/src/test/**/prevue/infrastructure/controller/http/HttpGatewayTest.kt',
+      '**/src/test/**/prevue/inbound/http/controller/http/HttpGatewayTest.kt',
       # 실제 시간 — 라이브 루프의 틱이 입력 사이에 돈다(끌기 간격 · 누름 유지 · 휠 칸 간격)
       '**/src/integrationTest/**/prevue/server/RenderIntegrationTest.kt',
       # 가상 시간 — runTest의 시계 위에서 대기 중인 명령 · 세션 닫기를 붙잡아 둔다
@@ -248,10 +276,10 @@ style:
       - { value: 'kotlinx.coroutines.delay', reason: '테스트의 delay — 기다림은 fake/Await.kt로 하고, 가상 시간이면 runTest 시계를 쓴다' }
   ForbiddenMethodCall/domain-blocking:
     active: true
-    includes: ['**/prevue/application/**']
+    includes: ['**/prevue/application/**', '**/prevue/domain/**', '**/prevue/common/**']
     excludes: ['**/src/test/**', '**/src/integrationTest/**', '**/fake/src/main/**']
     methods:
-      - { value: 'java.lang.Thread.sleep', reason: &domainBlocking 'application에서 스레드를 막는다. suspend로 기다리거나 포트 뒤 infrastructure로 옮긴다' }
+      - { value: 'java.lang.Thread.sleep', reason: &domainBlocking 'Core에서 스레드를 막는다. suspend로 기다리거나 포트 뒤 outbound로 옮긴다' }
       - { value: 'java.lang.Thread.<init>', reason: *domainBlocking }
   ForbiddenMethodCall/blocking:
     active: true

@@ -38,7 +38,7 @@ try {
     const box=(e,t)=>({top:[r.left,r.top,r.width,t],bottom:[r.left,r.bottom-t,r.width,t],left:[r.left,r.top,t,r.height],right:[r.right-t,r.top,t,r.height]})[e];
     const near=(el,exp,tag)=>{const b=el.getBoundingClientRect(),got=[b.left,b.top,b.width,b.height];if(got.some((g,i)=>exp[i]!==null&&Math.abs(g-exp[i])>1))out.push({tag,got,exp})};
     const body=document.querySelector('#ua .shell').getBoundingClientRect();
-    for(const k of Object.keys(v))for(const e of E){const el=document.querySelector('#insetOverlay [data-kind="'+k+'"] [data-edge="'+e+'"] .io-fill');
+    for(const k of Object.keys(v))for(const e of E){const el=document.querySelector('#insetOverlay [data-kind="'+k+'"] [data-edge="'+e+'"] [data-part="fill"]');
       if(!(v[k][e]>0)){if(el)out.push(k+' '+e+' 0인데 띠');continue}
       if(!el){out.push(k+' '+e+' 띠 없음');continue}
       near(el,box(e,v[k][e]*s),k+' '+e)}
@@ -50,28 +50,28 @@ try {
     for(const e of E){
       const vertical=e==='top'||e==='bottom',others=K.filter(k=>k!=='displayCutout').reduce((a,k)=>v[k][e]>v[a][e]?k:a);
       const want=[[others,vertical?'right':'bottom'],['displayCutout',vertical?'left':'top']].filter(([k])=>v[k][e]>0);
-      const dims=[...document.querySelectorAll('#insetMarks .im-dim[data-edge="'+e+'"]')];
+      const dims=[...document.querySelectorAll('#insetMarks [data-part="dimension"][data-edge="'+e+'"]')];
       if(dims.length!==want.length){out.push({tag:e+' 치수 수',got:dims.map(d=>d.dataset.kind),want:want.map(w=>w[0])});continue}
       for(const [k,side] of want){
         const dim=dims.find(d=>d.dataset.kind===k);
         if(!dim){out.push({tag:e+' 치수 종류',want:k});continue}
         marks++;
-        const b=box(e,v[k][e]*s),d=dim.getBoundingClientRect(),badge=dim.querySelector('.im-val').textContent,label=dim.querySelector('.im-label').textContent,bold=v[k][e]===m[e];
+        const b=box(e,v[k][e]*s),d=dim.getBoundingClientRect(),badge=dim.querySelector('[data-part="value"]').textContent,label=dim.querySelector('[data-part="label"]').textContent,bold=v[k][e]===m[e];
         if(dim.dataset.side!==side)out.push({tag:e+' '+k+' 쪽',got:dim.dataset.side,want:side});
         if(badge!==dp(v[k][e]))out.push({tag:e+' '+k+' 배지',badge,want:dp(v[k][e])});
         if(label!==LABEL[k])out.push({tag:e+' '+k+' 레이블',label,want:LABEL[k]});
-        const weight=Number(getComputedStyle(dim.querySelector('.im-badge')).fontWeight);
+        const weight=Number(getComputedStyle(dim.querySelector('[data-part="badge"]')).fontWeight);
         if((weight>=600)!==bold)out.push({tag:e+' '+k+' 굵기',weight,bold});
         if(side==='right'){if(Math.abs(d.top-b[1])>1||Math.abs(d.height-b[3])>1||!(d.left>body.right))out.push({tag:e+' '+k+' 치수선',got:[d.left,d.top,d.height],exp:[body.right,b[1],b[3]]})}
         else if(side==='bottom'){if(Math.abs(d.left-b[0])>1||Math.abs(d.width-b[2])>1||!(d.top>body.bottom))out.push({tag:e+' '+k+' 치수선',got:[d.left,d.top,d.width],exp:[b[0],body.bottom,b[2]]})}
         else if(side==='left'){if(Math.abs(d.top-b[1])>1||Math.abs(d.height-b[3])>1||!(d.right<body.left)||(shown&&!(d.right<rh.left)))out.push({tag:e+' '+k+' 치수선',got:[d.right,d.top,d.height],exp:[body.left,b[1],b[3]],ruler:rh.left})}
         else if(Math.abs(d.left-b[0])>1||Math.abs(d.width-b[2])>1||!(d.bottom<body.top)||(shown&&!(d.bottom<rw.top)))out.push({tag:e+' '+k+' 치수선',got:[d.left,d.bottom,d.width],exp:[b[0],body.top,b[2]],ruler:rw.top})}}
-    if(document.querySelectorAll('#insetMarks .im-dim').length!==marks)out.push('남는 치수');
-    near(document.querySelector('#insetOverlay .io-safe'),[r.left+m.left*s,r.top+m.top*s,r.width-(m.left+m.right)*s,r.height-(m.top+m.bottom)*s],'safeDrawing');
-    const safe=document.querySelector('#insetMarks .im-safe'),sw=st.size.widthDp-m.left-m.right,sh=st.size.heightDp-m.top-m.bottom;
+    if(document.querySelectorAll('#insetMarks [data-part="dimension"]').length!==marks)out.push('남는 치수');
+    near(document.querySelector('#insetOverlay [data-kind="safeDrawing"]'),[r.left+m.left*s,r.top+m.top*s,r.width-(m.left+m.right)*s,r.height-(m.top+m.bottom)*s],'safeDrawing');
+    const safe=document.querySelector('#insetMarks [data-kind="safeDrawing"]'),sw=st.size.widthDp-m.left-m.right,sh=st.size.heightDp-m.top-m.bottom;
     if(!safe||safe.querySelector('b').textContent!=='SAFE AREA'||safe.querySelector('span').textContent!==dp(sw)+' × '+dp(sh))out.push({tag:'SAFE AREA',got:safe?.textContent,want:dp(sw)+' × '+dp(sh)});
     else{const c=safe.getBoundingClientRect(),cx=r.left+(m.left*s+r.width-m.right*s)/2,cy=r.top+(m.top*s+r.height-m.bottom*s)/2;if(Math.abs(c.left+c.width/2-cx)>1||Math.abs(c.top+c.height/2-cy)>1)out.push({tag:'SAFE AREA 자리',got:[c.left+c.width/2,c.top+c.height/2],exp:[cx,cy]})}
-    const badges=[...document.querySelectorAll('#insetMarks .im-badge')].map(x=>{const b=x.getBoundingClientRect();return {text:x.textContent,left:b.left,top:b.top,right:b.right,bottom:b.bottom}});
+    const badges=[...document.querySelectorAll('#insetMarks [data-part="badge"]')].map(x=>{const b=x.getBoundingClientRect();return {text:x.textContent,left:b.left,top:b.top,right:b.right,bottom:b.bottom}});
     const docks=['#panel','#zoomCtl'].map(id=>document.querySelector(id).getBoundingClientRect());
     const rulerBoxes=shown?[rh,rw]:[];badges.forEach((a,i)=>{rulerBoxes.forEach(q=>{if(a.left<q.right&&q.left<a.right&&a.top<q.bottom&&q.top<a.bottom)out.push({tag:'배지가 눈금과 겹침',a})});if(a.left<0||a.top<0||a.right>innerWidth||a.bottom>innerHeight)out.push({tag:'배지가 창 밖',a});if(docks.some(dock=>a.left<dock.right&&dock.left<a.right&&a.top<dock.bottom&&dock.top<a.bottom))out.push({tag:'배지가 조작 독 아래',a});badges.slice(i+1).forEach(b=>{if(a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom)out.push({tag:'배지 겹침',a,b})})});
     return out})()`;
@@ -158,7 +158,7 @@ try {
     // 종류가 갈라 서는 자세 — 값이 크게 다른 Flip8 커버 아래 변, 상태바와 컷아웃이 비슷한 Fold8 커버 위 변. 굵은 배지(*)가 SAFE AREA 를 정한다.
     const SPLIT = { 'flip8-cover-portrait': ['bottom:CUTOUT 88*@left', 'bottom:NAV 48@right'], 'fold8-cover-portrait': ['top:STATUS 41.9*@right', 'top:CUTOUT 39.62@left'], 'fold8-cover-landscape-left': ['left:CUTOUT 39.62*@top', 'top:STATUS 30.1*@right', 'bottom:NAV 14.86*@right'] };
     if (SPLIT[name]) {
-      const got = await evaluate(`[...document.querySelectorAll('#insetMarks .im-dim')].map(d=>d.dataset.edge+':'+d.querySelector('.im-label').textContent+' '+d.querySelector('.im-val').textContent+(d.dataset.bold==='true'?'*':'')+'@'+d.dataset.side)`);
+      const got = await evaluate(`[...document.querySelectorAll('#insetMarks [data-part="dimension"]')].map(d=>d.dataset.edge+':'+d.querySelector('[data-part="label"]').textContent+' '+d.querySelector('[data-part="value"]').textContent+(d.dataset.bold==='true'?'*':'')+'@'+d.dataset.side)`);
       for (const w of SPLIT[name]) assert(got.includes(w), `${name} 배지 ${w} 가 서야 한다: ${JSON.stringify(got)}`);
     }
     const baked = await evaluate(`(async()=>{const st=__store.st.focus,img=new Image();img.src=await __picture(st.imageUrl);await img.decode();const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const g=c.getContext('2d');g.drawImage(img,0,0);
@@ -281,7 +281,8 @@ try {
   await ready();
   await replay.begin();
   await replay.replay(state => { state.error = '기기 인셋 적용 실패 검증'; });
-  await until(`document.querySelector('#workspaceLoading').classList.contains('failed')`);
+  const failure = await evaluate(`import('/js/strings.js').then(m=>m.phrase('workspace.loading.failed'))`);
+  await until(`document.querySelector('#workspaceLoadingText').textContent.includes(${JSON.stringify(failure)})`);
   await check(`!document.querySelector('#shot').hasAttribute('src') && getComputedStyle(document.querySelector('#insetOverlay')).visibility==='hidden' && getComputedStyle(document.querySelector('#insetMarks')).visibility==='hidden' && !document.querySelector('#workspaceLoading').hidden`, '인셋 렌더 실패는 옛 그림 · 인셋 띠를 숨기고 실패를 표시');
   const beforeFailureInput = await evaluate(`__touches.length`);
   const middle = await evaluate(`(()=>{const r=document.querySelector('#stage').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
@@ -312,9 +313,9 @@ try {
     await ready();
     const fakeMiss = await evaluate(insetGeometry);
     assert.deepEqual(fakeMiss, [], `${name} 띠 · 배지 · 치수선 · SAFE AREA · 조작 독 비킴: ${JSON.stringify(fakeMiss)}`);
-    await check(`document.querySelector('#insetMarks .im-dim[data-edge="right"]')?.dataset.kind==='systemOverlays'`, `${name} 오른쪽 변 배지가 systemOverlays`);
-    await check(`(d=>d?.dataset.kind==='captionBar' && d.dataset.bold==='true' && d.querySelector('.im-label').textContent==='CAPTION')(document.querySelector('#insetMarks .im-dim[data-edge="top"][data-side="right"]'))`, `${name} 위 변 오른쪽 배지가 가장 큰 captionBar 로 넘어가 굵다`);
-    await check(`document.querySelectorAll('#insetMarks .im-dim[data-edge="top"]:not([data-kind="displayCutout"])').length===1`, `${name} 한쪽에 컷아웃 아닌 종류가 둘이어도 최댓값 하나만`);
+    await check(`document.querySelector('#insetMarks [data-part="dimension"][data-edge="right"]')?.dataset.kind==='systemOverlays'`, `${name} 오른쪽 변 배지가 systemOverlays`);
+    await check(`(d=>d?.dataset.kind==='captionBar' && d.dataset.bold==='true' && d.querySelector('[data-part="label"]').textContent==='CAPTION')(document.querySelector('#insetMarks [data-part="dimension"][data-edge="top"][data-side="right"]'))`, `${name} 위 변 오른쪽 배지가 가장 큰 captionBar 로 넘어가 굵다`);
+    await check(`document.querySelectorAll('#insetMarks [data-part="dimension"][data-edge="top"]:not([data-kind="displayCutout"])').length===1`, `${name} 한쪽에 컷아웃 아닌 종류가 둘이어도 최댓값 하나만`);
     if (device === 'pixel9') {
       await evaluate(`{ window.__spin = []; const ua = document.querySelector('#ua'); (function frame() {
         const { width, height } = ua.querySelector('.shell').getBoundingClientRect(), turning = !!ua.style.transform;

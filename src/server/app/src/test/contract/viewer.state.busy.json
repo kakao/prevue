@@ -225,7 +225,7 @@
     "who": {
       "t": "status.who",
       "a": {
-        "by": "cli",
+        "by": "agent",
         "time": "<hh:mm:ss>",
         "what": {
           "t": "board.count",

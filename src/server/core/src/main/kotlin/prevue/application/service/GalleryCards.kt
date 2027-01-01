@@ -1,24 +1,23 @@
 package prevue.application.service
 
-import prevue.application.domain.model.GalleryShot
-import prevue.application.lang.MonotonicClock
+import prevue.domain.model.GalleryShot
+import prevue.common.MonotonicClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import prevue.application.domain.model.SourceId
-import prevue.application.domain.model.RenderArtifact
+import prevue.domain.model.SourceId
+import prevue.domain.model.RenderArtifact
 import kotlinx.coroutines.CancellationException
-import prevue.application.domain.model.Phrase
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.phrase
-import prevue.application.domain.rule.PreviewExpansion
+import prevue.domain.model.Phrase
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.phrase
+import prevue.domain.policy.PreviewExpansion
 import prevue.application.port.GalleryShots
 import prevue.application.port.PreviewRepository
 import prevue.application.port.SourceFileRepository
 
 @SingleIn(AppScope::class)
-@Inject
-class GalleryCards(
+class GalleryCards @Inject internal constructor(
     private val monotonic: MonotonicClock,
     private val engine: Engine,
     private val previews: PreviewRepository,
@@ -26,9 +25,9 @@ class GalleryCards(
     private val live: LiveShot,
     private val gallery: GalleryShots,
 ) {
-    class Card(val sheets: Int, val front: List<Sheet.Drawn>, val failure: Phrase?)
+    class Card(val sheets: Int, val front: List<GalleryShot>, val failure: Phrase?)
 
-    sealed interface Sheet {
+    private sealed interface Sheet {
         class Drawn(val shot: GalleryShot) : Sheet
         class Failed(val why: Phrase?) : Sheet
     }
@@ -36,7 +35,7 @@ class GalleryCards(
     fun image(id: String): RenderArtifact? = gallery.image(id)
 
     suspend fun draw(path: String): Card? {
-        val file = sources.requireInProject(sources.identify(path))
+        val file = sources.requireProjectSource(path)
         if (sources.modifiedAt(file) == null) return null
         val found = previews.inFile(file)
         val specs = PreviewExpansion.expand(found, engine.instances(found)::getValue).ifEmpty { return null }
@@ -60,12 +59,12 @@ class GalleryCards(
     }
 
     private inline fun walk(sheets: Int, at: (Int) -> Sheet?): Card? {
-        val front = ArrayList<Sheet.Drawn>()
+        val front = ArrayList<GalleryShot>()
         var failure: Phrase? = null
         for (i in 0 until minOf(sheets, GalleryShots.TRY)) {
             if (front.size == GalleryShots.FRONT) break
             when (val s = at(i) ?: return null) {
-                is Sheet.Drawn -> front += s
+                is Sheet.Drawn -> front += s.shot
                 is Sheet.Failed -> failure = failure ?: s.why
             }
         }
@@ -88,7 +87,7 @@ class GalleryCards(
         return Sheet.Failed(why)
     }
 
-    companion object {
+    private companion object {
         const val SUFFIX = "@gallery"
         const val BY = "gallery"
     }

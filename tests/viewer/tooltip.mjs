@@ -1,4 +1,3 @@
-// viewer_url=$(python3 tools/viewer-up.py) && node tests/viewer/tooltip.mjs "$viewer_url"
 // 공용 툴팁 층 — 브라우저 기본 툴팁이 없고, 첫 지연 · 옆 대상 즉시 · 키보드 포커스 · 닫기 · 뒤집기 · 상태 카드가 맞는지 본다.
 
 import assert from "node:assert/strict";
@@ -20,12 +19,12 @@ try {
   const press = (type, x, y) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mousePressed" ? 1 : 0, clickCount: 1 });
   const key = async (k, code, vk) => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: k, code, windowsVirtualKeyCode: vk }); };
   const at = sel => evaluate(`(()=>{const e=[...document.querySelectorAll(${JSON.stringify(sel)})].find(e=>e.getBoundingClientRect().height>0);if(!e)return null;const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,left:r.left,right:r.right,top:r.top,bottom:r.bottom}})()`);
-  const bubble = () => evaluate(`(()=>{const t=document.querySelector('.tip');const r=t.getBoundingClientRect();return {open:t.hasAttribute('data-open'),instant:t.classList.contains('instant'),text:t.textContent,left:r.left,right:r.right,top:r.top,bottom:r.bottom}})()`);
+  const bubble = () => evaluate(`(()=>{const t=document.querySelector('[data-tip-bubble]');const r=t.getBoundingClientRect();return {open:t.hasAttribute('data-open'),instant:t.hasAttribute('data-instant'),text:t.textContent,left:r.left,right:r.right,top:r.top,bottom:r.bottom}})()`);
   const rest = async () => { await move(640, 420); await pause(ms.warm + 200); };
 
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await send("Page.navigate", { url: viewerFile(viewer) });
-  await until(`!!document.querySelector('.tip') && !!document.querySelector('#helpBtn')?.dataset.tip && !!document.querySelector('.card .go')`);
+  await until(`!!document.querySelector('[data-tip-bubble]') && !!document.querySelector('#helpBtn')?.dataset.tip && !!document.querySelector('[data-part=card] [data-part=open]')`);
   const ms = await evaluate(`(()=>{const s=getComputedStyle(document.documentElement);const v=n=>parseFloat(s.getPropertyValue(n));return {delay:v('--tooltip-delay'),warm:v('--duration-medium2'),grace:v('--duration-short3')}})()`);
   check(ms.delay > 0 && ms.warm > 0 && ms.grace > 0, "지연 · 즉시 창 · 카드 유예가 시간 토큰에서 온다", ms);
 
@@ -63,7 +62,7 @@ try {
   await move(status.x, status.y);
   await pause(30);
   check(await evaluate(`document.querySelector('#status').hasAttribute('data-tip-open')`), "상태 카드는 지연 없이 열린다");
-  const pop = await at("#status .pop");
+  const pop = await at("#status [role=tooltip]");
   await move(pop.x, status.bottom + 3);
   await pause(ms.grace / 2);
   await move(pop.x, pop.top + 10);
@@ -85,7 +84,7 @@ try {
   await rest();
 
   await send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 800, deviceScaleFactor: 1, mobile: false }); await pause(200);
-  await evaluate(`document.querySelector('.card .go').click()`);
+  await evaluate(`document.querySelector('[data-part=card] [data-part=open]').click()`);
   await untilOperable(until, `!document.querySelector('#focusView').hidden && !document.querySelector('#zoomInBtn')?.disabled`);
   const zoom = await at("#zoomInBtn");
   await move(zoom.x, zoom.y);
@@ -116,8 +115,8 @@ try {
   await until(`!document.querySelector('#pnBody').inert && getComputedStyle(document.querySelector('#pnBody')).visibility==='visible'`);
   await pause(200);
   const narrowPanel = await at("#pnBody");
-  const narrowRow = await at('#pnPick .pn-it[data-sel="original"]');
-  const narrowNext = await at('#pnPick .pn-it[data-sel="size"]');
+  const narrowRow = await at('#pnPick [data-sel="original"]');
+  const narrowNext = await at('#pnPick [data-sel="size"]');
   await move(narrowRow.x, narrowRow.y);
   await pause(ms.delay + 200);
   const narrowTip = await bubble();
@@ -130,8 +129,8 @@ try {
   await pause(200);
   await rest();
   const widePanel = await at("#pnFold");
-  const wideRow = await at('#pnPick .pn-it[data-sel="original"]');
-  const wideNext = await at('#pnPick .pn-it[data-sel="size"]');
+  const wideRow = await at('#pnPick [data-sel="original"]');
+  const wideNext = await at('#pnPick [data-sel="size"]');
   await move(wideRow.x, wideRow.y);
   await pause(ms.delay + 200);
   const wideTip = await bubble();

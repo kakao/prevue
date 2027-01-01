@@ -1,4 +1,4 @@
-"""뷰어 날값 린트(D-96 · D-97)의 입구 — node 의존을 판정하고 린트를 불러 위반을 돌려준다."""
+"""뷰어 린트의 입구 — node 의존을 판정하고 린트를 불러 위반을 돌려준다."""
 
 import json
 import os
@@ -7,35 +7,33 @@ import subprocess
 import sys
 
 SOURCES = "src/clients/viewer"
-# 린트는 사용자의 cwd 에서 불린다 — 의존은 이 파일이 든 저장소에서 찾는다
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-PACKAGES = ("typescript", "stylelint", "eslint", "typescript-eslint", "postcss", "postcss-html")
+PACKAGES = ("typescript", "stylelint", "eslint", "typescript-eslint", "postcss", "postcss-html",
+            "steiger", "@feature-sliced/filesystem", "@eslint-community/eslint-utils")
 RUNNER = SOURCES + "/lint/run.mjs"
 COMMENTS = SOURCES + "/lint/comments.mjs"
 
 
 def _entry(package):
-    main = package.get("main")
-    if main:
-        return main
-    target = package.get("exports", {}).get(".")
+    exports = package.get("exports", {})
+    target = exports.get(".", exports) if isinstance(exports, dict) else exports
     while isinstance(target, dict):
         target = target.get("default") or target.get("import")
-    return target or "index.js"
+    return target or package.get("main") or "index.js"
 
 
 def node_deps_problem(root=REPO, which=shutil.which):
     if not which("node"):
-        return "node 가 PATH 에 없다 — src/clients/viewer/.node-version 의 판을 깐다"
+        return "node 가 PATH 에 없다 — .node-version 의 판을 깐다"
     for name in PACKAGES:
-        folder = os.path.join(root, SOURCES, "node_modules", name)
+        folder = os.path.join(root, "node_modules", name)
         try:
             with open(os.path.join(folder, "package.json"), encoding="utf-8") as f:
                 entry = os.path.isfile(os.path.join(folder, _entry(json.load(f))))
         except (OSError, ValueError, AttributeError, TypeError):
             entry = False
         if not entry:
-            return "src/clients/viewer/node_modules 에 %s 가 없거나 덜 받혔다 — npm ci --prefix src/clients/viewer 를 먼저 돌린다" % name
+            return "node_modules 에 %s 가 없거나 덜 받혔다 — npm ci 를 먼저 돌린다" % name
     return None
 
 
@@ -46,12 +44,13 @@ def check(root=".", deps_problem=node_deps_problem, node="node"):
         raise RuntimeError(problem)
     result = subprocess.run([node, os.path.join(REPO, RUNNER), os.path.abspath(root)], text=True, capture_output=True)
     if result.returncode:
-        raise RuntimeError("뷰어 날값 린트를 돌리지 못했다 — node 판이 src/clients/viewer/.node-version 과 다르거나 의존이 깨졌으면 "
-                           "npm ci --prefix src/clients/viewer 로 다시 받는다\n" + result.stderr.strip())
+        raise RuntimeError("뷰어 린트를 돌리지 못했다 — node 판이 .node-version 과 다르거나 의존이 깨졌으면 "
+                           "npm ci 로 다시 받는다\n" + result.stderr.strip())
     try:
-        return [(f["path"], f["line"], f["rule"], f["advice"]) for f in json.loads(result.stdout)]
+        found = [(f["path"], f["line"], f["rule"], f["advice"]) for f in json.loads(result.stdout)]
+        return found
     except (ValueError, KeyError, TypeError) as error:
-        raise RuntimeError("뷰어 날값 린트의 출력을 읽지 못했다 — %s" % error)
+        raise RuntimeError("뷰어 린트의 출력을 읽지 못했다 — %s" % error)
 
 
 def stale_comments(root, files, node="node"):

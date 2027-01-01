@@ -1,11 +1,11 @@
 package prevue.application.port
 
-import prevue.application.domain.model.ObservedSource
-import prevue.application.domain.model.SourceId
-import prevue.application.domain.model.SourceFile
-import prevue.application.domain.model.ResourceFile
-import prevue.application.domain.model.SourceIndex
-import prevue.application.domain.model.FileMatch
+import prevue.domain.model.ObservedSource
+import prevue.domain.model.SourceId
+import prevue.domain.model.SourceFile
+import prevue.domain.model.ResourceFile
+import prevue.domain.model.SourceIndex
+import prevue.domain.model.FileMatch
 
 interface SourceFileRepository {
     fun find(path: String): SourceId?

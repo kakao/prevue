@@ -4,7 +4,8 @@
     "ok": true,
     "outcome": "BoardDone",
     "exitCode": 0,
-    "complete": true,
+    "rendered": true,
+    "fresh": true,
     "file": "<repo>/app/src/main/kotlin/demo/Cards.kt",
     "tab": "opened",
     "viewer": "http://127.0.0.1:<port>/",
@@ -12,14 +13,16 @@
       {
         "index": 0,
         "name": "Card0",
-        "ok": true,
+        "rendered": true,
+        "fresh": true,
         "image": "<repo>/out/Card0-0.png",
         "changed": true
       },
       {
         "index": 1,
         "name": "Card1",
-        "ok": true,
+        "rendered": true,
+        "fresh": true,
         "image": "<repo>/out/Card1-0.png",
         "changed": true
       }

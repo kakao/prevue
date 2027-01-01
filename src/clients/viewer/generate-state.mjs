@@ -28,16 +28,20 @@ function shape(schemas) {
   return [...parts].sort().join(' | ');
 }
 
+async function emit(name, output, check) {
+  const target = resolve(root, 'src/shared/api', name);
+  if (check) {
+    if (await readFile(target, 'utf8').catch(() => '') !== output) throw Error(`${name}이 원본과 다르다. sh tools/gen-viewer.sh 를 실행한다`);
+  } else await writeFile(target, output);
+}
+
 export async function generateState(check = false) {
   const names = (await readdir(contracts)).filter(name => /^viewer\.state\..*\.json$/.test(name)).sort();
   if (!names.length) throw Error('viewer.state 계약이 없다');
   const schemas = await Promise.all(names.map(async name => JSON.parse(await readFile(resolve(contracts, name), 'utf8')).schema));
   const output = '// 생성물이다. viewer.state.*.json을 고치고 sh tools/gen-viewer.sh로 만든다.\n' +
     `export type ContractState = ${shape(schemas)};\n`;
-  const target = resolve(root, 'src/contract-state.ts');
-  if (check) {
-    if (await readFile(target, 'utf8').catch(() => '') !== output) throw Error('계약 상태 타입이 원본과 다르다. sh tools/gen-viewer.sh 를 실행한다');
-  } else await writeFile(target, output);
+  await emit('contract-state.ts', output, check);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await generateState(process.argv.includes('--check'));

@@ -14,21 +14,21 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.condition.EnabledIf
-import prevue.application.domain.model.Bitmap
-import prevue.application.domain.model.LiveTree
-import prevue.application.domain.model.PreviewSpec
-import prevue.application.domain.model.ScreenSize
-import prevue.application.domain.model.ViewNode
-import prevue.application.domain.rule.NodeTarget
-import prevue.application.domain.rule.SessionResize
+import prevue.domain.model.Bitmap
+import prevue.domain.model.LiveTree
+import prevue.domain.model.PreviewSpec
+import prevue.domain.model.ScreenSize
+import prevue.domain.model.ViewNode
+import prevue.domain.policy.NodeTarget
+import prevue.domain.policy.SessionResize
 import prevue.application.port.LiveSession
 import prevue.server.fake.realDispatchers
-import prevue.infrastructure.bindings.SystemClocks
-import prevue.infrastructure.dump.ClasspathSpec
-import prevue.infrastructure.render.ApkManifest
-import prevue.infrastructure.render.LayoutlibSession
-import prevue.infrastructure.render.RenderEngine
-import prevue.infrastructure.render.RenderOutputs
+import prevue.outbound.bindings.SystemClocks
+import prevue.outbound.dump.ClasspathSpec
+import prevue.outbound.render.ApkManifest
+import prevue.outbound.render.LayoutlibSession
+import prevue.outbound.render.RenderEngine
+import prevue.outbound.render.RenderOutputs
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @EnabledIf("prevue.server.SessionResizeIntegrationTest#available")

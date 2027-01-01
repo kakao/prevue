@@ -8,10 +8,11 @@ import unittest
 from unittest import mock
 
 from cli_source import REPO, SRC
-from clients.mcp import prevue_mcp
-from clients.sdk import commands
-from clients.sdk.client import Client, Reply
-from clients.sdk.contract import COMMANDS, Refusal, all_args, validate
+from mcp import prevue_mcp
+from clients.agent import commands, transport
+from clients.agent.commands import Execution
+from clients.agent.contract import COMMANDS, Refusal, all_args, validate
+from clients.agent.reply import Reply
 from launcher import lifecycle, prevue_plan as plan
 from launcher.auth import AuthenticationFailed
 from launcher.seats import Seats
@@ -43,7 +44,7 @@ class Surfaces(unittest.TestCase):
             self.assertEqual((answer["exitCode"], answer["server"]), (3, False))
 
     def test_an_invalid_project_never_falls_back_to_another(self):
-        with tempfile.TemporaryDirectory() as folder, mock.patch.object(Client, "run_lifecycle") as ran:
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(Execution, "run_launcher") as ran:
             with self.assertRaises(Refusal):
                 prevue_mcp.command("stop", {"project": os.path.join(folder, "gone")})
             answer = prevue_mcp.call("stop", {"project": folder})
@@ -78,7 +79,7 @@ class Recovery(unittest.TestCase):
             file.touch()
             for name, args in [("show", {"target": str(file)}), ("open", {"project": folder}), ("status", {"project": folder})]:
                 with self.subTest(name), mock.patch.object(Seats, "request", return_value=("", "401", 22)), \
-                        mock.patch.object(Client, "start_for") as start, mock.patch.object(commands, "open_viewer") as opened:
+                        mock.patch.object(Execution, "start") as start, mock.patch.object(commands, "open_viewer") as opened:
                     answer = json.loads(prevue_mcp.call(name, args)["content"][0]["text"])
                     self.assertTrue(answer["authenticationFailed"])
                     self.assertEqual(answer["outcome"], "Blocked")
@@ -118,7 +119,7 @@ class Recovery(unittest.TestCase):
 
     def test_open_distinguishes_viewer_authentication_from_browser_failure(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, PREVUE_PORT="12345", CODEX_SANDBOX="", NO_OPEN=""), \
-                mock.patch.object(Client, "alive", return_value=True), mock.patch("shutil.which", return_value="open"), \
+                mock.patch.object(transport, "alive", return_value=True), mock.patch("shutil.which", return_value="open"), \
                 mock.patch("launcher.auth.current", return_value=Path(folder)), mock.patch("subprocess.run") as launch:
             for response in [("", "401", 22), ("", "200", 0)]:
                 with self.subTest(response=response), mock.patch("launcher.auth.request", return_value=response):
@@ -130,7 +131,7 @@ class Recovery(unittest.TestCase):
                     launch.assert_not_called()
 
     def test_open_failure_is_terminal(self):
-        with mock.patch.dict(os.environ, PREVUE_PORT="12345"), mock.patch.object(Client, "alive", return_value=True), \
+        with mock.patch.dict(os.environ, PREVUE_PORT="12345"), mock.patch.object(transport, "alive", return_value=True), \
                 mock.patch.object(commands, "open_viewer", return_value=False):
             answer = json.loads(prevue_mcp.call("open", {"project": tempfile.gettempdir()})["content"][0]["text"])
             self.assertFalse(answer["opened"])
@@ -159,28 +160,24 @@ class Forwarding(unittest.TestCase):
     def test_a_plain_command_needs_only_its_declaration(self):
         spec = dict(COMMANDS["card"], name="ping", route={"method": "POST", "path": "/ping"}, runs="server", rules=[],
                     args=[{"name": "noteText", "kind": "text", "required": True}])
-        client = mock.Mock(spec=Client)
-        client.request.return_value = Reply("{}")
         with mock.patch.dict(COMMANDS, ping=spec):
-            client.resolve.return_value = None
             given = validate("ping", {"noteText": "안녕", "project": tempfile.gettempdir()})
-            with mock.patch.object(commands, "Client", return_value=client):
-                self.assertEqual(commands.run("ping", given, commands.call_of("/", {})).data, {"exitCode": 0})
+            with mock.patch.object(transport, "send", return_value=Reply("{}")) as sent:
+                self.assertEqual(commands.run("ping", given, commands.call_of("/", {}), "9009").data, {"exitCode": 0})
             self.assertEqual(prevue_mcp.command("ping", {"noteText": "안녕", "project": tempfile.gettempdir()}), (given, tempfile.gettempdir()))
-        client.request.assert_called_once_with("ping", given)
+        self.assertEqual(sent.call_args.args[1:4], ("9009", "ping", given))
 
 
 class Transport(unittest.TestCase):
     def asked(self, command, given, answer=("{}", "200", 0), **call):
-        with mock.patch.dict(os.environ, PREVUE_HOME=tempfile.gettempdir()):
-            client = Client(commands.call_of("/", {}, **call), "9009")
-        with mock.patch.object(client.seats, "request", return_value=answer) as request:
-            reply = client.request(command, given)
+        seats = Seats("/install", Path(tempfile.gettempdir()), 12345)
+        with mock.patch.object(seats, "request", return_value=answer) as request:
+            reply = transport.send(seats, "9009", command, given, commands.call_of("/", {}, **call))
         return request.call_args.args, reply
 
     def test_show_outlasts_the_first_drawing_and_the_wait_together(self):
         (_, path, limit, body), _ = self.asked("show", {"target": "/A.kt", "timeout": 110, "lang": "ko"})
-        self.assertEqual((path, limit, json.loads(body)), ("/show", 230, {"target": "/A.kt", "timeout": 110, "by": "cli"}))
+        self.assertEqual((path, limit, json.loads(body)), ("/show", 230, {"target": "/A.kt", "timeout": 110, "by": "agent"}))
 
     def test_detail_is_asked_only_where_it_is_declared(self):
         for command, sent in (("wait", True), ("card", None)):
@@ -189,21 +186,26 @@ class Transport(unittest.TestCase):
 
     def test_the_exit_code_is_the_one_in_the_answer(self):
         rows = [("wait", '{"exitCode":1}', "200", 1), ("touch", '{"exitCode":2}', "409", 2), ("selection", '{"exitCode":1}', "404", 1),
-                ("wait", "{}", "422", 1), ("board", "{}", "200", 0), ("board", "<html>", "404", 3)]
+                ("wait", "{}", "422", 1), ("board", "{}", "200", 0)]
         for command, raw, status, code in rows:
             with self.subTest(command, raw=raw):
                 self.assertEqual(self.asked(command, {}, (raw, status, 0))[1].code, code)
 
+    def test_an_answer_that_is_not_from_the_server_is_no_reply(self):
+        for command, answer in (("board", ("<html>", "404", 0)), ("board", ("", "000", 7)), ("show", ("", "000", 28))):
+            with self.subTest(command, answer=answer):
+                self.assertIsNone(self.asked(command, {}, answer)[1])
+
 
 class HandWritten(unittest.TestCase):
     ALLOWED = {
-        "clients/sdk/commands.py": {"show", "previews", "open", "status", "selection", "log"},
-        "clients/sdk/client.py": {"doctor", "setup", "warmup", "paths", "stop", "previews"},
+        "clients/agent/commands.py": {"show", "previews", "open", "status", "selection", "log"},
+        "clients/agent/discovery.py": {"doctor", "setup", "warmup", "paths", "stop", "previews"},
         "launcher/lifecycle.py": {"doctor", "setup", "warmup", "start", "stop", "paths", "log", "open", "show"},
         "launcher/prevue_background.py": {"show", "start", "log"},
         "launcher/prevue_plan.py": {"show", "doctor", "warmup", "setup", "start", "previews"},
         "launcher/prevue_prepare.py": {"warmup", "start", "status", "show"},
-        "launcher/prevue_result.py": {"show", "wait", "reload", "render", "card", "warmup", "setup"},
+        "launcher/prevue_result.py": {"show", "wait", "reload", "render", "card", "warmup", "setup", "board", "focus", "touch", "scroll", "type", "start"},
         "launcher/seats.py": {"show"},
         "launcher/worker.py": {"start"},
     }
@@ -224,7 +226,7 @@ class HandWritten(unittest.TestCase):
 
     def test_command_names_are_written_by_hand_only_where_listed(self):
         found = {}
-        for path in sorted([*SRC.glob("clients/mcp/*.py"), *SRC.glob("clients/sdk/*.py"), *SRC.glob("launcher/*.py")]):
+        for path in sorted([*SRC.glob("mcp/*.py"), *SRC.glob("clients/agent/*.py"), *SRC.glob("launcher/*.py")]):
             names = self.written(path)
             if names:
                 found[path.relative_to(SRC).as_posix()] = names
@@ -251,16 +253,32 @@ class HandWritten(unittest.TestCase):
 
 class Callers(unittest.TestCase):
     FOUND = {
-        ("tools/nfr_bench.py", "tool"), ("tools/nfr_bench.py", "body"), ("tools/edit_latency.py", "tool"), ("tools/android_cli_latency.py", "tool"),
-        ("tools/viewer-up.py", "tool"), ("tools/survey.py", "body"), ("tools/literal_check.py", "tool"), ("tools/literal_check.py", "body"),
-        ("tools/resource_check.py", "tool"), ("tools/resource_check.py", "body"), ("tools/resize-drag-lag.mjs", "body"),
+        ("tools/nfr_bench.mts", "tool"), ("tools/nfr_bench.mts", "body"), ("tools/edit_latency.mts", "tool"), ("tools/android_cli_latency.mts", "tool"),
+        ("tools/viewer-up.mts", "tool"), ("tools/survey.mts", "body"), ("tools/board-check.mts", "tool"), ("tools/board-check.mts", "body"),
+        ("fixtures/pearl-demo/stage.mts", "tool"), ("tools/resize-drag-lag.mjs", "body"),
         ("tools/readme-shots.mjs", "tool"), ("tests/viewer/workspace.mjs", "body"), ("tests/viewer/tabs.mjs", "body"),
-        ("tests/viewer/system-bars.mjs", "tool"), ("tools/stop-worktree.py", "tool"), ("tools/setup-offline.py", "tool"),
+        ("tests/viewer/resize.mjs", "body"), ("tests/viewer/system-bars.mjs", "tool"), ("tools/stop-worktree.mts", "tool"), ("tools/setup-offline.mts", "tool"),
     }
     ROUTES = {spec["route"]["path"]: name for name, spec in COMMANDS.items() if (spec.get("route") or {}).get("method") == "POST"}
+    VIEWER = {route["path"]: route for route in json.loads((SRC / "contract/viewer.json").read_text())["routes"] if route["method"] == "POST"}
     VALUE = type("Value", (str,), {})("1")
 
     def body(self, path, keys):
+        if keys is not None and isinstance(path, str) and path.startswith(("/viewer/", "/stream/")) and path not in self.VIEWER:
+            return f"unknown viewer POST {path}"
+        if keys is not None and path in self.VIEWER:
+            route = self.VIEWER[path]
+            fields = route.get("body", {})
+            unknown = set(keys) - fields.keys()
+            missing = {key for key, field in fields.items() if not field.get("optional")} - set(keys)
+            if unknown or missing:
+                return f"{path}: unknown {sorted(unknown)}, missing {sorted(missing)}"
+            if "variants" in route and not any(
+                variant["required"] in keys and set(keys) <= {variant["required"], *variant["optional"]}
+                for variant in route["variants"]
+            ):
+                return f"{path}: invalid combination {sorted(keys)}"
+            return ""
         name = self.ROUTES.get(path)
         if name is None or keys is None:
             return None
@@ -324,9 +342,12 @@ class Callers(unittest.TestCase):
         return next(group for group in quoted.groups() if group is not None) if quoted else self.VALUE
 
     def javascript(self, text):
-        for call in re.finditer(r"\b(post|prevue|previewCards)\(", text):
+        for call in re.finditer(r"\b(post|prevue|previewCards|execute|checked|request|argv)\(", text):
             line, args = text.count("\n", 0, call.start()) + 1, self.elements(text, call.end(), ")")
-            if len(args) != 2 or not args[1].startswith("{") or not args[1].endswith("}"):
+            if call.group(1) == "post" and len(args) == 1:
+                yield "body", line, self.body(self.word(args[0]), [])
+                continue
+            if len(args) < 2 or not args[1].startswith("{") or not args[1].endswith("}"):
                 continue
             fields = self.elements(args[1], 1, "}")
             if any(field.startswith("...") for field in fields):
@@ -336,9 +357,11 @@ class Callers(unittest.TestCase):
             yield kind, line, check(self.word(args[0]), keys)
 
     def calls(self):
-        for folder in ("tools", "tests/viewer"):
+        for folder in ("tools", "tests/viewer", "fixtures/pearl-demo"):
             for path in sorted((REPO / folder).rglob("*")):
-                if path.suffix in (".py", ".mjs") and "node_modules" not in path.parts:
+                if path.name == "stop-worktree.py" and path.read_text().startswith("#!/bin/sh"):
+                    continue
+                if path.suffix in (".py", ".mjs", ".mts") and "node_modules" not in path.parts:
                     read = self.python if path.suffix == ".py" else self.javascript
                     for kind, line, problem in read(path.read_text(encoding="utf-8")):
                         if problem is not None:
@@ -348,6 +371,31 @@ class Callers(unittest.TestCase):
         calls = list(self.calls())
         self.assertEqual([(where, problem) for where, _, problem in calls if problem], [])
         self.assertEqual(self.FOUND - {(where.rpartition(":")[0], kind) for where, kind, _ in calls}, set())
+
+    def test_viewer_examples_use_viewer_keys_and_resize_variants(self):
+        self.assertEqual(self.body("/viewer/touch", ["x", "y", "type"]), "")
+        self.assertEqual(self.body("/viewer/resize", ["size"]), "")
+        self.assertEqual(self.body("/viewer/resize", ["device", "orientation"]), "")
+        self.assertTrue(self.body("/viewer/touch", ["x", "y", "action"]))
+        self.assertTrue(self.body("/viewer/touch", ["x"]))
+        self.assertTrue(self.body("/viewer/resize", ["size", "device"]))
+        self.assertTrue(self.body("/viewer/resize", ["orientation"]))
+        self.assertTrue(self.body("/viewer/unknown", []))
+
+    def test_viewer_replies_match_recorded_examples(self):
+        folder = SRC / "server/app/src/test/contract"
+        for route in self.VIEWER.values():
+            for file in folder.glob(f"viewer.{route['name']}*.json"):
+                recorded = json.loads(file.read_text())
+                self.assertEqual(recorded["status"], 200, file.name)
+                example = recorded["example"]
+                self.assertNotIn("exitCode", example, file.name)
+                if route["completion"] == "accepted":
+                    self.assertEqual(example, {"ok": True}, file.name)
+                elif route["reply"] == "open" and not example["ok"]:
+                    self.assertIn("message", example, file.name)
+                elif route["reply"] == "point" and example["ok"]:
+                    self.assertIn("ref", example, file.name)
 
     def test_a_call_the_declaration_no_longer_takes_is_caught(self):
         for read, text in [(self.python, 'self.post("/focus", {"index": 0, "interactive": True, "by": "nfr"})'),

@@ -2,8 +2,8 @@ package prevue.application.port
 
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import prevue.application.domain.model.WorkspaceEvent
-import prevue.application.domain.model.WorkspaceState
+import prevue.domain.model.WorkspaceEvent
+import prevue.domain.model.WorkspaceState
 
 interface WorkspaceStore {
     val state: StateFlow<WorkspaceState>

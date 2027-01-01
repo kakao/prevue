@@ -26,14 +26,14 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.condition.EnabledIf
 import dev.zacsweers.metro.createGraphFactory
-import prevue.infrastructure.bindings.PrevueCheckout
-import prevue.infrastructure.bindings.Closer
-import prevue.infrastructure.bindings.EntryHooks
-import prevue.infrastructure.bindings.InfraConfig
+import prevue.inbound.http.bindings.PrevueCheckout
+import prevue.outbound.bindings.Closer
+import prevue.inbound.http.bindings.EntryHooks
+import prevue.outbound.bindings.InfraConfig
 import prevue.server.fake.awaitBoardFilled
 import prevue.server.fake.awaitUntil
-import prevue.application.domain.model.ReloadResult
-import prevue.infrastructure.json.Json
+import prevue.domain.model.ReloadResult
+import prevue.json.Json
 import prevue.server.fake.realDispatchers
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -71,21 +71,30 @@ class InfraIntegrationTest {
             assertTrue((saved as ReloadResult.Rendered).result.ok)
             ws.awaitBoardFilled(timeoutMs = 60_000)
         }
-        assertEquals("닫음: BootingEngine → HotCompiler", logs.last())
+        assertEquals("닫음: WatchPool → BootingEngine → HotCompiler", logs.last())
     }
 
     @Test fun `감시를 끄면 추가 루트를 주어도 감시 포트와 루트가 없다`() = runBlocking {
         val copy = PearlFixture.appCopy(File(dir, "no-watch"))
-        withGraph(config.copy(watching = false, extraWatch = listOf(dir))) { graph ->
+        val logs = withGraph(config.copy(watching = false, extraWatch = listOf(dir))) { graph ->
             assertTrue(graph.workspace.watchRoots.isEmpty())
             graph.startServer()
             val uc = graph
             assertNull(uc.status.read().watch)
             assertNull(graph.client)
+            val engine = graph.renderer.await()
+            val stats = uc.status.read().engine
+            assertEquals(engine.bootstrapMs, stats.bootstrapMs)
+            assertEquals(engine.loaderGen, stats.loaderGen)
+            assertEquals(engine.tasksOnLoader, stats.tasksOnLoader)
+            assertEquals(engine.outputLocation, stats.out)
+            assertEquals(engine.outBytes, stats.outBytes)
+            assertEquals(engine.outMaxBytes, stats.outMaxBytes)
+            assertEquals(engine.touchModeError, stats.touchModeError)
             val shown = uc.tabs.openPreview(copy.path, null, emptyMap(), "test").shot.out
             assertTrue(shown.ok, shown.message.toString())
         }
-        Unit
+        assertEquals("닫음: BootingEngine → HotCompiler", logs.last())
     }
 
     @Test fun `링크로 연 프리뷰는 감시 중인 원본을 저장하면 같은 탭에서 다시 그린다`() = runBlocking {
@@ -178,7 +187,7 @@ class InfraIntegrationTest {
         val logs = CopyOnWriteArrayList<String>()
         val closer = Closer { logs += it }
         try {
-            val graph = createGraphFactory<InfraGraph.Factory>().create(config, scope, PrevueCheckout(File(dir, "viewer")), EntryHooks(config.port, prevue.infrastructure.controller.http.RequestAccess { ex, _ -> ex }, {}) {}, closer, realDispatchers)
+            val graph = createGraphFactory<InfraGraph.Factory>().create(config, scope, PrevueCheckout(File(dir, "viewer")), EntryHooks(config.port, prevue.inbound.http.controller.http.RequestAccess { ex, _ -> ex }, {}) {}, closer, realDispatchers)
             scope.block(graph)
         } finally {
             scope.cancel()

@@ -11,7 +11,7 @@ import time
 
 from launcher.jdk_rule import ROOT_BUILD_FILES, build_fingerprint, jdk_error
 from launcher import prevue_background as background
-from launcher.host import repo_key
+from launcher.host import build_path, repo_key
 from launcher.locations import HELP
 
 SCHEMA = 3
@@ -664,8 +664,12 @@ def restart_stale(text, file=""):
         return []
     reasons = [k for k in RESTART_STALE if k in stale]
     compile_error = stale.get("compile")
-    if file and isinstance(compile_error, dict) and compile_error.get("remedyCall") == call("doctor", file=file):
-        reasons.append("compile")
+    remedy = compile_error.get("remedyCall") if isinstance(compile_error, dict) else None
+    arguments = remedy.get("arguments") if isinstance(remedy, dict) else None
+    target = arguments.get("file") if isinstance(arguments, dict) else None
+    if file and isinstance(target, str) and remedy == call("doctor", file=target):
+        if target == file or (os.name == "nt" and build_path(target) == build_path(file)):
+            reasons.append("compile")
     return reasons
 
 

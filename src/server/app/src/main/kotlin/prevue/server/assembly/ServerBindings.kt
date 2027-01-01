@@ -1,38 +1,38 @@
 package prevue.server
 
-import prevue.application.domain.model.WatchRoot
-import prevue.application.lang.PrevueDispatchers
-import prevue.infrastructure.bindings.Watches
-import prevue.watcher.FileWatcher
-import prevue.watcher.BuildTargets
-import prevue.watcher.WatchClient
+import prevue.domain.model.WatchRoot
+import prevue.outbound.bindings.Closer
+import prevue.outbound.bindings.Watches
+import prevue.inbound.watcher.FileWatcher
+import prevue.inbound.watcher.BuildTargets
+import prevue.inbound.watcher.WatchClient
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import prevue.application.service.Workspace
-import prevue.infrastructure.bindings.EntryHooks
-import prevue.infrastructure.bindings.SystemClocks
-import prevue.infrastructure.bindings.TargetRepo
-import prevue.infrastructure.bindings.InfraLog
-import prevue.infrastructure.bindings.TargetCheckout
-import prevue.infrastructure.bindings.WatchRoots
-import prevue.application.lang.Clock
+import prevue.inbound.http.bindings.EntryHooks
+import prevue.outbound.bindings.SystemClocks
+import prevue.inbound.http.bindings.TargetRepo
+import prevue.outbound.bindings.InfraLog
+import prevue.outbound.bindings.TargetCheckout
+import prevue.outbound.bindings.WatchRoots
+import prevue.common.Clock
 import prevue.application.port.EngineLog
-import prevue.application.lang.MonotonicClock
-import prevue.application.domain.model.ModuleGraph
-import prevue.application.domain.model.ModuleInfo
-import prevue.infrastructure.store.InMemoryWorkspaceStore
+import prevue.common.MonotonicClock
+import prevue.domain.model.ModuleGraph
+import prevue.domain.model.ModuleInfo
+import prevue.outbound.store.InMemoryWorkspaceStore
 
 @ContributesTo(AppScope::class)
 @BindingContainer
 internal object ServerBindings {
     @Provides @SingleIn(AppScope::class)
-    fun watchClient(watches: Watches, dispatchers: PrevueDispatchers, monotonic: MonotonicClock, clock: Clock): WatchClient? =
+    fun watchClient(watches: Watches, closer: Closer, monotonic: MonotonicClock, clock: Clock): WatchClient? =
         if (!watches.watching) null else FileWatcher(
             watches.roots, watches.valueDirs, BuildTargets(watches.ownOut, watches.depOut, watches.resources, watches.buildFiles),
-            dispatchers.io, monotonic::nowNs, clock::nowMs, clock::nowInstant,
+            closer.own(WatchPool()).dispatcher, monotonic::nowNs, clock::nowMs, clock::nowInstant,
         )
 
     @Provides

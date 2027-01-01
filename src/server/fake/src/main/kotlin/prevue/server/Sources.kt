@@ -4,29 +4,36 @@ import java.io.File
 import java.util.Properties
 
 object Sources {
-    val LAYERS: List<String> = Properties().apply { File("../gradle.properties").reader().use { load(it) } }
+    private val root = File(System.getProperty("prevue.server.root"))
+    val LAYERS: List<String> = Properties().apply { root.resolve("gradle.properties").reader().use { load(it) } }
         .getProperty("prevue.layers").orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }
         .also { check(it.isNotEmpty()) { "gradle.properties 에 prevue.layers 가 없다" } }
 
-    private val modules: List<String> = LAYERS.map { "../$it" } + "../app"
+    private val modules: List<File> = LAYERS.map { root.resolve(it) } + root.resolve("app")
+
+    val CORE_PACKAGES = setOf("application", "domain", "common")
 
     val PACKAGES: List<String> by lazy {
-        LAYERS.map { packageOf(File("../$it", "src/main/kotlin")) }
+        LAYERS.flatMap { packagesOf(it, root.resolve("$it/src/main/kotlin")) }
             .distinct()
     }
 
-    fun packageOf(root: File): String {
+    fun packagesOf(layer: String, root: File): Set<String> {
         val base = File(root, "prevue")
         val top = base.walkTopDown().filter { it.isFile && it.extension == "kt" }
             .map { it.relativeTo(base).invariantSeparatorsPath.substringBefore('/', missingDelimiterValue = "(prevue 바로 아래 ${it.name})") }
             .toSortedSet()
-        check(top.size == 1 && !top.single().startsWith("(")) { "층 모듈 $root 의 prevue/ 아래 패키지가 하나가 아니다: $top" }
-        return top.single()
+        if (layer == "core") {
+            check(top == CORE_PACKAGES) { "Core 패키지 구성이 달라졌다: $top" }
+        } else {
+            check(top.size == 1 && !top.single().startsWith("(")) { "층 모듈 $root 의 prevue/ 아래 패키지가 하나가 아니다: $top" }
+        }
+        return top
     }
 
     val kotlinRoots: List<File> = modules.map { File(it, "src/main/kotlin") }
     val javaRoots: List<File> = modules.map { File(it, "src/main/java") }
-    val bridgeRoots: List<File> = listOf(File("../app/src/bridge/kotlin"))
+    val bridgeRoots: List<File> = listOf(root.resolve("app/src/bridge/kotlin"))
 
     fun under(roots: List<File>, vararg ext: String): Map<String, String> {
         val all = roots.filter { it.isDirectory }.flatMap { root ->

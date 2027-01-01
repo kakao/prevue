@@ -1,0 +1,61 @@
+import type { ViewerInput } from '@prevue/sdk/viewer';
+import type { ContractState } from '../../../shared/api/contract-state';
+import type { Message } from '../../../shared/i18n/messages';
+
+export type { Message };
+
+type DpSize = { widthDp: number; heightDp: number };
+type InsetEdges = { left: number; top: number; right: number; bottom: number };
+export type DeviceInsetProfile = {
+  safeArea: InsetEdges | null;
+  measured: { statusBars: InsetEdges; navigationBars: InsetEdges; captionBar: InsetEdges; displayCutout: InsetEdges } | null;
+  evidence: { source: string; kind: string; sourceUrl: string; capturedAt: string | null; conditions: Record<string, string> } | null;
+};
+export type Size = DpSize & (
+  { kind: 'dp'; key: string } |
+  { kind: 'device'; key: string; device: string; name: string; folded: boolean; landscape: boolean; hingeDp: number | null; dpi: number;
+    orientation?: 'portrait' | 'landscape-left' | 'landscape-right'; widthPx?: number; heightPx?: number; insetProfile?: DeviceInsetProfile }
+);
+type ContractBoard = NonNullable<ContractState['board']>;
+type ContractCard = ContractBoard['groups'][number]['cards'][number];
+export type Card = Omit<ContractCard, 'ok' | 'imageUrl' | 'treeUrl' | 'failure' | 'widthDp' | 'heightDp' | 'specs'> & {
+  ok: boolean | null;
+  imageUrl: string | null;
+  treeUrl: string | null;
+  failure: Message | null;
+  widthDp: number | null;
+  heightDp: number | null;
+  specs: Array<{ kind: string; text: Message }>;
+};
+export type Board = Omit<ContractBoard, 'groups'> & {
+  groups: Array<Omit<ContractBoard['groups'][number], 'cards'> & { cards: Card[] }>;
+};
+export type BarInsets = { statusDp: number; navDp: number; source: string; kind: string; sourceUrl: string };
+export type SystemUiChoice = ViewerInput<'system_ui'>['systemUi'];
+export type SystemUi = { choice: string; annotated: boolean; shown: boolean; bars?: { look: string; insets: BarInsets | null } | null };
+export type DeviceInsets = {
+  posture: string; basisPosture: string;
+  values: { statusBars: InsetEdges; navigationBars: InsetEdges; captionBar: InsetEdges; displayCutout: InsetEdges; systemOverlays: InsetEdges };
+  evidence: { source: string; sourceUrl: string; kind: string } };
+export type Focus = Omit<NonNullable<ContractState['focus']>, 'size' | 'postures' | 'pxPerDp' | 'systemUi' | 'deviceInsets'> & {
+  pxPerDp: number | null;
+  size: Size | null;
+  systemUi: SystemUi | null;
+  deviceInsets?: DeviceInsets | null;
+  postures: Array<{ size: Size | (DpSize & { kind: 'original'; key: string }); imageUrl: string }>;
+};
+export type ViewerState = Omit<ContractState, 'boot' | 'screen' | 'header' | 'board' | 'focus' | 'stale' | 'boardNote' | 'who' | 'error' | 'settle' | 'vacant' | 'timing' | 'tabs'> & {
+  boot?: string;
+  screen: 'empty' | 'board' | 'focus' | 'vacant';
+  header: Omit<ContractState['header'], 'branch' | 'sourceSet'> & { branch: string | null; sourceSet: string | null };
+  board: Board | null;
+  focus: Focus | null;
+  stale: Array<{ head: Message; why: Message[] }>;
+  boardNote: Message | null;
+  who: Message | null;
+  error: Message | null;
+  settle: Message | null;
+  vacant: Message | null;
+  timing: Array<Omit<ContractState['timing'][number], 'label'> & { label: Message }>;
+  tabs: Array<Omit<ContractState['tabs'][number], 'module' | 'sourceSet'> & { module: string | null; sourceSet: string | null }>;
+};

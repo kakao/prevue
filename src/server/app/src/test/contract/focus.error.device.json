@@ -3,11 +3,15 @@
   "schema": {
     "error": "string",
     "exitCode": "number",
-    "ok": "boolean"
+    "fresh": "null",
+    "ok": "boolean",
+    "rendered": "null"
   },
   "example": {
     "ok": false,
     "exitCode": 1,
+    "rendered": null,
+    "fresh": null,
     "error": "java.lang.IllegalArgumentException: 기기는 s26 · s26ultra · a07 · pixel9 · pixel10xl · ip17 · ip17e · ipair · ip17pm · ip18pro · ipse3 · duo · fold8 · ultra · flip8 · pixelfold · tablet · s11ultra 중 하나 — nope"
   }
 }

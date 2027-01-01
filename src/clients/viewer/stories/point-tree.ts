@@ -1,5 +1,5 @@
-import { boxOf, originOf, previewsOf, treeOf, type PreviewIndex, type TreeHit } from '../src/workspace/card';
-import type { CardModifier, CardOrigin, PointCardData, PointNode, PointSay } from '../src/workspace/view';
+import { boxOf, originOf, previewsOf, treeOf, type PreviewIndex, type TreeHit } from '../src/widgets/point';
+import type { CardModifier, CardOrigin, PointCardData, PointNode, PointSay } from '../src/widgets/point';
 
 export type Node = {
   name: string; file: string; line: number; module?: string;
