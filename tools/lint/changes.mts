@@ -6,7 +6,7 @@ import type { Finding } from './findings.mts';
 import { roots, oldRoots, testRoots, oldTests } from './sources.mts';
 import { scriptParser, viewerComments } from './viewer.mts';
 
-const devScripts = ['tools/dev_client.mts', 'tools/setup-offline.mts', 'tools/fixture-warmup.mts', 'tools/stop-worktree.mts', 'tools/stop-worktree.py'];
+const devScripts = ['tools/dev_client.mts', 'tools/setup-offline.mts', 'tools/fixture-warmup.mts', 'tools/stop-worktree.mts', 'tools/stop-worktree.sh'];
 const viewer = 'src/clients/viewer';
 const pathspecs = [...roots, ...oldRoots, ...testRoots, ...oldTests, viewer, 'viewer-src', ...devScripts,
   'src/mcp', 'src/clients/agent', 'src/launcher', 'plugin/bin', 'plugin/runtime', ':(exclude,glob)plugin/runtime/*/**'];

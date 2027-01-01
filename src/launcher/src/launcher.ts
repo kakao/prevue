@@ -114,7 +114,9 @@ export class Launcher extends Server {
     const warmup = new Warmup(this, given);
     const { show, target, background, ...args } = given;
     const started = this.background('warmup', warmup.record, warmup.file, args, background, bg.showCall(warmup.file, target, warmup.repo));
-    return started || warmup.run();
+    if (started) return started;
+    if (this.call.background === warmup.record) return warmup.run();
+    return bg.foreground(warmup.record, 'warmup', warmup.file, () => warmup.run());
   }
 
   private async drawn(port: string, given: Data, timeout: number, log = '', more: Data = {}): Promise<Result | null> {

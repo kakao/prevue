@@ -7,7 +7,7 @@ import prevue.domain.model.Verbatim
 import prevue.domain.model.phrase
 import prevue.inbound.http.controller.http.mapper.relTo
 import prevue.inbound.http.controller.http.mapper.toJson
-import prevue.domain.model.PreviewIndex
+import prevue.application.service.PreviewCatalog.Listing
 
 internal fun BrowserState.toJson(): Map<String, Any?> = mapOf(
     "version" to version,
@@ -62,15 +62,19 @@ internal fun UiEvent.toJson(): Map<String, Any?> = when (this) {
     UiEvent.ProjectFiles -> mapOf("kind" to "projectFiles")
 }
 
-internal fun previewFilesJson(index: PreviewIndex?, repoRoot: String, kept: (SourceId) -> Map<String, Any?>? = { null }): Map<String, Any?> = mapOf(
-    "ready" to (index != null),
-    "files" to index?.files.orEmpty().map { f ->
-        mapOf("path" to f.file.id.location, "rel" to f.file.relTo(repoRoot), "module" to f.file.module, "mtime" to f.mtimeMs, "functions" to f.functions,
-            "previews" to f.functions.map { fn -> mapOf("fn" to fn, "calls" to f.calls[fn].orEmpty()) }, "shots" to kept(f.file.id))
-    },
-    "composables" to index?.let { it.composables + it.innerComposables }.orEmpty()
-        .flatMap { (name, defs) -> defs.map { mapOf("name" to name) + it.toJson(repoRoot) } },
-)
+internal fun previewFilesJson(listing: Listing, repoRoot: String, kept: (SourceId) -> Map<String, Any?>? = { null }): Map<String, Any?> {
+    val index = (listing as? Listing.Ready)?.index
+    return buildMap {
+        if (listing == Listing.Failed) put("failure", "index")
+        put("ready", index != null)
+        put("files", index?.files.orEmpty().map { f ->
+            mapOf("path" to f.file.id.location, "rel" to f.file.relTo(repoRoot), "module" to f.file.module, "mtime" to f.mtimeMs, "functions" to f.functions,
+                "previews" to f.functions.map { fn -> mapOf("fn" to fn, "calls" to f.calls[fn].orEmpty()) }, "shots" to kept(f.file.id))
+        })
+        put("composables", index?.let { it.composables + it.innerComposables }.orEmpty()
+            .flatMap { (name, defs) -> defs.map { mapOf("name" to name) + it.toJson(repoRoot) } })
+    }
+}
 
 internal fun BrowserPresenter.OpenResult.toJson(): Map<String, Any?> = when (this) {
     BrowserPresenter.OpenResult.Opened -> mapOf("ok" to true)

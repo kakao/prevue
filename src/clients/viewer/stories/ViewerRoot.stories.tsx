@@ -32,7 +32,7 @@ const pearlState: ViewerState = {
 };
 
 function Example({ board = false }: { board?: boolean }) {
-  const [source] = useState(() => createPreviewFiles<(typeof pearlFiles)[number]>(async () => ({ ready: true, files: pearlFiles })));
+  const [source] = useState(() => createPreviewFiles<(typeof pearlFiles)[number]>(async () => ({ status: 'ready', files: pearlFiles })));
   const [quickOpen] = useState(() => createQuickOpen({
     source,
     openPreview: (_, steps) => steps.revealing(),

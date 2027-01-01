@@ -4,6 +4,8 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.TurbineContext
 import app.cash.turbine.turbineScope
 import prevue.server.fake.testFile
+import prevue.application.port.PreviewRepository
+import prevue.outbound.source.SourcePreviewRepository
 import prevue.server.fake.observedSource
 import prevue.outbound.bindings.SystemClocks
 import prevue.domain.model.Verbatim
@@ -60,6 +62,18 @@ class BrowserEndpointTest {
             assertEquals(200, request(method, "/preview-files.json", if (method == "POST") emptyMap() else null).first, method)
             assertEquals(200 to mapOf("name" to null, "icon" to false, "prevue" to null, "reveal" to false),
                 request(method, "/app.json", if (method == "POST") emptyMap() else null), method)
+        }
+    }
+
+    @Test fun `첫 색인 실패는 목록을 다시 받아도 진행 중이나 정상 빈 목록과 구별된다`() {
+        Fixture(previews = 1).use { own ->
+            val broken = object : PreviewRepository by SourcePreviewRepository(own.spec.classPath) {
+                override fun outline(text: String, functions: Collection<String>) = error("index failed")
+            }
+            val (port, graph) = own.served { own.graph(hooks = it, previews = broken) }
+            assertThrows<IllegalStateException> { runBlocking { graph.watchers.indexPreviewFiles() } }
+            val failed = Json.parse(File("src/test/contract/preview-files.failed.json").readText()) as Map<*, *>
+            repeat(2) { assertEquals(200 to failed["example"], request("GET", "/preview-files.json", null, port)) }
         }
     }
 

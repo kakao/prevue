@@ -6,6 +6,7 @@ import prevue.domain.model.Pointed
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +28,7 @@ import prevue.server.fake.realDispatchers
 import prevue.common.PrevueDispatchers
 import prevue.inbound.http.controller.http.Relay
 import prevue.domain.model.DeviceModel
+import prevue.domain.model.ReloadResult
 import prevue.domain.model.ScreenSize
 import prevue.server.fake.awaitState
 import prevue.server.fake.observedSource
@@ -200,6 +202,41 @@ class BrowserPresenterTest {
         assertEquals(listOf("The compile failed, so the image you see is from before this save"), state.stale.map { it.head.text })
         assertTrue(state.boardNote!!.text.startsWith("Compile failed"), state.boardNote?.text)
         assertEquals(listOf("Compile", "Total"), state.timing.map { it.label.text })
+    }
+
+    @Test fun `한 장 보기에서 이전 조작이 늦게 정착해도 컴파일 오류가 남고 고쳐서 다시 그리면 사라진다`() {
+        opened()
+        runBlocking {
+            uc.boards.focus(0, by = "test")
+            val files = listOf(fx.file.path)
+            val release = CompletableDeferred<Unit>()
+            fx.renderer.onLook = { release.await() }
+            uc.engine.shots.test {
+                uc.live.touch("tap", 1, 1, "viewer", settle = false)
+                fx.compiler.ok = false
+                val failed = uc.hotReload.applySave(files, "watch") as ReloadResult.CompileFailed
+                val before = presenter.current()
+                assertNotNull(before.error)
+                assertTrue(before.stale.isNotEmpty())
+
+                release.complete(Unit)
+                assertFalse(awaitItem().claimed)
+                uc.tabs.catchUp("viewer")
+                assertNull(uc.engine.unrecorded)
+                val after = presenter.current()
+                assertEquals(before.error, after.error)
+                assertEquals(before.stale, after.stale)
+                assertSame(failed, uc.workspace.now.lastResult)
+            }
+
+            fx.compiler.ok = true
+            val saved = uc.hotReload.applySave(files, "watch") as ReloadResult.Rendered
+            assertTrue(saved.result.ok)
+            val fixed = presenter.current()
+            assertEquals(BrowserState.Screen.FOCUS, fixed.screen)
+            assertNull(fixed.error)
+            assertTrue(fixed.stale.isEmpty())
+        }
     }
 
     @Test fun `인터랙티브에 들어가면 스트림을 켜고 나오면 끈다`() {
