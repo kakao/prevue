@@ -40,7 +40,10 @@ internal object BrowserStates {
         val focusId = focusIdOf(now)
         val focusScreen = focusId?.let { focusScreen(it, now, side) }
         val empty = screen == BrowserState.Screen.EMPTY || screen == BrowserState.Screen.VACANT
-        val boardScreen = board?.let { BoardScreen(it.file.id.location, it.gen, it.focus, if (it.needsGradleBuild) emptyList() else groups(it.cards, it.focus)) }
+        val boardScreen = board?.let {
+            val visible = if (it.needsGradleBuild) emptyList() else groups(it.cards, it.focus)
+            BoardScreen(it.file.id.location, it.gen, it.focus, visible)
+        }
         val fill = fillOf(screen, boardScreen)
         return BrowserState(
             version = version,

@@ -167,8 +167,8 @@ internal class StaleCallers(
         return Batch(batch, seen.filterKeys { it in keys }, c, left)
     }
 
-    suspend fun missingGradleClass(f: SourceId, previewClasses: Collection<String>): Boolean {
-        val module = sources.source(f).module
+    suspend fun missingGradleClass(source: SourceId, previewClasses: Collection<String>): Boolean {
+        val module = sources.source(source).module
         return previewClasses.any { !compiler.hasGradleClass(module, it) }
     }
 
