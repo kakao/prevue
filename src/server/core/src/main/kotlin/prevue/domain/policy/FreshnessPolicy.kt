@@ -1,7 +1,8 @@
 package prevue.domain.policy
 
 object FreshnessPolicy {
-    inline fun compileOnOpen(mtime: Long, compiled: Long?, builtAt: Long?, classesBuilt: () -> Boolean = { true }): Boolean {
+    inline fun compileOnOpen(mtime: Long, compiled: Long?, builtAt: Long?, matches: Boolean? = null, classesBuilt: () -> Boolean = { true }): Boolean {
+        if (matches != null) return !matches || !classesBuilt()
         if (compiled == mtime) return false
         return (builtAt != null && mtime > builtAt) || !classesBuilt()
     }
@@ -17,6 +18,9 @@ object FreshnessPolicy {
             val text = line.substringAfter(": error:").trim().lowercase()
             paths.any { it == file || it.endsWith("/$file") } && duplicateErrors.any(text::startsWith)
         }
+
+    fun firstError(paths: Collection<String>, messages: String): String? =
+        messages.lineSequence().firstOrNull { ": error:" in it && blamed(paths, it).isNotEmpty() }
 
     fun blamed(paths: Collection<String>, messages: String): Set<String> {
         val at = messages.lineSequence().filter { ": error:" in it }.map { it.substringBefore(':') }.filter { it.isNotBlank() }.toSet()

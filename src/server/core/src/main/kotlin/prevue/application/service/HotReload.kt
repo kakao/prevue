@@ -151,7 +151,11 @@ class HotReload @Inject internal constructor(
         val batch = modules.compileWithNew(ed, files, texts)
         val seen = batch.seen + save.valuesSeen
         if (!batch.result.ok) return compileFailed(p, batch, seen, save)
-        batch.unresolved?.let { modules.recordUnresolved(ed, it, p, save.by, ws.nowMs()) }
+        batch.unresolved?.let { left ->
+            val state = ws.now
+            val at = if (left.read.keys.all(state.seedFiles::contains)) state.openedAtMs else ws.nowMs()
+            modules.recordUnresolved(ed, left, p, save.by, at)
+        }
         modules.releaseHeld(ed, batch.files)
         engine.codeChanged()
         if (vacateIfPreviewLost(ed, files, seen)) return ReloadResult.NothingShown
@@ -163,7 +167,6 @@ class HotReload @Inject internal constructor(
 
     private fun compileFailed(p: PreviewSpec, batch: StaleCallers.Batch, seen: Map<WatchedId, Long>, save: Save): ReloadResult {
         val c = batch.result
-        save.ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(ws.nowInstant(), batch.files.map { it.location }, c.messages, c.hint))
         val ms = ws.monotonic.elapsedMs(save.t)
         val failed = ReloadResult.CompileFailed(p, c, ws.now.stale, ms, save.by, save.timing, linesOf(batch.files, save), batch.read)
         live.failed(save.ed, failed, recordLast = true)
@@ -189,8 +192,7 @@ class HotReload @Inject internal constructor(
             live.compiling(ed, modules.sourcesOf(files), by)
             val batch = modules.compileWithNew(ed, files)
             if (!batch.result.ok) {
-                val why = StaleReasons.compileFailed(ws.nowInstant(), batch.files.map { it.location }, batch.result.messages, batch.result.hint)
-                ed.update { it.copy(stale = it.stale + (StaleReasons.COMPILE to why), lastCompileFailure = null) }
+                ed.update { it.copy(lastCompileFailure = null) }
                 ed.markCompiled(batch.seen + valuesSeen)
                 return ReloadResult.NothingShown
             }

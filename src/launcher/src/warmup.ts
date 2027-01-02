@@ -11,7 +11,7 @@ import { buildFingerprint, jdkError } from './java.ts';
 import type { Launcher } from './launcher.ts';
 import { localTime, withAsk } from './plan.ts';
 import {
-  dumpHosts, dumpPath, locateModule, moduleDir, pick, pickProvider, remember, resourceApks, resourceVariant, settingsModules,
+  dumpHosts, dumpPath, dumpSchema, locateModule, moduleDir, pick, pickProvider, remember, resourceApks, resourceVariant, settingsModules,
   stampBuildFiles, variantsObserved,
 } from './project.ts';
 import { hosts, own, restartStale } from './seats.ts';
@@ -27,7 +27,7 @@ function dumpError(path: string, module: string, variant: string) {
   const stat = lstatSync(path, { throwIfNoEntry: false });
   if (!stat?.isFile() || !stat.size) return 'The dump is empty — check that ' + module + ' has the android extension';
   const data = objectOf(read(path));
-  if (data.schema !== 3 || data.project !== module || data.variant !== variant || !Array.isArray(data.classPath) ||
+  if (data.schema !== dumpSchema || data.project !== module || data.variant !== variant || !Array.isArray(data.classPath) ||
       !Array.isArray(data.compileClassPath) || !data.compileClassPath.some((path: unknown) => typeof path === 'string' && path.trim())) {
     return 'Invalid classpath dump for ' + module + ' / ' + variant;
   }

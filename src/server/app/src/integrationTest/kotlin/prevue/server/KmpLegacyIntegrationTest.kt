@@ -12,6 +12,7 @@ import prevue.domain.model.PreviewSpec
 import prevue.outbound.bindings.SystemClocks
 import prevue.outbound.dump.ClasspathSpec
 import prevue.outbound.render.RenderEngine
+import prevue.outbound.source.sourceFingerprint
 import prevue.server.fake.realDispatchers
 
 @EnabledIf("prevue.server.KmpLegacyIntegrationTest#available")
@@ -21,6 +22,9 @@ class KmpLegacyIntegrationTest {
         val home = PearlFixture.dumpOf(json)
         val app = PearlFixture.dumpOf(json, "resourcesClasspath")
         assertEquals(KmpLegacyFixture.LIB, home.project)
+        val badge = KmpLegacyFixture.badge
+        val own = home.layout.prepared.single { badge.canonicalPath in it.sources }
+        assertEquals(badge.sourceFingerprint(), own.sources.getValue(badge.canonicalPath))
         val kotlinOut = "kotlin-classes/${home.variant}"
         assertTrue(home.projectClassPath.any { it.endsWith(kotlinOut) }, "${home.variant} 덤프의 자기 클래스 — ${home.projectClassPath}")
         val out = Files.createTempDirectory("prevue-kmp-legacy").toFile()
@@ -40,6 +44,10 @@ class KmpLegacyIntegrationTest {
         val app = PearlFixture.dumpOf(PearlFixture.warmupJson(KmpLegacyFixture.app, variant = "devDebug"))
         val roots = app.kmpSourceRoots[KmpLegacyFixture.LIB].orEmpty().map { File(it).canonicalFile }
         assertTrue(KmpLegacyFixture.paidRoot.canonicalFile in roots, "${KmpLegacyFixture.LIB} 감시 루트 — $roots")
+        val tier = File(KmpLegacyFixture.paidRoot, "com/example/legacy/lib/Tier.kt")
+        val paid = app.layout.prepared.single { tier.canonicalPath in it.sources }
+        assertEquals(tier.sourceFingerprint(), paid.sources.getValue(tier.canonicalPath))
+        assertTrue(paid.sources.keys.none { "/androidFree/" in it })
         val sets = roots.map { it.relativeTo(KmpLegacyFixture.libSrc.canonicalFile).path.substringBefore('/') }
         assertTrue(sets.none { "free" in it.lowercase() }, "앱이 고르지 않은 free 소스 세트를 감시한다 — $sets")
     }

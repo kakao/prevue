@@ -6,17 +6,23 @@ import prevue.application.port.PreviewRepository
 import prevue.outbound.source.SourcePreviewRepository
 import app.cash.turbine.test
 import java.io.File
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import prevue.server.fake.Fixture
+import prevue.server.fake.TestGraph
 import prevue.inbound.http.controller.browser.previewFilesJson
 import prevue.inbound.http.controller.http.mapper.toJson
 import prevue.domain.model.ComposableOrigin
 import prevue.domain.model.Pointed
+import prevue.domain.model.PreviewSpec
 import prevue.domain.model.SourceChange
+import prevue.domain.model.SourceId
 import prevue.domain.model.WorkspaceEvent
 
 class PreviewCatalogTest {
@@ -71,6 +77,84 @@ class PreviewCatalogTest {
         assertEquals(listOf("Cards.kt"), files.map { it.file.name })
         assertEquals(listOf("Card0", "Card1"), files.single().functions)
         assertEquals(":app", files.single().file.module)
+    }
+
+    @Test fun `열면서 컴파일한 새 파일의 멀티프리뷰를 같은 서버에서 함수 이름으로 다시 연다`() = openVariants("VariantPreview")
+
+    @Test fun `다른 파일에 선언한 멀티프리뷰를 쓰고 Preview 글자가 없어도 열면서 확인한 함수가 남는다`() = openVariants("Card")
+
+    private fun openVariants(function: String) = runBlocking {
+        val file = File(fx.srcRoot, "demo/Variants.kt")
+        val source = file.observedSource()
+        val repository = SourcePreviewRepository(fx.spec.classPath)
+        val graph = fx.graph(previews = object : PreviewRepository by repository {
+            override fun inFile(id: SourceId): List<PreviewSpec> {
+                if (id != source.id) return repository.inFile(id)
+                if (fx.compiler.compiled.none { file in it }) return emptyList()
+                return listOf("Day", "Night").mapIndexed { index, name ->
+                    PreviewSpec("demo.VariantsKt.$function", name, emptyMap(), id, index)
+                }
+            }
+        })
+        graph.watchers.indexPreviewFiles()
+        file.writeText("package demo\n@ThemeVariants @Composable fun $function() {}")
+        graph.watchers.applySources(SourceChange(emptyList(), 0, 0, 0, created = listOf(source)), { error(it) }, {})
+        assertFalse(graph.catalog.list()!!.any { it.file.id == source.id })
+        graph.workspace.events.filter { it == WorkspaceEvent.PreviewFilesChanged }.test {
+            graph.tabs.openPreview(file.path, null, emptyMap(), "test")
+            assertEquals(2, graph.workspace.now.board!!.cards.size)
+            graph.tabs.openPreview(function, 1, emptyMap(), "test")
+            assertEquals("Night", graph.workspace.now.board!!.focusCard.spec.previewId)
+            awaitItem()
+            graph.watchers.indexPreviewFiles(SourceChange(listOf(source), 0, 0, 0))
+            assertEquals(listOf(function), graph.catalog.list()!!.single { it.file.id == source.id }.functions)
+            graph.tabs.openPreview(file.path, null, emptyMap(), "test")
+            expectNoEvents()
+            check(file.delete())
+            graph.watchers.indexPreviewFiles(SourceChange(emptyList(), 0, 0, 0, deleted = listOf(source)))
+            awaitItem()
+            assertFalse(graph.catalog.list()!!.any { it.file.id == source.id })
+        }
+    }
+
+    private fun duringFirstRead(file: File, change: () -> SourceChange) = runBlocking {
+        val source = file.observedSource()
+        val repository = SourcePreviewRepository(fx.spec.classPath)
+        lateinit var graph: TestGraph
+        lateinit var update: Job
+        var first = true
+        graph = fx.graph(previews = object : PreviewRepository by repository {
+            override fun inFile(id: SourceId): List<PreviewSpec> {
+                val found = repository.inFile(id)
+                if (id == source.id && first) {
+                    first = false
+                    val event = change()
+                    update = launch(start = CoroutineStart.UNDISPATCHED) { graph.watchers.indexPreviewFiles(event) }
+                }
+                return found
+            }
+        })
+        graph.watchers.indexPreviewFiles()
+        update.join()
+        graph.catalog.list()!!.associate { it.file.name to it.functions }
+    }
+
+    @Test fun `처음 훑는 중에 감시가 추가한 프리뷰를 앞서 읽은 빈 결과가 지우지 않는다`() {
+        val file = File(fx.srcRoot, "demo/New.kt").apply { writeText("package demo\nfun NoPreview() {}") }
+        val listed = duringFirstRead(file) {
+            val created = listOf(fx.previewFile("New", 1), fx.previewFile("More", 1))
+            SourceChange(emptyList(), 0, 0, 0, created = created.map(File::observedSource))
+        }
+        assertEquals(listOf("New0"), listed["New.kt"])
+        assertEquals(listOf("More0"), listed["More.kt"])
+    }
+
+    @Test fun `처음 훑는 중에 삭제한 파일을 앞서 읽은 결과가 되살리지 않는다`() {
+        val listed = duringFirstRead(fx.file) {
+            check(fx.file.delete())
+            SourceChange(emptyList(), 0, 0, 0, deleted = listOf(fx.file.observedSource()))
+        }
+        assertFalse(fx.file.name in listed)
     }
 
     @Test fun `새 파일 · 프리뷰 변화 · 삭제는 알리고 mtime만 바뀐 저장은 조용하다`() {

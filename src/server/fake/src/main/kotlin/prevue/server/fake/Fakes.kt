@@ -61,8 +61,9 @@ class FakePreviewRenderer(val outDir: File) : PreviewRenderer, RendererMeter, Li
         asideEntered.release()
         gate?.let { check(it.await(5, TimeUnit.SECONDS)) { "asideGate가 안 풀렸다" } }
         asideThrows?.let { check(!it(p)) { "옆 태스크 예외 — ${p.previewId}" } }
-        return asideFails?.takeIf { asideFailsIf(p) }?.let { output(p).failed(FailureKind.EXCEPTION, it) } ?: output(p)
+        return asideFails?.takeIf { asideFailsIf(p) }?.let { output(p).failed(asideFailureKind, it) } ?: output(p)
     }
+    @Volatile var asideFailureKind = FailureKind.EXCEPTION
     @Volatile var asideFails: String? = null
     @Volatile var asideFailsIf: (PreviewSpec) -> Boolean = { true }
     @Volatile var asideThrows: ((PreviewSpec) -> Boolean)? = null
@@ -285,8 +286,8 @@ class FakeCompiler(val overlayDir: File) : Compiler {
         return callers.map { it.observedSource().id }
     }
     override suspend fun clearOverlay(module: String) { cleared += module }
-    @Volatile var kept: Map<String, Long> = emptyMap()
-    override suspend fun overlaid(file: SourceId) = kept[file.location]
+    @Volatile var kept: Map<String, String> = emptyMap()
+    override fun matchesSource(file: SourceId) = kept[file.location]?.let { it == File(file.location).takeIf(File::isFile)?.readText() }
     @Volatile var built: Map<String, Long> = emptyMap()
     override suspend fun builtAt(module: String) = built[module]
     @Volatile var unbuilt: Set<String> = emptySet()

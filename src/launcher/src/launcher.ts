@@ -5,9 +5,9 @@ import { dirname, join } from 'node:path';
 import * as bg from './background.ts';
 import { call, type Data, fail, NO_FREE_SEAT, objectOf, read, repoKey, repoRoot, type Result, ResultError, workerArgv } from './common.ts';
 import * as prep from './prepare.ts';
+import { dumpSchema, locateModule, outputsChanged } from './project.ts';
 import { terminateGroup } from './process.ts';
 import { requiredDumpIssue, withAsk } from './plan.ts';
-import { locateModule } from './project.ts';
 import { blockedAt } from './runtime.ts';
 import { hosts, keyOfStatus, serverStatus, startPaths, targetOf } from './seats.ts';
 import { reason, Server } from './server.ts';
@@ -148,7 +148,12 @@ export class Launcher extends Server {
     if (this.checkout && read(join(this.root, 'VERSION')) !== read(join(this.dist, 'VERSION'))) {
       copyFileSync(join(this.root, 'VERSION'), join(this.dist, 'VERSION'));
     }
-    const { project: module = '', variant = '' } = objectOf(read(given.classpath));
+    const dump = objectOf(read(given.classpath));
+    const resources = given.resourcesFrom && objectOf(read(given.resourcesFrom));
+    if ([dump, resources].some(record => record?.schema != null && record.schema !== dumpSchema)) {
+      return [{ ok: false, missing: ['dump'], error: 'Old classpath dump. Run warmup again to record Kotlin source fingerprints.' }, 3];
+    }
+    const { project: module = '', variant = '' } = dump;
     const state = await this.seats.status(port, 2, true);
     const [current] = serverStatus(state);
     const disabled = !!given.noOpen || process.env.NO_OPEN === '1' || !!this.call.preparation;
@@ -158,6 +163,9 @@ export class Launcher extends Server {
         fail(`That seat (${port}) has another app's server drawing ${current} — call show with the absolute file path as target`, 3);
       }
     } else {
+      if (outputsChanged(dump) || (resources && outputsChanged(resources))) {
+        return [{ ok: false, missing: ['dump'], error: 'Kotlin outputs changed. Run warmup again to confirm the build inputs.' }, 3];
+      }
       this.requireRuntime();
       const file = given.file || (given.show?.startsWith('/') ? given.show.split('#')[0] : '');
       const repo = file && repoRoot(file);

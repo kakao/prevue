@@ -76,7 +76,7 @@ it('does not start during a pending warmup or use the result for a different fil
   expect(doctor).toHaveBeenCalledTimes(2);
   rmSync(record);
   doctor.mockResolvedValue([{ missing: ['dump', 'server'] }, 1]);
-  put(classpath, '{"schema":3}');
+  put(classpath, '{"schema":4}');
   const done = { outcome: 'Done', command: 'warmup', file, background: true, start: { classpath } };
   put(runs, JSON.stringify({ ...done, file: 'different' }));
   expect(await launcher.startFor(request)).toMatchObject([{}, 3, null]);
@@ -381,7 +381,7 @@ it('checks both running dumps and ignores an unused module dump', async () => {
   const state = { overlay: join(local.projects, key, 'overlay'), module: ':lib', modules: [':lib', ':app'] };
   vi.mocked(local.seats.status).mockResolvedValue(JSON.stringify(state));
   const jar = join(home, 'dependency.jar');
-  put(join(local.projects, key, 'app-debug.json'), JSON.stringify({ schema: 3, classPath: [join(home, 'unused.jar')] }));
+  put(join(local.projects, key, 'app-debug.json'), JSON.stringify({ schema: 4, classPath: [join(home, 'unused.jar')] }));
   put(primary, JSON.stringify({ project: ':lib', variant: 'demoDebug' }));
   put(provider, JSON.stringify({ project: ':provider', compileClassPath: [jar] }));
   const inspect = async () => (await local.doctor(file))[0];
@@ -411,13 +411,28 @@ it.each(['classpath', 'resourcesFrom'])('rechecks %s after warmup before startin
   put(settings);
   const args = { classpath: join(home, 'lib.json'), resourcesFrom: join(home, 'app.json'), show: file };
   for (const [slot, name] of [['classpath', ':lib'], ['resourcesFrom', ':app']] as const) {
-    put(args[slot], JSON.stringify({ schema: 3, project: name, variant: 'debug', includedBuildFiles: [settings] }));
+    put(args[slot], JSON.stringify({ schema: 4, project: name, variant: 'debug', includedBuildFiles: [settings] }));
     stampBuildFiles(args[slot], project, slot === key ? 0 : Infinity);
   }
   expect(await local.run('start', args, '24001')).toMatchObject([{
     missing: ['dump'], dumpOutdated: args[key as keyof typeof args], why: expect.stringContaining('components/settings.gradle.kts'),
     nextCall: { tool: 'warmup', arguments: { file, module: ':lib', variant: 'debug', resourcesFrom: ':app' } },
   }, 1]);
+  expect(local.begin).not.toHaveBeenCalled();
+});
+
+it('requires warmup for old module and app dumps even when starting by path', async () => {
+  const local = installation();
+  fill(local);
+  const classpath = join(home, 'dump.json');
+  const resourcesFrom = join(home, 'app.json');
+  put(classpath, '{"schema":3}');
+  expect(await local.run('start', { classpath }, '24001')).toMatchObject([{ missing: ['dump'] }, 3]);
+  put(classpath, '{"schema":4}');
+  put(resourcesFrom, '{"schema":3}');
+  expect(await local.run('start', { classpath, resourcesFrom }, '24001')).toMatchObject([{ missing: ['dump'] }, 3]);
+  put(resourcesFrom, JSON.stringify({ schema: 4, sourceFingerprints: { jar: { marker: file, stamp: '1' } } }));
+  expect(await local.run('start', { classpath, resourcesFrom }, '24001')).toMatchObject([{ missing: ['dump'], error: expect.stringContaining('outputs changed') }, 3]);
   expect(local.begin).not.toHaveBeenCalled();
 });
 
@@ -467,7 +482,7 @@ it('bakes a source checkout before downloading and serves its latest version on 
   expect(read(join(local.dist, 'baked')).trim()).toBe('--offline');
   vi.spyOn(local.seats, 'checkedRequest').mockResolvedValueOnce(['', '000', 7]).mockResolvedValueOnce(['{}', '200', 0]);
   const classpath = join(home, 'dump.json');
-  put(classpath, '{"schema":3}');
+  put(classpath, '{"schema":4}');
   expect(await local.run('start', { classpath }, '24001')).toEqual(['{}', 0]);
   expect(read(join(local.dist, 'VERSION'))).toBe('2');
 });
@@ -476,9 +491,9 @@ it.each([undefined, 'example.CardPreview'])('draws %s exactly once on startup wi
   const local = installation();
   fill(local);
   const classpath = join(home, 'library.json');
-  put(classpath, JSON.stringify({ schema: 3, project: ':app', variant: 'debug' }));
+  put(classpath, JSON.stringify({ schema: 4, project: ':app', variant: 'debug' }));
   const resourcesClasspath = join(home, 'app.json');
-  put(resourcesClasspath, '{"schema":3}');
+  put(resourcesClasspath, '{"schema":4}');
   const doctor = vi.spyOn(local, 'doctor').mockResolvedValue([{
     missing: ['server'], classpath, resourcesFrom: ':app', resourcesClasspath,
   }, 1]);
