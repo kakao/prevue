@@ -32,6 +32,7 @@ fun <V> sharedMap(key: String): java.util.concurrent.ConcurrentHashMap<String, V
     extra.get(key)
 } as java.util.concurrent.ConcurrentHashMap<String, V>
 val kmpRootsByDir = sharedMap<java.util.function.BiFunction<String, java.util.function.Predicate<String>?, List<String>?>>("prevue.kmpRootsByDir")
+val includedFilesByDir = sharedMap<List<String>>("prevue.includedFilesByDir")
 // 해석 결과의 프로젝트 컴포넌트를 모듈 디렉터리로 잇는다. 키는 빌드 트리 경로라 included build 의 같은 경로와 섞이지 않는다.
 val kmpDirByTreePath = sharedMap<String>("prevue.kmpDirByTreePath")
 
@@ -356,6 +357,11 @@ gradle.afterProject {
     p.extensions.findByName("kotlin")?.let { ext ->
         val m = KotlinModule(ext, p.layout.buildDirectory, buildTreePath(p) ?: p.path.takeIf { p.gradle.parent == null })
         kotlinModules[p.path] = m
+        if (p.gradle.parent != null) {
+            includedFilesByDir[p.projectDir.absolutePath] = listOf(
+                p.rootDir.resolve("settings.gradle.kts"), p.rootDir.resolve("settings.gradle"), p.buildFile,
+            ).map { it.absolutePath }
+        }
         kmpRootsByDir[p.projectDir.absolutePath] = java.util.function.BiFunction { v, picked -> kmpAndroidRoots(m, v, picked) }
         targets.map { it.variant }.distinct().forEach { registerKmpCompileClasspath(p, it) }
         m.treePath?.let { kmpDirByTreePath[it] = p.projectDir.absolutePath }
@@ -502,10 +508,13 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
                 val groups = variants[name]?.orNull as? Iterable<*> ?: return@mapNotNull null
                 key to groups.flatMap { group -> (group as Iterable<*>).map { (it as Directory).asFile.absolutePath } }.distinct()
             }.toMap()
+            val includedBuildFiles = sortedSetOf<String>()
             val kmpSourceRoots = kmpRootsByDir.mapNotNull { (at, roots) ->
                 val dir = norm(at)
                 val key = moduleKey(dir) ?: return@mapNotNull null
-                roots.apply(variant, pickedByDir[dir])?.let { key to it }
+                val sources = roots.apply(variant, pickedByDir[dir]) ?: return@mapNotNull null
+                includedBuildFiles.addAll(includedFilesByDir[at].orEmpty())
+                key to sources
             }.toMap()
             // 리소스 디렉터리만 아직 경로로 훑는다. 클래스와 R 은 위에서 태스크에게 물었다.
             fun intermediate(name: String): List<File> =
@@ -630,6 +639,7 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
                   "variantsKnown": ${arr(variantsKnown)},
                   "moduleResourceRoots": ${obj(moduleResourceRoots)},
                   "kmpSourceRoots": ${obj(kmpSourceRoots)},
+                  "includedBuildFiles": ${arr(includedBuildFiles)},
                   "moduleCompileClassPaths": ${obj(kmpModuleCompileClassPaths)},
                   "defaultHint": { "buildType": "${esc(defaultBuildType)}", "flavors": ${arr(defaultFlavors)} }
                 }

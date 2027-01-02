@@ -140,7 +140,8 @@ export class Runtime {
     }
     const last = runs.map(path => bg.lastRun(path, file)).filter((row): row is Data => !!row);
     return plan.doctor(out, code, alive, port && (alive || blocked) ? this.viewer(port) : '', file, module, blocked,
-      NETWORK_BLOCKED, process.env, modules, restartStale(raw, file), ...this.runtimeMissing(), bg.preparing(records), last);
+      NETWORK_BLOCKED, process.env, modules, restartStale(raw, file), ...this.runtimeMissing(), bg.preparing(records), last,
+      alive ? this.seats.activeDumps(port, key) : []);
   }
 
   doctorCommand(given: Data) {

@@ -155,14 +155,19 @@ export function resourceVariant(repo: string, module: string, want: string, layo
   return pickFresh(moduleDir(repo, module, layout), names).variant || pick(names)[0] || want;
 }
 
+export function moduleDump(folder: string, module: string, variant: string) {
+  return join(folder, modulePath(module).replaceAll('/', '_') + '-' + variant + '.json');
+}
+
 export function dumpPath(projects: string, repo: string, module: string, variant: string) {
-  return join(projects, repoKey(repo), modulePath(module).replaceAll('/', '_') + '-' + variant + '.json');
+  return moduleDump(join(projects, repoKey(repo)), module, variant);
 }
 
 function buildFiles(repo: string, data: Data) {
   const module = data.project || '';
   const mod = modulePath(module) ? relative(repo, moduleDir(repo, module, data.moduleDirs)) : '';
-  return [...(mod ? [mod + '/build.gradle.kts', mod + '/build.gradle'] : []), ...rootBuildFiles];
+  const included = (data.includedBuildFiles || []).map((path: string) => relative(data.repoRoot || repo, path));
+  return [...(mod ? [mod + '/build.gradle.kts', mod + '/build.gradle'] : []), ...rootBuildFiles, ...included];
 }
 
 function digest(path: string) {
@@ -204,6 +209,16 @@ function moduleOutputs(data: Data, module: string): string[] {
   return (data.projectClassPath || []).filter((entry: string) => at ? entry.startsWith(at + '/build/') : entry.includes(marker));
 }
 
+export function jarProblem(data: Data) {
+  const entries = new Set([data.classPath, data.compileClassPath, ...Object.values(data.moduleCompileClassPaths ?? {})].flat());
+  for (const path of entries) {
+    if (typeof path === 'string' && path.endsWith('.jar') && !statSync(path, { throwIfNoEntry: false })?.isFile()) {
+      return 'missing JAR: ' + path;
+    }
+  }
+  return '';
+}
+
 export const dumpSchema = 4;
 
 export function outputsChanged(dump: Data): boolean {
@@ -220,6 +235,12 @@ export function dumpWhy(path: string) {
   const own = moduleOutputs(data, data.project || '');
   const outputs = own.length ? own : data.projectClassPath || [];
   if (outputs.length && !outputs.some(existsSync)) return 'the outputs it points to are gone — if you cleaned, run setup again';
+  const problem = jarProblem(data);
+  if (problem) return problem;
+  if (!data.includedBuildFiles && Object.keys(data.kmpSourceRoots ?? {}).some(key => !data.moduleDirs?.[key])) {
+    return 'missing included build file fingerprints — take it again';
+  }
+  if (data.includedBuildFiles?.length && (!data.buildFiles || !data.repo)) return 'missing build file fingerprints — take it again';
   if (outputsChanged(data)) return 'Kotlin outputs changed after warmup — take the dump again';
   const changed = changedFiles(path, data);
   return changed.length ? 'build files changed after the dump (' + changed.join(', ') + ') — take it again' : '';

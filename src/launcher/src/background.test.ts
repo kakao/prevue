@@ -64,7 +64,7 @@ it('keeps live and newly claimed records while dropping stale incomplete records
 it('starts only one worker and passes the exact successful dump pair to the same file', async () => {
   const classpath = join(home, 'lib debug.json');
   const resourcesFrom = join(home, 'app.json');
-  for (const path of [classpath, resourcesFrom]) writeFileSync(path, '{}');
+  for (const path of [classpath, resourcesFrom]) writeFileSync(path, '{"schema":4}');
   const nextCall = { tool: 'start', arguments: { classpath, resourcesFrom, noOpen: true } };
   const work = 'process.stdout.write(' + JSON.stringify(JSON.stringify({ nextCall })) + ')';
   vi.stubEnv('PREVUE_BACKGROUND_LIMIT', 'wrong');
@@ -75,9 +75,11 @@ it('starts only one worker and passes the exact successful dump pair to the same
   expect(lastRun(runs, file)).toBeNull();
   expect(handoff(runs, file)).toEqual({ classpath, resourcesFrom });
   expect(handoff(runs, '/other')).toBeNull();
+  writeFileSync(resourcesFrom, JSON.stringify({ schema: 4, classPath: [join(home, 'gone.jar')] }));
+  expect(handoff(runs, file)).toBeNull();
   rmSync(resourcesFrom);
   expect(handoff(runs, file)).toBeNull();
-  writeFileSync(resourcesFrom, '{}');
+  writeFileSync(resourcesFrom, '{"schema":4}');
   utimesSync(runs, 1, 1);
   expect(handoff(runs, file)).toBeNull();
 }, 10_000);

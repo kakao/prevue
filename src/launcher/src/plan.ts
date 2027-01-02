@@ -1,15 +1,43 @@
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { call, type Data, objectOf, read, repoKey, say } from './common.ts';
 import {
-  dumpHosts, dumpPath, dumpWhy, files, moduleDir, pick, pickFresh, pickProvider, resourceApks, resourceVariant,
+  dumpHosts, dumpPath, dumpWhy, files, jarProblem, moduleDir, moduleDump, pick, pickFresh, pickProvider, resourceApks, resourceVariant,
   settingsModules, variantsObserved,
 } from './project.ts';
 
 export function localTime(ms: number) {
   const date = new Date(ms);
   return new Date(ms - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
+}
+
+function dependencyIssue(primary: string, variant: string, module: string) {
+  if (!module || !variant) return;
+  const path = moduleDump(dirname(primary), module, variant);
+  if (!existsSync(path)) return;
+  const why = jarProblem(objectOf(read(path)));
+  if (why) return { dumpOutdated: path, why };
+}
+
+export function requiredDumpIssue(paths: string[], module: string, file: string, running: boolean) {
+  if (!paths.length) return;
+  const dumps = paths.map(path => objectOf(read(path)));
+  const [home, app] = dumps;
+  const { project, variant } = home;
+  const repo = home.repo || home.repoRoot;
+  for (const [index, data] of dumps.entries()) {
+    const why = running ? jarProblem(data) : dumpWhy(paths[index]);
+    if (why) return {
+      dumpOutdated: paths[index], why,
+      nextCall: call('warmup', { file, project: repo, module: project, variant, resourcesFrom: app?.project }),
+    };
+  }
+  if (module === project || module === app?.project) return;
+  const issue = dependencyIssue(paths[0], variant, module);
+  if (issue) return {
+    ...issue, nextCall: call('warmup', { file, project: repo, module, variant, resourcesFrom: app?.project || project }),
+  };
 }
 
 export function plan(repo: string, module: string, file: string, toolchain: boolean,
@@ -65,15 +93,26 @@ export function plan(repo: string, module: string, file: string, toolchain: bool
   if (chosen && rows.length && !out.moduleHasResourceApk) {
     const [app, reason, left] = pickProvider(rows, module, folder);
     if (app) {
-      const appDump = dumpPath(projects, repo, app, resourceVariant(repo, app, chosen));
-      const usable = !dumpWhy(appDump);
+      const appVariant = resourceVariant(repo, app, chosen);
+      const appDump = dumpPath(projects, repo, app, appVariant);
+      const appWhy = dumpWhy(appDump);
+      const usable = !appWhy;
       if (!out.classpath && usable && dumpHosts(appDump, repo, module)) {
+        const issue = dependencyIssue(appDump, appVariant, module);
+        if (issue) return [{
+          ...out, ...issue, need: 'setup', resourcesFrom: app, resourcesClasspath: appDump,
+          nextCall: call('warmup', { file, project: repo, module, variant: appVariant, resourcesFrom: app }),
+        }, 1];
         Object.assign(out, { classpath: appDump, host: app, hostChosenBy: reason });
         delete out.variantChanged;
         delete out.dumpOutdated;
         why = '';
       } else {
         provider = app;
+        if (!why && appWhy && existsSync(appDump)) {
+          why = appWhy;
+          out.dumpOutdated = appDump;
+        }
         Object.assign(out, { resourcesFrom: app, resourcesFromBy: reason, resourcesClasspath: usable ? appDump : null });
       }
     } else {
@@ -174,7 +213,8 @@ export function withAsk(out: Data, missing: string[] = [], home = '') {
       parts.push(say(missing.includes('dump') ? 'toolchain-dump' : 'toolchain'));
     } else if (missing.includes('dump')) {
       const changed = out.variantChanged || out.dumpOutdated || out.serverStale?.length;
-      parts.push(say(out.serverStale?.includes('resources') ? 'dump-resources' : changed ? 'dump-changed' : 'dump'));
+      const resources = !out.dumpOutdated && out.serverStale?.includes('resources');
+      parts.push(say(resources ? 'dump-resources' : changed ? 'dump-changed' : 'dump'));
     }
     if (parts.length) {
       if (options.length) out.options = options;
@@ -201,12 +241,14 @@ function codexSandbox(env: NodeJS.ProcessEnv) {
 
 export function doctor(input: Data, rc: number, alive: boolean, viewer: string, file: string, dmod: string,
   blocked: boolean, blockedMsg: string, env: NodeJS.ProcessEnv, modules: string[] = [], stale: string[] = [],
-  noJdk = '', jdkVer = '', noSdk = '', jdkFrom = '', preparing: Data[] = [], lastRuns: Data[] = []): [Data, number] {
+  noJdk = '', jdkVer = '', noSdk = '', jdkFrom = '', preparing: Data[] = [], lastRuns: Data[] = [],
+  activeDumps: string[] = []): [Data, number] {
   const out = { ...input };
   const hosted = alive && out.module && (modules.length ? modules : [dmod]).includes(out.module);
   if (hosted) {
     rc = 0;
     for (const key of ['need', 'choose', 'hint', 'why', 'dumpOutdated', 'variantChanged']) delete out[key];
+    Object.assign(out, requiredDumpIssue(activeDumps, out.module, file, true));
   } else if (alive && dmod && out.module && dmod !== out.module) alive = false;
   let missing: string[] = [];
   const sandbox = codexSandbox(env);
@@ -221,7 +263,7 @@ export function doctor(input: Data, rc: number, alive: boolean, viewer: string, 
   }
   const runtime = missing.includes('jdk') || missing.includes('sdk');
   if (out.toolchain === false) missing.push('toolchain');
-  if (!hosted && !('error' in out) && (rc === 2 || !out.classpath || (out.resourcesFrom && !out.resourcesClasspath))) {
+  if (hosted ? out.dumpOutdated : !('error' in out) && (rc === 2 || !out.classpath || (out.resourcesFrom && !out.resourcesClasspath))) {
     missing.push('dump');
   }
   if (!alive || blocked) stale = [];

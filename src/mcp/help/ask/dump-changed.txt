@@ -1,1 +1,1 @@
-The build settings used on this branch have changed, so they need to be read again once. It's already built, so it'll be quick, and no project files are changed.
+The saved build information is out of date. Gradle needs to refresh it and restore any missing dependencies. No project files are changed.

@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { selected, session, write } from './auth.ts';
-import { read, repoKey } from './common.ts';
+import { read, repoKey, say } from './common.ts';
+import { stampBuildFiles } from './project.ts';
 import { Launcher } from './launcher.ts';
 import { archiveLog, cacheArgs, copyJars } from './process.ts';
 import { reason, serverFlags } from './server.ts';
@@ -75,7 +76,7 @@ it('does not start during a pending warmup or use the result for a different fil
   expect(doctor).toHaveBeenCalledTimes(2);
   rmSync(record);
   doctor.mockResolvedValue([{ missing: ['dump', 'server'] }, 1]);
-  put(classpath, '{}');
+  put(classpath, '{"schema":4}');
   const done = { outcome: 'Done', command: 'warmup', file, background: true, start: { classpath } };
   put(runs, JSON.stringify({ ...done, file: 'different' }));
   expect(await launcher.startFor(request)).toMatchObject([{}, 3, null]);
@@ -365,6 +366,61 @@ function fill(local: Installation) {
   for (const name of ['compiler', 'layoutlib', 'lib-a']) mkdirSync(join(local.dist, name), { recursive: true });
 }
 
+it('checks both running dumps and ignores an unused module dump', async () => {
+  const local = installation();
+  fill(local);
+  const key = repoKey(project);
+  const directory = local.seats.directory;
+  const port = '24001';
+  const primary = join(home, 'lib.json'), provider = join(home, 'provider.json');
+  const folder = session(directory, port, JSON.stringify([local.seats.root, primary, provider, key]));
+  write(join(directory, 'auth', port), folder.split('/').at(-1)!);
+  expect(local.seats.activeDumps(port, key)).toEqual([primary, provider]);
+  expect(local.seats.activeDumps(port, 'other')).toEqual([]);
+  vi.spyOn(local.seats, 'choose').mockResolvedValue(port);
+  const state = { overlay: join(local.projects, key, 'overlay'), module: ':lib', modules: [':lib', ':app'] };
+  vi.mocked(local.seats.status).mockResolvedValue(JSON.stringify(state));
+  const jar = join(home, 'dependency.jar');
+  put(join(local.projects, key, 'app-debug.json'), JSON.stringify({ schema: 4, classPath: [join(home, 'unused.jar')] }));
+  put(primary, JSON.stringify({ project: ':lib', variant: 'demoDebug' }));
+  put(provider, JSON.stringify({ project: ':provider', compileClassPath: [jar] }));
+  const inspect = async () => (await local.doctor(file))[0];
+  expect(await inspect()).toMatchObject({
+    missing: ['dump'], dumpOutdated: provider, why: expect.stringContaining(jar), ask: expect.any(String),
+    nextCall: { tool: 'warmup', arguments: { file, module: ':lib', variant: 'demoDebug', resourcesFrom: ':provider' } },
+  });
+  put(jar);
+  expect(await inspect()).toMatchObject({ missing: [], nextCall: { tool: 'show' } });
+  const dependency = join(home, 'app-demoDebug.json');
+  put(dependency, JSON.stringify({ compileClassPath: [join(home, 'missing.jar')] }));
+  expect(await inspect()).toMatchObject({
+    missing: ['dump'], dumpOutdated: dependency,
+    nextCall: { tool: 'warmup', arguments: { file, module: ':app', variant: 'demoDebug', resourcesFrom: ':provider' } },
+  });
+  rmSync(dependency);
+  put(primary, JSON.stringify({ project: ':lib', classPath: [jar] }));
+  rmSync(jar);
+  vi.mocked(local.seats.status).mockResolvedValue(JSON.stringify({ ...state, stale: { resources: {} } }));
+  expect(await inspect()).toMatchObject({ missing: ['dump'], dumpOutdated: primary, ask: say('dump-changed') + ' ' + say('proceed') });
+});
+
+it.each(['classpath', 'resourcesFrom'])('rechecks %s after warmup before starting a server', async key => {
+  const local = installation();
+  fill(local);
+  const settings = join(project, 'components/settings.gradle.kts');
+  put(settings);
+  const args = { classpath: join(home, 'lib.json'), resourcesFrom: join(home, 'app.json'), show: file };
+  for (const [slot, name] of [['classpath', ':lib'], ['resourcesFrom', ':app']] as const) {
+    put(args[slot], JSON.stringify({ schema: 4, project: name, variant: 'debug', includedBuildFiles: [settings] }));
+    stampBuildFiles(args[slot], project, slot === key ? 0 : Infinity);
+  }
+  expect(await local.run('start', args, '24001')).toMatchObject([{
+    missing: ['dump'], dumpOutdated: args[key as keyof typeof args], why: expect.stringContaining('components/settings.gradle.kts'),
+    nextCall: { tool: 'warmup', arguments: { file, module: ':lib', variant: 'debug', resourcesFrom: ':app' } },
+  }, 1]);
+  expect(local.begin).not.toHaveBeenCalled();
+});
+
 it('requires warmup for old module and app dumps even when starting by path', async () => {
   const local = installation();
   fill(local);
@@ -425,7 +481,9 @@ it('bakes a source checkout before downloading and serves its latest version on 
   expect(await local.run('setup', { offline: true }, '')).toMatchObject([{ ok: true }, 0]);
   expect(read(join(local.dist, 'baked')).trim()).toBe('--offline');
   vi.spyOn(local.seats, 'checkedRequest').mockResolvedValueOnce(['', '000', 7]).mockResolvedValueOnce(['{}', '200', 0]);
-  expect(await local.run('start', { classpath: file }, '24001')).toEqual(['{}', 0]);
+  const classpath = join(home, 'dump.json');
+  put(classpath, '{"schema":4}');
+  expect(await local.run('start', { classpath }, '24001')).toEqual(['{}', 0]);
   expect(read(join(local.dist, 'VERSION'))).toBe('2');
 });
 
@@ -433,8 +491,9 @@ it.each([undefined, 'example.CardPreview'])('draws %s exactly once on startup wi
   const local = installation();
   fill(local);
   const classpath = join(home, 'library.json');
-  put(classpath, JSON.stringify({ project: ':app', variant: 'debug' }));
+  put(classpath, JSON.stringify({ schema: 4, project: ':app', variant: 'debug' }));
   const resourcesClasspath = join(home, 'app.json');
+  put(resourcesClasspath, '{"schema":4}');
   const doctor = vi.spyOn(local, 'doctor').mockResolvedValue([{
     missing: ['server'], classpath, resourcesFrom: ':app', resourcesClasspath,
   }, 1]);

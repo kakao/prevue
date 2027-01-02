@@ -5,8 +5,9 @@ import { dirname, join } from 'node:path';
 import * as bg from './background.ts';
 import { call, type Data, fail, NO_FREE_SEAT, objectOf, read, repoKey, repoRoot, type Result, ResultError, workerArgv } from './common.ts';
 import * as prep from './prepare.ts';
-import { dumpSchema, outputsChanged } from './project.ts';
+import { dumpSchema, locateModule, outputsChanged } from './project.ts';
 import { terminateGroup } from './process.ts';
+import { requiredDumpIssue, withAsk } from './plan.ts';
 import { blockedAt } from './runtime.ts';
 import { hosts, keyOfStatus, serverStatus, startPaths, targetOf } from './seats.ts';
 import { reason, Server } from './server.ts';
@@ -166,6 +167,11 @@ export class Launcher extends Server {
         return [{ ok: false, missing: ['dump'], error: 'Kotlin outputs changed. Run warmup again to confirm the build inputs.' }, 3];
       }
       this.requireRuntime();
+      const file = given.file || (given.show?.startsWith('/') ? given.show.split('#')[0] : '');
+      const repo = file && repoRoot(file);
+      const requested = repo ? locateModule(repo, file)[0] : '';
+      const issue = requiredDumpIssue([given.classpath, given.resourcesFrom].filter(Boolean), requested, file, false);
+      if (issue) return [withAsk({ ok: false, missing: ['dump'], error: issue.why, ...issue }, ['dump']), 1];
       if (module && key) {
         const overlay = '/overlay/' + module.replace(/^:+/, '').replaceAll(':', '_') + '"';
         for (const record of await this.seats.repoServers(key)) {

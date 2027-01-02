@@ -273,6 +273,73 @@ it('invalidates unreadable, obsolete and cleaned dumps and checks new, deleted a
   });
 });
 
+it('requires new fingerprints only for dumps covering included KMP modules', () => {
+  const settings = write(join(repo, 'components/settings.gradle.kts'));
+  const build = write(join(repo, 'custom/widget/build.gradle.kts'));
+  const moduleDirs = { ':widgets': join(repo, 'local/widgets') };
+  const local = { moduleDirs, kmpSourceRoots: { ':widgets': [] } };
+  const included = { moduleDirs, kmpSourceRoots: { ':custom:widget': [] } };
+  expect(dumpWhy(saveDump(':library', 'debug', local))).toBe('');
+  const old = saveDump(':app', 'debug', included);
+  stampBuildFiles(old, repo);
+  expect(dumpWhy(old)).toContain('included build');
+  const path = saveDump(':app', 'debug', { ...included, includedBuildFiles: [settings, build] });
+  expect(dumpWhy(path)).toContain('fingerprints');
+  for (const changed of [settings, build]) {
+    stampBuildFiles(path, repo);
+    expect(dumpWhy(path)).toBe('');
+    write(changed, 'updated');
+    utimesSync(changed, 1, 1);
+    expect(dumpWhy(path)).toContain(changed.slice(repo.length + 1));
+  }
+  stampBuildFiles(path, repo);
+  rmSync(settings);
+  expect(dumpWhy(path)).toContain('components/settings.gradle.kts');
+});
+
+it.each(['classPath', 'compileClassPath', 'moduleCompileClassPaths'])('rejects one missing JAR in %s', key => {
+  const jar = write(join(home, '.gradle/cache/first.jar'));
+  const jars = [jar, write(join(home, '.gradle/cache/second.jar'))];
+  const dump = saveDump(':library', 'debug', {
+    projectClassPath: [file], [key]: key === 'moduleCompileClassPaths' ? { ':shared': jars } : jars,
+  });
+  expect(dumpWhy(dump)).toBe('');
+  rmSync(jar);
+  const [input, code] = plan(repo, ':library', file, true, '', projects);
+  const [result] = doctor(input, code, false, '', file, '', false, '', {});
+  expect(result).toMatchObject({
+    missing: ['dump', 'server'], why: expect.stringContaining(jar), dumpOutdated: dump,
+    nextCall: call('warmup', { file, project: repo }), ask: expect.any(String),
+  });
+  write(jar);
+  expect(dumpWhy(dump)).toBe('');
+});
+
+it('checks the dependency dump chosen by the host variant before falling back to the app', () => {
+  apk('app', 'prodDebug');
+  write(join(repo, 'app/build/intermediates/classes/prodDebug/output'));
+  write(join(repo, 'library/build/intermediates/classes/debug/output'));
+  const output = write(join(repo, 'library/build/compiled.jar'));
+  saveDump(':app', 'prodDebug', { classPath: [output] });
+  const dependency = saveDump(':library', 'prodDebug', { compileClassPath: [join(home, 'missing.jar')] });
+  const inspect = () => plan(repo, ':library', file, true, '', projects)[0];
+  expect(inspect()).toMatchObject({
+    dumpOutdated: dependency, classpath: null,
+    nextCall: call('warmup', { file, project: repo, module: ':library', variant: 'prodDebug', resourcesFrom: ':app' }),
+  });
+  rmSync(dependency);
+  expect(inspect()).toMatchObject({ ok: true, host: ':app' });
+});
+
+it('marks the selected resource provider as outdated when its JAR disappears', () => {
+  apk('app');
+  saveDump(':library');
+  const app = saveDump(':app', 'debug', { classPath: [join(home, 'gone.jar')] });
+  expect(plan(repo, ':library', file, true, '', projects)[0]).toMatchObject({
+    dumpOutdated: app, resourcesClasspath: null, nextCall: call('warmup', { file, project: repo, resourcesFrom: ':app' }),
+  });
+});
+
 it('narrows available resource apps using positive and unknown evidence and ignores obsolete choices', () => {
   write(join(repo, 'settings.gradle.kts'), 'include(":app", ":watch", ":library", ":empty")');
   apk('app');
@@ -490,6 +557,7 @@ it('avoids the failed major across installations until a successful run and repo
 function simulatedBuild(mode = 'normal') {
   vi.stubEnv('JAVA_HOME', install('build', '21'));
   vi.stubEnv('GRADLE_TEST_MODE', mode);
+  write(join(home, 'compile.jar'));
   write(join(repo, 'gradlew'), `#!/usr/bin/env node
 const fs = require('node:fs');
 const mode = process.env.GRADLE_TEST_MODE;
@@ -517,7 +585,7 @@ for (const index of [0, 1]) {
   if (mode === 'empty') { fs.writeFileSync(values['out.' + index], ''); continue; }
   fs.writeFileSync(values['out.' + index], JSON.stringify({
     schema: mode === 'obsolete' ? 3 : 4, project, variant, classPath: mode === 'incomplete' ? undefined : [],
-    compileClassPath: mode === 'no-compile' ? [] : ['compile.jar'],
+    compileClassPath: mode === 'no-compile' ? [] : [process.env.HOME + '/compile.jar'],
     moduleDirs: mode === 'relocated' ? { ':app': process.env.HOME + '/repository/custom' } : undefined,
     resourceApkPath: (project === ':app' && mode !== 'no-apk') || mode === 'own' || mode === 'incomplete' ? '/app.apk' : '',
   }));
