@@ -43,7 +43,7 @@ class HotReload @Inject internal constructor(
     }
 
     suspend fun applySave(paths: List<String>, by: String, change: SourceChange? = null): ReloadResult {
-        val found = paths.map { modules.projectSource(it) to resources.resource(it) }
+        val found = paths.map { modules.projectSource(it) to resources.resources(it) }
         return saveChanges(found, by, change)
     }
 
@@ -52,13 +52,13 @@ class HotReload @Inject internal constructor(
 
     internal suspend fun applyWatchedResources(change: SourceChange): ReloadResult {
         val events = change.files + change.created + change.deleted
-        val found = events.map { it.id to resources.resource(it.path, it.id) }
+        val found = events.map { it.id to resources.resources(it.path, it.id) }
         return saveChanges(found, "watch", change)
     }
 
-    private suspend fun saveChanges(found: List<Pair<SourceId, ResourceFile?>>, by: String, change: SourceChange?): ReloadResult {
-        val code = found.filter { it.second == null }.map { it.first }.distinct()
-        val values = found.mapNotNull { it.second }.distinctBy { it.id }
+    private suspend fun saveChanges(found: List<Pair<SourceId, List<ResourceFile>>>, by: String, change: SourceChange?): ReloadResult {
+        val code = found.filter { it.second.isEmpty() }.map { it.first }.distinct()
+        val values = found.flatMap { it.second }.distinctBy { it.id }
         return save(code, values, by, change)
     }
 
@@ -154,7 +154,11 @@ class HotReload @Inject internal constructor(
         val batch = modules.compileWithNew(ed, files, texts)
         val seen = batch.seen + save.valuesSeen
         if (!batch.result.ok) return compileFailed(p, batch, seen, save)
-        batch.unresolved?.let { modules.recordUnresolved(ed, it, p, save.by, ws.nowMs()) }
+        batch.unresolved?.let { left ->
+            val state = ws.now
+            val at = if (left.read.keys.all(state.seedFiles::contains)) state.openedAtMs else ws.nowMs()
+            modules.recordUnresolved(ed, left, p, save.by, at)
+        }
         modules.releaseHeld(ed, batch.files)
         engine.codeChanged()
         if (vacateIfPreviewLost(ed, files, seen)) return ReloadResult.NothingShown
@@ -166,7 +170,6 @@ class HotReload @Inject internal constructor(
 
     private fun compileFailed(p: PreviewSpec, batch: StaleCallers.Batch, seen: Map<WatchedId, Long>, save: Save): ReloadResult {
         val c = batch.result
-        save.ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(ws.nowInstant(), batch.files.map { it.location }, c.messages, c.hint))
         val ms = ws.monotonic.elapsedMs(save.t)
         val failed = ReloadResult.CompileFailed(p, c, ws.now.stale, ms, save.by, save.timing, linesOf(batch.files, save), batch.read)
         live.failed(save.ed, failed, recordLast = true)
@@ -192,8 +195,7 @@ class HotReload @Inject internal constructor(
             live.compiling(ed, modules.sourcesOf(files), by)
             val batch = modules.compileWithNew(ed, files)
             if (!batch.result.ok) {
-                val why = StaleReasons.compileFailed(ws.nowInstant(), batch.files.map { it.location }, batch.result.messages, batch.result.hint)
-                ed.update { it.copy(stale = it.stale + (StaleReasons.COMPILE to why), lastCompileFailure = null) }
+                ed.update { it.copy(lastCompileFailure = null) }
                 ed.markCompiled(batch.seen + valuesSeen)
                 return ReloadResult.NothingShown
             }

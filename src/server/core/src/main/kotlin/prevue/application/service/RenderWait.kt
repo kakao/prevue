@@ -80,9 +80,9 @@ class RenderWait @Inject internal constructor(
     private data class Targets(val sources: Set<SourceId>, val mtimes: Map<WatchedId, Long>)
 
     private fun targets(files: List<String>): Targets {
-        val ids = files.map { path ->
-            val resource = sourceFiles.resource(path)
-            if (resource == null) sourceFiles.identify(path) to null else SourceId(resource.id.location) to resource.id
+        val ids = files.flatMap { path ->
+            val resources = sourceFiles.resources(path)
+            if (resources.isEmpty()) listOf(sourceFiles.identify(path) to null) else resources.map { SourceId(it.id.location) to it.id }
         }.ifEmpty {
             val state = ws.now
             listOfNotNull(state.board?.file?.id ?: state.current?.file ?: state.activeTabOrNull()?.file?.id).map { it to null }

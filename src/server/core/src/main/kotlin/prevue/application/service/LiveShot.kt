@@ -179,6 +179,8 @@ internal class LiveShot(private val monotonic: MonotonicClock, private val ws: W
         val current = ws.now.current ?: return
         val out = settled.pending.out
         if (out.preview.previewId != current.previewId || !engine.take(settled)) return
+        val failed = ws.now.lastResult as? ReloadResult.CompileFailed
+        if (ws.now.interactive && failed?.preview?.previewId == current.previewId) return
         val body = Settled(shot(settled.pending, null, monotonic.nowNs() - out.renderMs * 1_000_000, "interactive"), ws.now.stale, settled.stats)
         ed.update { it.withLastResult(body) }
         if (ws.now.interactive || !out.ok) return

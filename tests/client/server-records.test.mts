@@ -166,12 +166,11 @@ for (const layout of ['current', 'runtime', 'cli'])
       'src/contract',
       'tools/dev_client.mts',
       'tools/stop-worktree.mts',
-      'tools/stop-worktree.py',
+      'tools/stop-worktree.sh',
     ]) {
       cpSync(join(repo, path), join(root, path), {
         recursive: true,
-        filter: (path) =>
-          (!path.endsWith('node_modules') && !path.endsWith('.py')) || path.endsWith('stop-worktree.py'),
+        filter: (path) => !path.endsWith('node_modules'),
       });
     }
     mkdirSync(join(root, 'node_modules/@prevue'), { recursive: true });
@@ -193,7 +192,7 @@ for (const layout of ['current', 'runtime', 'cli'])
       assert.equal((await request(directory, port, '/status', 3))[1], '200');
     }
     for (const expected of [1, 0]) {
-      const { stdout } = await run(join(root, 'tools/stop-worktree.py'), [], {
+      const { stdout } = await run(join(root, 'tools/stop-worktree.sh'), [], {
         cwd: home,
         env: { ...env(home), PREVUE_PORT: String(other.port) },
         timeout: 30000,

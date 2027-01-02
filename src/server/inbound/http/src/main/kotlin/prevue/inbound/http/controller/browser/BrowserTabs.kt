@@ -37,5 +37,5 @@ internal class BrowserTabs(
     fun sourceIndex(): SourceIndex? = catalog.sourceIndex()
 
     fun previewFiles(kept: (SourceId) -> Map<String, Any?>?): Map<String, Any?> =
-        previewFilesJson(catalog.index(), File(status.module().repo).canonicalPath, kept)
+        previewFilesJson(catalog.listing(), File(status.module().repo).canonicalPath, kept)
 }

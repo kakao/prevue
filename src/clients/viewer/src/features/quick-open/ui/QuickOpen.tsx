@@ -15,7 +15,7 @@ const inside = (element: Element) => !!element.closest('#qoSheet, #qoCurtain, [a
 
 export function QuickOpen({ quickOpen }: { quickOpen: QuickOpenModel }) {
   const { source } = quickOpen;
-  const { files, ready } = useSyncExternalStore(source.subscribe, source.getState, source.getState);
+  const { files, status } = useSyncExternalStore(source.subscribe, source.getState, source.getState);
   const { open, asked, recent } = useSyncExternalStore(quickOpen.subscribe, quickOpen.getState, quickOpen.getState);
   const escape = useCallback(() => quickOpen.close(true), [quickOpen]);
   const leave = useCallback((to: Element | null) => { if (to && !inside(to)) quickOpen.close(); }, [quickOpen]);
@@ -26,6 +26,6 @@ export function QuickOpen({ quickOpen }: { quickOpen: QuickOpenModel }) {
     return () => document.removeEventListener('pointerdown', outside, true);
   }, [quickOpen, open]);
   return createPortal(<QuickOpenPalette open={open} sheet={watchOutside} onCurtain={escape}>
-    {open && <FileSearch files={files} ready={ready} recent={recent} asked={asked} onPick={quickOpen.pick} onEscape={escape} onLeave={leave} />}
+    {open && <FileSearch files={files} status={status} recent={recent} asked={asked} onPick={quickOpen.pick} onEscape={escape} onLeave={leave} />}
   </QuickOpenPalette>, document.body);
 }

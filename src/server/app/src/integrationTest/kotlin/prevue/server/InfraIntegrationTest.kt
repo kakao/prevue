@@ -57,6 +57,8 @@ class InfraIntegrationTest {
             assertEquals(":feature:pearl", ws.module.module)
             assertTrue(ws.module.modules.containsAll(listOf(":feature:pearl", ":app")))
             assertEquals(1, ws.watchRoots.count { it.location == copy.parentFile.canonicalPath })
+            val custom = File(PearlFixture.dir, "app/src/main/res-common/values")
+            assertTrue(ws.watchRoots.any { it.location == custom.canonicalPath })
             graph.startServer()
             val uc = graph
             assertNotNull(uc.status.read().watch)
@@ -168,7 +170,7 @@ class InfraIntegrationTest {
         val session = Files.createDirectory(dir.toPath().resolve("0-${hex(16)}"),
             PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
         val privateFile = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))
-        for (name in listOf("cli", "viewer")) {
+        for (name in listOf("agent", "viewer")) {
             Files.writeString(Files.createFile(session.resolve(name), privateFile), hex(32))
         }
         val builder = ProcessBuilder(args).redirectErrorStream(true).redirectOutput(output)

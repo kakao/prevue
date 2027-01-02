@@ -42,7 +42,7 @@ import prevue.application.port.WorkspaceStore
 
 internal data class Served(val port: Int, val graph: TestGraph)
 
-class Fixture(previews: Int = 3) : AutoCloseable {
+class Fixture(previews: Int = 3, resourceDir: String = "res", extraResources: List<String> = emptyList()) : AutoCloseable {
     private val job = SupervisorJob()
     val scope = CoroutineScope(job + Dispatchers.Default)
     private val openedEntryPoints = CopyOnWriteArrayList<EntryPoints>()
@@ -64,10 +64,14 @@ class Fixture(previews: Int = 3) : AutoCloseable {
         writeText("package demo\nimport androidx.compose.ui.tooling.preview.Preview\n" + (0 until n).joinToString("") { "@Preview\nfun $name$it() {}\n" })
     }
     val libFile: File by lazy { File(libRoot, "lib/Theme.kt").apply { parentFile.mkdirs(); writeText("package lib\nfun accent() = 1\n") } }
-    val resRoot: File = File(root, "app/src/main/res")
+    val resRoot: File = File(root, "app/src/main/$resourceDir")
     fun valuesFile(text: String, dir: String = "values", name: String = "strings.xml"): File =
         File(resRoot, "$dir/$name").apply { parentFile.mkdirs(); writeText(text) }
-    val graph = ModuleGraph(":app", listOf(ModuleNode(":lib", listOf(libRoot.sourceRoot()), listOf(BuildOutput(libOut.absolutePath))), ModuleNode(":app", listOf(srcRoot.sourceRoot()), listOf(BuildOutput(classes.absolutePath)), resRoots = listOf(resRoot.resourceRoot()))))
+    val graph = ModuleGraph(":app", listOf(
+        ModuleNode(":lib", listOf(libRoot.sourceRoot()), listOf(BuildOutput(libOut.absolutePath))),
+        ModuleNode(":app", listOf(srcRoot.sourceRoot()), listOf(BuildOutput(classes.absolutePath)),
+            resRoots = listOf(resRoot.resourceRoot()) + extraResources.map { File(root, it).resourceRoot() }),
+    ))
 
     init {
         for (d in listOf("a", "b")) File(srcRoot, "$d/Dup.kt").apply { parentFile.mkdirs(); writeText("package $d\n") }
@@ -89,7 +93,7 @@ class Fixture(previews: Int = 3) : AutoCloseable {
         monotonic: MonotonicClock = SystemClocks.monotonic, memory: MemoryMeter = MemoryMeter { null },
         previews: PreviewRepository = SourcePreviewRepository(spec.classPath), dispatchers: PrevueDispatchers = realDispatchers,
     ): TestGraph {
-        val ws = Workspace(module, clock, graph, if (watchRoots) (graph.roots.map { File(it.location) } + ValueDirs.of(graph.resRoots.map { File(it.location) })).map(File::watchRoot) else emptyList(), store, monotonic)
+        val ws = Workspace(module, clock, graph, if (watchRoots) (graph.roots.map { File(it.location) } + ValueDirs(graph).watched).map(File::watchRoot) else emptyList(), store, monotonic)
         val ports = TestPorts(renderer, renderer, renderer, compiler, previews,
             root, dispatchers, resources = resources, client = client, memory = memory)
         return testGraph(ports, ws, scope, PrevueCheckout(File(root, "viewer").apply { mkdirs() }), target, hooks, quietMs, clock, monotonic)

@@ -1,0 +1,19 @@
+{
+  "status": 200,
+  "schema": {
+    "composables": [
+      "empty"
+    ],
+    "failure": "string",
+    "files": [
+      "empty"
+    ],
+    "ready": "boolean"
+  },
+  "example": {
+    "failure": "index",
+    "ready": false,
+    "files": [],
+    "composables": []
+  }
+}

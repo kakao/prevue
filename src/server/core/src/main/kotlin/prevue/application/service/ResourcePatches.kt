@@ -27,27 +27,28 @@ class ResourcePatches(
     private val sources: SourceFileRepository,
     private val clock: MonotonicClock,
 ) {
-    private val known = MutableStateFlow(emptyMap<ResourceId, String>())
-    private val stamps = MutableStateFlow(emptyMap<ResourceId, Long?>())
-
-    private fun stampsOf(files: List<ResourceFile>) = files.associate { it.id to sources.modifiedAt(it) }
+    private data class Baseline(val text: String?, val stamp: Long?)
+    private val known = MutableStateFlow(emptyMap<ResourceId, Baseline>())
 
     data class Outcome(val patched: Int, val stale: Phrase?, val compile: CompileResult?, val lines: Int?, val added: Boolean = false) {
         val same: Boolean get() = patched == 0 && stale == null
     }
 
     fun rememberValues(): Int {
-        val files = sources.valueFiles()
-        val read = files.mapNotNull { file -> sources.read(file)?.let { file.id to it } }
-        known.update { it + read }
-        stamps.update { it + stampsOf(files) }
-        return files.size
+        val read = sources.valueFiles().mapNotNull { file ->
+            val stamp = sources.modifiedAt(file)
+            sources.read(file)?.let { file.id to Baseline(it, stamp) }
+        }.toMap()
+        known.update { read + it }
+        return read.size
     }
 
     suspend fun behind(): List<ResourceFile> {
         val layer = values?.takeIf { it.ready() } ?: return emptyList()
-        return sources.valueFiles().filter { file -> file.id in known.value && sources.modifiedAt(file).let { it != null && it != stamps.value[file.id] } }
-            .filter { file -> sources.read(file)?.let { layer.parse(file, it) } != null }
+        return sources.valueFiles().filter { file ->
+            val before = known.value[file.id]
+            before?.text != null && sources.modifiedAt(file)?.let { it != before.stamp } == true
+        }.filter { file -> sources.read(file)?.let { layer.parse(file, it) } != null }
     }
 
     fun changedSincePrepared(): List<ResourceFile> {
@@ -59,17 +60,17 @@ class ResourcePatches(
         val startedNs = clock.nowNs()
         val batch = Batch(values?.takeIf { it.ready() })
         val all = sources.valueFiles()
-        for (file in files) known.value[file.id]?.let { batch.judgeBehind(file, it, all) }
+        for (file in files) known.value[file.id]?.text?.let { batch.judgeBehind(file, it, all) }
         return outcome(batch, startedNs)
     }
 
     suspend fun apply(files: List<ResourceFile>): Outcome {
         val startedNs = clock.nowNs()
-        val batch = Batch(values?.takeIf { it.ready() })
-        stamps.update { it + stampsOf(files) }
+        val batch = Batch(values?.takeIf { it.ready() }, files.associate { it.id to sources.modifiedAt(it) })
+        val texts = read(files)
         for (file in files) {
-            val old = known.value[file.id]
-            val text = read(file)
+            val old = known.value[file.id]?.text
+            val text = texts[file]
             if (text != old) batch.judge(file, old, text)
         }
         return outcome(batch, startedNs)
@@ -83,7 +84,7 @@ class ResourcePatches(
         return Outcome(n, batch.stale, compile, batch.lines(), batch.added.isNotEmpty())
     }
 
-    private inner class Batch(private val values: ResourceValues?) {
+    private inner class Batch(private val values: ResourceValues?, private val stamps: Map<ResourceId, Long?> = emptyMap()) {
         private val puts = ArrayList<Put>()
         val added = ArrayList<ResourceKey>()
         private val settled = HashMap<ResourceId, String?>()
@@ -105,7 +106,7 @@ class ResourcePatches(
             val entries = layer.parse(file, text) ?: return markStale(file, phrase("resource.unreadable"))
             val keys = entries.mapTo(LinkedHashSet()) { it.key }
             val now = layer.lookup(keys + keys.map { it.copy(qualifiers = "") })
-            val others = all.filter { it.id != file.id }.mapNotNull { other -> known.value[other.id]?.let { other to it } }
+            val others = all.filter { it.id != file.id }.mapNotNull { other -> known.value[other.id]?.text?.let { other to it } }
             val elsewhere = entries.filter { now[it.key] != ResourceLookup.Value(it.value) }.map { it.key }.filterTo(HashSet()) { key ->
                 others.any { (other, body) -> "\"${key.name}\"" in body && layer.parse(other, body)?.any { it.key == key } == true }
             }
@@ -144,7 +145,12 @@ class ResourcePatches(
         }
 
         fun commit() = known.update { now ->
-            now - settled.filterValues { it == null }.keys + settled.mapNotNull { (id, text) -> text?.let { id to it } }
+            now + (stamps.keys + settled.keys).associateWith { id ->
+                Baseline(
+                    if (id in settled) settled[id] else now[id]?.text,
+                    if (id in stamps) stamps[id] else now[id]?.stamp,
+                )
+            }
         }
 
         fun patchedPaths(): List<String> = puts.map { it.file.path }
@@ -159,18 +165,26 @@ class ResourcePatches(
         private fun markStale(file: ResourceFile, why: Phrase) { if (stale == null) stale = phrase("resource.inFile", "file" to file.name, "why" to why) }
     }
 
-    private suspend fun read(file: ResourceFile): String? {
+    private suspend fun read(files: List<ResourceFile>): Map<ResourceFile, String?> {
         val until = clock.nowMs() + SETTLE_MS
-        while (true) {
-            val text = sources.read(file)
-            if (!text.isNullOrEmpty() || clock.nowMs() >= until) return text
-            delay(50)
+        val texts = files.associateWith(sources::read).toMutableMap()
+        var pending = files.filter { texts[it].isNullOrEmpty() }
+        while (pending.isNotEmpty()) {
+            val remaining = until - clock.nowMs()
+            if (remaining <= 0) break
+            delay(minOf(50L, remaining))
+            pending = pending.filter { file ->
+                val text = sources.read(file)
+                texts[file] = text
+                text.isNullOrEmpty()
+            }
         }
+        return texts
     }
 
     private class Put(val file: ResourceFile, val text: String, val keys: List<ResourceKey>)
 
-    fun resource(path: String, observed: SourceId? = null): ResourceFile? = sources.resource(path, observed)
+    fun resources(path: String, observed: SourceId? = null): List<ResourceFile> = sources.resources(path, observed)
 
     fun seen(files: List<ResourceFile>): Map<WatchedId, Long> = files.associate { it.id to (sources.modifiedAt(it) ?: 0L) }
 

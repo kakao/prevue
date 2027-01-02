@@ -29,7 +29,6 @@ import prevue.domain.model.Vacancy
 import prevue.domain.model.VacantTab
 import prevue.domain.model.WorkspaceEvent
 import prevue.domain.policy.PreviewExpansion
-import prevue.domain.policy.StaleReasons
 import prevue.domain.policy.TabPolicy
 
 @SingleIn(AppScope::class)
@@ -247,7 +246,6 @@ class Tabs @Inject internal constructor(
             batch.unresolved?.let { modules.recordUnresolved(ed, it, spec, by, ws.now.openedAtMs) }
             return
         }
-        ed.markStale(StaleReasons.COMPILE, StaleReasons.compileFailed(ws.nowInstant(), batch.files.map { it.location }, result.messages, result.hint))
         val failed = ReloadResult.CompileFailed(
             spec, result, ws.now.stale, ws.monotonic.elapsedMs(startedNs), by, null, Lines.of(batch.files, sources::read), batch.read,
         )
