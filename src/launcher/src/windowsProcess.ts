@@ -23,7 +23,6 @@ export function startJob([node, ...args]: string[], mode: 'ipc' | 'capture' | 's
   });
   if (!child.pid) return child;
   child.stdin!.on('error', () => {});
-  // Keep the worker gated until its independent kill-on-close owner confirms assignment.
   const owner = startPowerShell(process.env.SystemRoot!, 'using System; using System.Runtime.InteropServices;\n' + jobScript,
     `[PrevueJob]::Own('${job}', ${child.pid})`);
   jobs.set(child, owner);

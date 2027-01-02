@@ -1,7 +1,9 @@
 package prevue.application.service
 
+import prevue.domain.model.FailureKind
 import prevue.domain.model.GalleryShot
 import prevue.common.MonotonicClock
+import prevue.common.runCatchingCancellable
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -73,16 +75,19 @@ class GalleryCards @Inject internal constructor(
 
     private suspend fun shoot(file: SourceId, specs: List<PreviewSpec>, index: Int): Sheet {
         val spec = specs[index]
-        gallery.fail(file, specs.size, index)
+        val failure = gallery.fail(file, specs.size, index)
         val t = monotonic.nowNs()
         val pending = engine.showAside(spec.copy(previewId = spec.previewId + SUFFIX))
+        val missing = pending.out.failure == FailureKind.NOT_FOUND
+        if (missing) runCatchingCancellable { failure.forget() }
+            .onFailure { System.err.println("[prevue] 갤러리 실패 기록을 지우지 못했다 (${spec.previewId}): $it") }
         val why = try {
             val shot = live.shot(pending, null, t, BY)
             if (shot.out.ok && shot.out.image != null) return Sheet.Drawn(gallery.keep(file, specs.size, index, shot.out))
             shot.out.message
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            phrase("render.writeFailed", "why" to e)
+            pending.out.message?.takeIf { missing } ?: phrase("render.writeFailed", "why" to e)
         }
         return Sheet.Failed(why)
     }

@@ -161,6 +161,8 @@
   "quickopen.keys.move": "↑↓ select",
   "quickopen.keys.open": "↵ open",
   "quickopen.list": "Preview files",
+  "quickopen.indexFailed": "Could not index Preview files",
+  "quickopen.loadFailed": "Could not load the Preview file list",
   "quickopen.loading": "Finding Preview files…",
   "quickopen.more": "{n} more. Keep typing to narrow down",
   "quickopen.noMatch": "No Preview files match ‘{q}’",

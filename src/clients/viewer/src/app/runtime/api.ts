@@ -2,6 +2,7 @@ import type { ViewerInput, ViewerResult, ViewerRoute, ViewerTransport } from '@p
 import { sendViewer, viewerRequest } from '@prevue/sdk/viewer';
 import { access, request } from './access';
 import { retainPictures } from './pictures';
+import { parseListing, type Listing } from '../../entities/preview-files';
 import type { CardAnswer, PreviewFile } from '../../widgets/gallery';
 import type { Message, ViewerState } from '../../entities/session';
 
@@ -55,7 +56,11 @@ export function createViewerStream() {
 export const fetchProjectFiles = (signal: AbortSignal): Promise<{ files?: Record<string, string[]> }> =>
   request(viewerRequest('project_files', {}), signal).then(r => r.json());
 
-export const fetchPreviewFiles = (): Promise<{ ready: boolean; files: PreviewFile[] }> => request(viewerRequest('preview_files', {})).then(r => r.json());
+export async function fetchPreviewFiles(): Promise<Listing<PreviewFile>> {
+  const response = await request(viewerRequest('preview_files', {}));
+  if (!response.ok) throw Error(`HTTP ${response.status}`);
+  return parseListing<PreviewFile>(await response.json());
+}
 
 export const fetchGalleryCard = (path: string): Promise<CardAnswer | null> =>
   request(viewerRequest('card', { file: path })).then(async r => {

@@ -13,22 +13,34 @@ import java.nio.file.attribute.PosixFilePermissions
 import prevue.common.MonotonicClock
 import prevue.inbound.http.controller.http.RequestAuth
 
+internal fun requireSessionPath(path: Path, uid: Int, directory: Boolean) {
+    val attributes = Files.readAttributes(path, "unix:uid,mode,isDirectory,isRegularFile", NOFOLLOW_LINKS)
+    require(attributes["uid"] == uid)
+    require(attributes[if (directory) "isDirectory" else "isRegularFile"] == true)
+    val permissions = (attributes.getValue("mode") as Int) and "7777".toInt(8)
+    require(permissions == (if (directory) "700" else "600").toInt(8))
+}
+
 public class SessionFiles(private val directory: File, private val port: Int, clock: MonotonicClock) {
     private val permissions = PosixFilePermissions.fromString("rw-------")
     private val path = directory.toPath()
     private val posix = Files.getFileStore(path).supportsFileAttributeView(PosixFileAttributeView::class.java)
+    private val uid = if (posix) {
+        val unix = Class.forName("com.sun.security.auth.module.UnixSystem")
+        (unix.getMethod("getUid").invoke(unix.getConstructor().newInstance()) as Long).toInt()
+    } else null
     private val auth: RequestAuth
 
     init {
         require(directory.name.matches(Regex("$port-[a-f0-9]{32}")))
-        require(Files.isDirectory(path, NOFOLLOW_LINKS))
-        if (posix) {
-            require(Files.getPosixFilePermissions(path) == PosixFilePermissions.fromString("rwx------"))
+        if (uid != null) {
+            requireSessionPath(path, uid, directory = true)
         } else {
+            require(Files.isDirectory(path, NOFOLLOW_LINKS))
             requirePrivateAcl(path.parent)
             requirePrivateAcl(path)
         }
-        auth = RequestAuth(secret("cli"), secret("viewer"), clock)
+        auth = RequestAuth(secret("agent"), secret("viewer"), clock)
         File(directory, "owner").writeText(ProcessHandle.current().pid().toString())
         File(directory, "respawn").delete()
     }
@@ -43,13 +55,13 @@ public class SessionFiles(private val directory: File, private val port: Int, cl
 
     private fun secret(name: String): String {
         val file = path.resolve(name)
-        if (posix) {
-            require(Files.getPosixFilePermissions(file) == permissions)
+        if (uid != null) {
+            requireSessionPath(file, uid, directory = false)
         } else {
             require(Files.isRegularFile(file, NOFOLLOW_LINKS))
             requirePrivateAcl(file)
         }
-        return Files.readString(file)
+        return Files.newInputStream(file, NOFOLLOW_LINKS).bufferedReader().use { it.readText() }
     }
 
     public fun publish() {

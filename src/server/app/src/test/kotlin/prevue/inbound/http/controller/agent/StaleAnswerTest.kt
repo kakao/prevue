@@ -21,6 +21,7 @@ import prevue.server.fake.observedSource
 
 class StaleAnswerTest {
     private val fx = Fixture(previews = 2)
+    private val shared = fx.previewFile("Shared", 1)
     private val strings = fx.valuesFile(xml("A"))
     private val served = fx.served { fx.graph(hooks = it, resources = FakeResourceValues(hashMapOf(ResourceKey("string", "title", "") to "A"))) }
     private val uc = served.graph.also { it.resourcePatches.rememberValues() }
@@ -56,6 +57,36 @@ class StaleAnswerTest {
     private fun opened() {
         assertEquals(listOf("true", "BoardDone", "0", "true", "true"), verdict(show()))
         uc.workspace.awaitBoardFilled()
+    }
+
+    @Test fun `첫 열기에 빠진 시드를 알리고 고쳐 저장하면 모든 카드가 최신으로 돌아온다`() {
+        fx.file.writeText(fx.file.readText().replace("Card0() {}", "Card0() { Shared0() }"))
+        val built = System.currentTimeMillis() + 10_000
+        shared.setLastModified(built + 1_000)
+        fx.compiler.built = mapOf(":app" to built)
+        fx.compiler.broken = setOf(shared)
+        runBlocking { uc.watchers.noteBehindBuild() }
+        assertEquals(setOf(shared.observedSource().id), uc.workspace.now.newFiles)
+
+        val answer = show()
+        assertEquals(listOf("false", "BoardDone", "1", "true", "null"), verdict(answer))
+        assertEquals(listOf(listOf(fx.file, shared), listOf(fx.file)), fx.compiler.compiled.toList())
+        val cards = answer["cards"] as List<*>
+        assertEquals(2, cards.size)
+        for (card in cards) {
+            val fields = card as Map<*, *>
+            assertEquals(true, fields["rendered"])
+            assertTrue("fresh" in fields && fields["fresh"] == null)
+        }
+        val failure = uc.status.read().stale.getValue("compile")
+        assertEquals(listOf(shared.path), failure.files)
+        assertTrue(failure.message!!.text.contains(shared.path))
+        assertEquals("CompileFailed", wait(shared)["outcome"])
+
+        fx.compiler.broken = emptySet()
+        assertTrue(save(shared, shared.readText() + "val fixed = 1\n") is ReloadResult.Rendered)
+        assertEquals(listOf("true", "BoardDone", "0", "true", "true"), verdict(wait(shared)))
+        assertTrue(uc.status.read().stale.isEmpty())
     }
 
     @Test fun `반영하지 못한 리소스 저장 뒤에는 어느 파일을 기다리거나 열어도 1 이다`() {

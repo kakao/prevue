@@ -20,7 +20,6 @@ afterEach(() => {
 
 it('speaks only JSON on stdio, recovers from invalid requests and runs the connected agent', async () => {
   const home = mkdtempSync(join(tmpdir(), 'prevue-stdio-'));
-  // A preloaded IPC listener disables Node's buffering before the worker installs its receiver.
   const preload = join(home, 'listener.cjs');
   writeFileSync(preload, `if (process.send) process.once('message', () => {});`);
   vi.stubEnv('NODE_OPTIONS', `--require "${preload.replaceAll('\\', '/')}"`);

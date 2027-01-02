@@ -3,6 +3,7 @@ package prevue.outbound.dump
 import java.io.File
 import java.util.zip.ZipFile
 import prevue.outbound.source.isUnder
+import prevue.outbound.source.PreparedOutput
 import prevue.common.runCatchingCancellable
 import prevue.json.Json
 import prevue.json.string
@@ -31,8 +32,13 @@ internal class KmpPaths(
     }
 }
 
-internal class RepoLayout(val root: String?, val moduleDirs: Map<String, String>) {
-    operator fun plus(other: RepoLayout) = RepoLayout(root ?: other.root, other.moduleDirs + moduleDirs)
+internal class RepoLayout(
+    val root: String?, val moduleDirs: Map<String, String>, val moduleResourceRoots: Map<String, List<String>> = emptyMap(),
+    val prepared: List<PreparedOutput> = emptyList(),
+) {
+    operator fun plus(other: RepoLayout) = RepoLayout(
+        root ?: other.root, other.moduleDirs + moduleDirs, other.moduleResourceRoots + moduleResourceRoots, prepared + other.prepared,
+    )
 
     companion object {
         val UNKNOWN = RepoLayout(null, emptyMap())
@@ -154,6 +160,7 @@ internal class ClasspathSpec(
 
     val resourceRoots: List<File>
         get() {
+            layout.moduleResourceRoots[project]?.let { return it.map(::File).filter(File::isDirectory) }
             val src = File(moduleDir, "src")
             val names = linkedSetOf("main", variant) + variantParts(variant) + kmpAndroidSourceSets
             return names.map { File(src, "$it/res") }.filter { it.isDirectory }
@@ -255,6 +262,8 @@ internal class ClasspathSpec(
                 layout = RepoLayout(
                     m.string("repoRoot"),
                     (m["moduleDirs"] as? Map<*, *>).orEmpty().map { (k, v) -> k.toString() to v.toString() }.toMap(),
+                    m.pathLists("moduleResourceRoots"),
+                    PreparedOutput.read(m["sourceFingerprints"]),
                 ),
             )
             val spec = ClasspathSpec(

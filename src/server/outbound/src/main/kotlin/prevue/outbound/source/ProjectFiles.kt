@@ -21,7 +21,6 @@ import prevue.domain.model.SourceId
 import prevue.domain.model.ObservedSource
 import prevue.domain.model.SourceFile
 import prevue.domain.model.ResourceFile
-import prevue.domain.model.ResourceId
 import prevue.domain.model.WatchRoot
 import prevue.domain.model.ModuleGraph
 import prevue.application.port.SourceFileRepository
@@ -43,6 +42,7 @@ internal class ProjectFiles(
     private val absoluteRoot = repoRoot.toPath().toAbsolutePath().normalize()
     private val canonicalRoot = repoRoot.canonicalFile.toPath()
     private val watchedDirs = watchRoots.map { File(it.location) }
+    private val values = ValueDirs(graph)
     private val sourceRoots = graph.roots.map { Path.of(it.location) }
     private val candidateRoots = if (absoluteRoot == canonicalRoot) sourceRoots else sourceRoots.map {
         if (it.startsWith(canonicalRoot)) absoluteRoot.resolve(canonicalRoot.relativize(it)) else it
@@ -114,21 +114,13 @@ internal class ProjectFiles(
         Files.readAttributes(file.toPath(), BasicFileAttributes::class.java).takeIf { it.isRegularFile }?.lastModifiedTime()?.toMillis()
     } catch (_: IOException) { null } catch (_: InvalidPathException) { null }
 
-    override fun resource(path: String, observed: SourceId?): ResourceFile? {
-        val file = File(path)
-        val folder = file.parentFile ?: return null
-        if (file.extension != "xml" || !folder.name.startsWith("values") || folder.parentFile?.name != "res") return null
-        val id = ResourceId(observed?.location ?: file.canonicalPath, folder.name)
-        return ResourceFile(id, file.absolutePath, file.name)
-    }
+    override fun resources(path: String, observed: SourceId?): List<ResourceFile> = values.resources(path, observed)
 
     override fun read(resource: ResourceFile): String? = read(File(resource.path))
 
     override fun modifiedAt(resource: ResourceFile): Long? = modifiedAt(File(resource.path))
 
-    override fun valueFiles(): List<ResourceFile> = ValueDirs.of(graph.resRoots.map { File(it.location) }).flatMap { dir ->
-        dir.listFiles { it.isFile }.orEmpty().sortedBy { it.name }.mapNotNull { resource(it.path) }
-    }
+    override fun valueFiles(): List<ResourceFile> = values.files()
 
     fun has(file: File): Boolean = modifiedAt(file) != null
 

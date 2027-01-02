@@ -34,24 +34,6 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
-      - name: Pick the newest BOM
-        id: bom
-        env:
-          ARTIFACT: ${{ matrix.bom }}
-        run: |
-          set -eu
-          python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import os, re, urllib.request
-          a = os.environ["ARTIFACT"]
-          xml = urllib.request.urlopen(f"https://dl.google.com/android/maven2/androidx/compose/{a}/maven-metadata.xml", timeout=60).read().decode()
-          versions = [v for v in re.findall(r"<version>([^<]+)</version>", xml) if re.fullmatch(r"\d{4}\.\d\d\.\d\d", v)]
-          if not versions:
-              raise SystemExit(f"no YYYY.MM.NN version in {a} metadata")
-          version = max(versions)
-          print(f"coordinate=androidx.compose:{a}:{version}")
-          PY
-          cat "$GITHUB_OUTPUT"
-
       - name: Set up Node for development
         uses: actions/setup-node@v4
         with:
@@ -61,6 +43,15 @@ jobs:
 
       - name: Install workspace dependencies
         run: npm ci --no-audit --no-fund
+
+      - name: Pick the newest BOM
+        id: bom
+        env:
+          ARTIFACT: ${{ matrix.bom }}
+        run: |
+          set -eu
+          node tools/ci-integration.mts bom >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
 
       - name: Set up the JDK
         uses: actions/setup-java@v4
@@ -107,23 +98,7 @@ jobs:
           COORDINATE: ${{ steps.bom.outputs.coordinate }}
         run: |
           set -eu
-          python3 tools/test-summary.py || true
-          python3 - <<'PY'
-          import glob, os, sys, xml.etree.ElementTree as ET
-          cases = [c for p in glob.glob("src/server/app/build/test-results/integrationTest/TEST-*.xml") for c in ET.parse(p).getroot().iter("testcase")]
-          for c in cases:
-              print(c.get("name"), "skipped" if c.find("skipped") is not None else "")
-          if len(cases) != 3 or any(c.find("skipped") is not None for c in cases):
-              print(f"::error::expected the three render tests to run, got {len(cases)}")
-              sys.exit(1)
-          out = "".join(s.text or "" for p in glob.glob("src/server/app/build/test-results/integrationTest/TEST-*.xml") for s in ET.parse(p).getroot().iter("system-out"))
-          seen = [l.strip() for l in out.splitlines() if "[pearl] getViewInfos$" in l]
-          print("\n".join(seen))
-          # The fixed fixture BOM still has the pre-1.13 name; seeing it means the newest BOM never reached the render.
-          if not seen or any("getViewInfos$ui_tooling " in l for l in seen) or not any(os.environ["COORDINATE"] in l for l in seen):
-              print(f"::error::the render did not use {os.environ['COORDINATE']}")
-              sys.exit(1)
-          PY
+          node tools/test-summary.mts --latest-compose
 
       - name: Show the resolved ui-tooling version
         if: always()

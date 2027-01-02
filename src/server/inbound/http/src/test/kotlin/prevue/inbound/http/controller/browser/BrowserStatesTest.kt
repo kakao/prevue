@@ -1,6 +1,7 @@
 package prevue.inbound.http.controller.browser
 
 import prevue.server.fake.asSourceFile
+import prevue.application.service.PreviewCatalog.Listing
 import prevue.domain.model.phrase
 import prevue.domain.model.lines
 import prevue.domain.model.RenderArtifact
@@ -67,7 +68,7 @@ class BrowserStatesTest {
         val outside = File(root.parentFile, "repo-other/Card.kt").canonicalFile
         val repo = root.path + File.separator
         val index = PreviewIndex(listOf(PreviewFile(file, 1, listOf("Screen"), emptyMap())), emptyMap(), emptyMap())
-        val row = (previewFilesJson(index, repo)["files"] as List<*>).single() as Map<*, *>
+        val row = (previewFilesJson(Listing.Ready(index), repo)["files"] as List<*>).single() as Map<*, *>
         assertEquals(file.id.location, row["path"])
         assertEquals("app/src/Screen.kt", row["rel"])
 

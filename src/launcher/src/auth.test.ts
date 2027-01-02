@@ -1,11 +1,12 @@
+import { Socket } from 'node:net';
 import { execFileSync } from 'node:child_process';
 import { createHmac, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { chmodSync, closeSync, existsSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AuthenticationFailed, cancelRestarts, request, secret, selected, session, trusted, write } from './auth.ts';
 import { windows } from './host.ts';
 
@@ -38,28 +39,80 @@ function allowPublicRead(path: string) {
   else chmodSync(path, 0o644);
 }
 
-it('keeps CLI and viewer credentials private and consumes a matching restart exactly once', () => {
+it('creates only distinct private agent and viewer credentials', () => {
   const folder = publish(9601);
-  const cli = join(folder, 'cli');
-  if (!windows) {
-    expect(statSync(folder).mode & 0o777).toBe(0o700);
-    expect(statSync(cli).mode & 0o777).toBe(0o600);
+  if (!windows) expect(statSync(folder).mode & 0o777).toBe(0o700);
+  expect(existsSync(join(folder, 'cli'))).toBe(false);
+  expect(secret(join(folder, 'agent'))).not.toBe(secret(join(folder, 'viewer')));
+  for (const name of ['agent', 'viewer']) {
+    const file = join(folder, name);
+    if (!windows) {
+      const info = statSync(file);
+      expect(info.mode & 0o777).toBe(0o600);
+      const uid = vi.spyOn(process, 'getuid').mockReturnValue(info.uid + 1);
+      try {
+        expect(() => secret(file)).toThrow(AuthenticationFailed);
+      } finally {
+        uid.mockRestore();
+      }
+      symlinkSync(file, file + '-link');
+      expect(() => secret(file + '-link')).toThrow(AuthenticationFailed);
+    }
+    allowPublicRead(file);
+    expect(() => secret(file)).toThrow(AuthenticationFailed);
+    rmSync(file);
+    expect(() => secret(file)).toThrow(AuthenticationFailed);
   }
-  expect(secret(cli)).not.toBe(secret(join(folder, 'viewer')));
-  rmSync(join(folder, 'viewer'));
-  expect(() => secret(join(folder, 'viewer'))).toThrow(AuthenticationFailed);
+});
+
+it('migrates only a matching pending legacy session and consumes its restart once', () => {
+  const folder = publish(9601);
+  const agent = join(folder, 'agent');
+  const legacy = join(folder, 'cli');
+  const key = secret(agent);
+  const viewer = secret(join(folder, 'viewer'));
+  renameSync(agent, legacy);
   const previous = String.raw`["checkout", "app", null, "\ud504\ub85c\uc81d\ud2b8"]`;
   expect(readFileSync(join(folder, 'target'), 'utf8')).toBe(previous);
   write(join(folder, 'restart'), 'restart');
   expect(session(directory, '09601', 'different')).not.toBe(folder);
+  expect(existsSync(agent)).toBe(false);
   expect(session(directory, 9601, JSON.stringify(['checkout', 'app', null, '프로젝트']))).toBe(folder);
+  expect(secret(agent)).toBe(key);
+  expect(secret(join(folder, 'viewer'))).toBe(viewer);
+  expect(existsSync(legacy)).toBe(false);
   expect(session(directory, 9601, previous)).not.toBe(folder);
-  if (!windows) {
-    symlinkSync(cli, join(folder, 'link'));
-    expect(() => secret(join(folder, 'link'))).toThrow(AuthenticationFailed);
-  }
-  allowPublicRead(cli);
-  expect(() => secret(cli)).toThrow(AuthenticationFailed);
+});
+
+it('keeps a restart retryable if recording the new owner fails during migration', () => {
+  const folder = publish(9601);
+  const target = readFileSync(join(folder, 'target'), 'utf8');
+  const owner = join(folder, 'owner');
+  const agent = join(folder, 'agent');
+  const key = secret(agent);
+  const viewer = secret(join(folder, 'viewer'));
+  renameSync(agent, join(folder, 'cli'));
+  write(join(folder, 'restart'), 'restart');
+  rmSync(owner);
+  mkdirSync(owner);
+  expect(() => session(directory, 9601, target)).toThrow();
+  expect(existsSync(join(folder, 'restart'))).toBe(true);
+  rmSync(owner, { recursive: true });
+  expect(session(directory, 9601, target)).toBe(folder);
+  expect(secret(agent)).toBe(key);
+  expect(secret(join(folder, 'viewer'))).toBe(viewer);
+  expect(existsSync(join(folder, 'restart'))).toBe(false);
+});
+
+it('rejects an unsafe legacy key before claiming a restart', () => {
+  const folder = publish(9601);
+  const legacy = join(folder, 'cli');
+  renameSync(join(folder, 'agent'), legacy);
+  allowPublicRead(legacy);
+  write(join(folder, 'restart'), 'restart');
+  expect(() => session(directory, 9601, readFileSync(join(folder, 'target'), 'utf8'))).toThrow(AuthenticationFailed);
+  expect(existsSync(join(folder, 'restart'))).toBe(true);
+  expect(existsSync(join(folder, 'agent'))).toBe(false);
 });
 
 it.runIf(windows)('rejects expanded ACLs on the selection, session and trusted directory', () => {
@@ -85,7 +138,7 @@ it.runIf(windows)('refuses a junction to an otherwise valid private session', ()
 });
 
 it('publishes private credentials atomically while another reader holds the old file', () => {
-  const path = join(publish(9601), 'cli');
+  const path = join(publish(9601), 'agent');
   const previous = secret(path);
   const reader = openSync(path, 'r');
   try {
@@ -161,7 +214,7 @@ async function listener(mode: 'normal' | 'close' | 'forged' | 'unsigned' | 'stre
   if (!address || typeof address === 'string') throw new Error('No listener');
   const port = address.port;
   const folder = publish(port);
-  write(join(folder, 'cli'), key.toString('hex'));
+  write(join(folder, 'agent'), key.toString('hex'));
   return { calls, sockets, port, folder };
 }
 
@@ -194,9 +247,29 @@ it('authenticates the local server and signed JSON response on one connection', 
 it.each(['close', 'forged'] as const)('never sends user data after a %s handshake', async mode => {
   const { port, calls, folder } = await listener(mode);
   expect(await request(directory, port, '/show', 1, 'private')).toEqual(['', '401', 22]);
-  allowPublicRead(join(folder, 'cli'));
+  allowPublicRead(join(folder, 'agent'));
   expect(await request(directory, port, '/show', 1, 'private')).toEqual(['', '401', 22]);
   expect(calls).toEqual(['/server']);
+});
+
+it('never retries an invalid agent file or a rejected signature with a working legacy key', async () => {
+  const { port, calls, folder } = await listener('normal');
+  const agent = join(folder, 'agent');
+  renameSync(agent, join(folder, 'cli'));
+  expect(await request(directory, port, '/status', 1)).toEqual(['', '200', 0]);
+  expect(existsSync(agent)).toBe(false);
+  calls.length = 0;
+  write(agent, randomBytes(32).toString('hex'));
+  expect(await request(directory, port, '/shutdown', 1, '{}')).toEqual(['', '401', 22]);
+  expect(calls).toEqual(['/server']);
+  write(agent, 'invalid');
+  expect(await request(directory, port, '/shutdown', 1, '{}')).toEqual(['', '401', 22]);
+  rmSync(agent);
+  symlinkSync(join(folder, 'missing'), agent);
+  expect(await request(directory, port, '/shutdown', 1, '{}')).toEqual(['', '401', 22]);
+  expect(calls).toEqual(['/server']);
+  write(join(folder, 'restart'), 'restart');
+  expect(() => session(directory, port, readFileSync(join(folder, 'target'), 'utf8'))).toThrow(AuthenticationFailed);
 });
 
 it('refuses an unsigned response', async () => {
@@ -210,4 +283,22 @@ it.each(['stream', 'broken'] as const)('forwards only verified frames from a %s 
   const result = await request(directory, port, '/frames', 1, undefined, false, body => { frames.push(body.toString()); });
   expect(result).toEqual(mode === 'stream' ? ['', '200', 0] : ['', '401', 22]);
   expect(frames).toEqual(mode === 'stream' ? ['first', 'second'] : ['first']);
+});
+
+it('requires a private preparation parent and distinguishes denied connections from bad authentication', async () => {
+  const folder = join(home, 'preparations/request');
+  trusted(folder);
+  if (!windows) expect(statSync(join(home, 'preparations')).mode & 0o777).toBe(0o700);
+  if (windows) allowPublicRead(join(home, 'preparations'));
+  else chmodSync(join(home, 'preparations'), 0o770);
+  expect(() => trusted(folder)).toThrow(AuthenticationFailed);
+  publish(9601);
+  const socket = vi.spyOn(Socket.prototype, 'connect').mockImplementation(() => {
+    throw Object.assign(new Error('permission denied'), { code: 'EPERM' });
+  });
+  try {
+    expect(await request(directory, 9601, '/status', 1)).toEqual(['', '000', 28]);
+  } finally {
+    socket.mockRestore();
+  }
 });

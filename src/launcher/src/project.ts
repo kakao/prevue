@@ -37,12 +37,12 @@ function modulePath(module: string) {
   return module.replace(/^:+/, '').replaceAll(':', '/');
 }
 
-export function moduleDir(repo: string, module: string) {
-  return moduleLayout(repo)[module] || join(repo, modulePath(module));
+export function moduleDir(repo: string, module: string, layout = moduleLayout(repo)) {
+  return layout[module] || join(repo, modulePath(module));
 }
 
-export function settingsModules(repo: string) {
-  const modules = Object.keys(moduleLayout(repo)).filter(name => name !== ':');
+export function settingsModules(repo: string, layout = moduleLayout(repo)) {
+  const modules = Object.keys(layout).filter(name => name !== ':');
   if (modules.length) return modules;
   const settings = ['settings.gradle.kts', 'settings.gradle'].map(name => join(repo, name)).find(existsSync);
   if (!settings) return [];
@@ -84,8 +84,8 @@ export function locateModule(repo: string, file: string, forWarmup = false): Mod
   return ['', { ok: false, error: 'no build.gradle above this file — give the module as module', file, modules: choices }];
 }
 
-export function variantsObserved(repo: string, module: string) {
-  const folder = join(moduleDir(repo, module), 'build/intermediates');
+export function variantsObserved(repo: string, module: string, layout?: Record<string, string>) {
+  const folder = join(moduleDir(repo, module, layout), 'build/intermediates');
   return [...new Set(variantDirs.flatMap(name => files(join(folder, name))).filter(name => !name.startsWith('.')))].sort();
 }
 
@@ -102,10 +102,10 @@ function firstApk(dir: string, recurse = true): string {
 }
 
 type Resource = { module: string; variant: string; path: string };
-export function resourceApks(repo: string) {
+export function resourceApks(repo: string, layout = moduleLayout(repo)) {
   const rows: Resource[] = [];
-  for (const module of settingsModules(repo)) {
-    const modulePath = moduleDir(repo, module);
+  for (const module of settingsModules(repo, layout)) {
+    const modulePath = moduleDir(repo, module, layout);
     for (const name of ['linked_resources_binary_format', 'processed_res']) {
       const dir = join(modulePath, 'build/intermediates', name);
       for (const variant of files(dir)) {
@@ -153,18 +153,19 @@ export function pickFresh(folder: string, names: string[]) {
   return { variant, time };
 }
 
-export function resourceVariant(repo: string, module: string, want: string) {
-  const names = variantsObserved(repo, module);
+export function resourceVariant(repo: string, module: string, want: string, layout?: Record<string, string>) {
+  const names = variantsObserved(repo, module, layout);
   if (!want || names.includes(want)) return want;
-  return pickFresh(moduleDir(repo, module), names).variant || pick(names)[0] || want;
+  return pickFresh(moduleDir(repo, module, layout), names).variant || pick(names)[0] || want;
 }
 
 export function dumpPath(projects: string, repo: string, module: string, variant: string) {
   return join(projects, repoKey(repo), modulePath(module).replaceAll('/', '_') + '-' + variant + '.json');
 }
 
-function buildFiles(repo: string, module: string) {
-  const mod = modulePath(module) ? relative(repo, moduleDir(repo, module)).replaceAll(sep, '/') : '';
+function buildFiles(repo: string, data: Data) {
+  const module = data.project || '';
+  const mod = modulePath(module) ? relative(repo, moduleDir(repo, module, data.moduleDirs)).replaceAll(sep, '/') : '';
   return [...(mod ? [mod + '/build.gradle.kts', mod + '/build.gradle'] : []), ...rootBuildFiles];
 }
 
@@ -175,7 +176,7 @@ function digest(path: string) {
 export function stampBuildFiles(dump: string, repo: string, since = Infinity) {
   const data = JSON.parse(readFileSync(dump, 'utf8'));
   data.repo = repo;
-  data.buildFiles = Object.fromEntries(buildFiles(repo, data.project || '').map(name => {
+  data.buildFiles = Object.fromEntries(buildFiles(repo, data).map(name => {
     const path = join(repo, name);
     const stat = statSync(path, { throwIfNoEntry: false });
     return [name, stat?.isFile() && stat.mtimeMs > since ? 'changed-during-warmup' : digest(path)];
@@ -188,7 +189,7 @@ export function stampBuildFiles(dump: string, repo: string, since = Infinity) {
 function changedFiles(path: string, data: Data) {
   const module = data.project || '';
   if (data.buildFiles && data.repo) {
-    return buildFiles(data.repo, module).filter(name => digest(join(data.repo, name)) !== (data.buildFiles[name] ?? null));
+    return buildFiles(data.repo, data).filter(name => digest(join(data.repo, name)) !== (data.buildFiles[name] ?? null));
   }
   const mark = '/' + pathKey(modulePath(module)) + '/build/';
   const output: string | undefined = data.projectClassPath?.find((entry: string) => pathKey(entry).includes(mark));
@@ -196,7 +197,7 @@ function changedFiles(path: string, data: Data) {
   const normalized = pathKey(output);
   const repo = normalized.slice(0, normalized.indexOf(mark));
   const time = statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? 0;
-  return buildFiles(repo, module).filter(name => {
+  return buildFiles(repo, data).filter(name => {
     const file = statSync(join(repo, name), { throwIfNoEntry: false });
     return file?.isFile() && file.mtimeMs > time;
   });
@@ -208,14 +209,23 @@ function moduleOutputs(data: Data, module: string): string[] {
   return (data.projectClassPath || []).filter((entry: string) => at ? pathKey(entry).startsWith(marker) : pathKey(entry).includes(marker));
 }
 
+export const dumpSchema = 4;
+
+export function outputsChanged(dump: Data): boolean {
+  const records: Record<string, Data> = dump.sourceFingerprints ?? {};
+  return Object.values(records).some(({ marker, stamp }) =>
+    !marker || statSync(marker, { throwIfNoEntry: false, bigint: true })?.mtimeNs.toString() !== stamp);
+}
+
 export function dumpWhy(path: string) {
   if (!path || !existsSync(path)) return 'missing';
   let data: Data;
   try { data = JSON.parse(read(path)); } catch { return 'unreadable'; }
-  if (data?.schema !== 3) return 'taken with an old schema — take it again';
+  if (data?.schema !== dumpSchema) return 'taken with an old schema — take it again';
   const own = moduleOutputs(data, data.project || '');
   const outputs = own.length ? own : data.projectClassPath || [];
   if (outputs.length && !outputs.some(existsSync)) return 'the outputs it points to are gone — if you cleaned, run setup again';
+  if (outputsChanged(data)) return 'Kotlin outputs changed after warmup — take the dump again';
   const changed = changedFiles(path, data);
   return changed.length ? 'build files changed after the dump (' + changed.join(', ') + ') — take it again' : '';
 }

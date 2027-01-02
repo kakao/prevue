@@ -4,6 +4,7 @@ import * as bg from './background.ts';
 import { tail } from './hostFiles.ts';
 import { call, type Data, fail, NO_FREE_SEAT, objectOf, read, repoKey, repoRoot, type Result, ResultError, workerArgv } from './common.ts';
 import * as prep from './prepare.ts';
+import { dumpSchema, outputsChanged } from './project.ts';
 import { spawnOwned, waitOwned } from './process.ts';
 import { blockedAt } from './runtime.ts';
 import { hosts, keyOfStatus, serverStatus, startPaths, targetOf } from './seats.ts';
@@ -92,7 +93,9 @@ export class Launcher extends Server {
     const warmup = new Warmup(this, given);
     const { show, target, background, ...args } = given;
     const started = this.background('warmup', warmup.record, warmup.file, args, background, bg.showCall(warmup.file, target, warmup.repo));
-    return started || warmup.run();
+    if (started) return started;
+    if (this.call.background === warmup.record) return warmup.run();
+    return bg.foreground(warmup.record, 'warmup', warmup.file, () => warmup.run());
   }
 
   private async drawn(port: string, given: Data, timeout: number, log = '', more: Data = {}): Promise<Result | null> {
@@ -110,8 +113,11 @@ export class Launcher extends Server {
   }
 
   private async start(given: Data, port: string, key: string): Promise<Result> {
-    const scope = new Set([port]);
-    if (!this.call.preparation && !keyOfStatus(await this.seats.status(port, 2, true)) && !(await this.seats.unreachable(scope)).length) {
+    const unreachable = () => {
+      const records = this.seats.ports().filter(p => Number(p) === Number(port));
+      return this.seats.unreachable(new Set([port, ...records]));
+    };
+    if (!this.call.preparation && !keyOfStatus(await this.seats.status(port, 2, true)) && !(await unreachable()).length) {
       this.requireRuntime();
       return this.preparation('start', port, given);
     }
@@ -121,7 +127,12 @@ export class Launcher extends Server {
     if (this.checkout && read(join(this.root, 'VERSION')) !== read(join(this.dist, 'VERSION'))) {
       copyFileSync(join(this.root, 'VERSION'), join(this.dist, 'VERSION'));
     }
-    const { project: module = '', variant = '' } = objectOf(read(given.classpath));
+    const dump = objectOf(read(given.classpath));
+    const resources = given.resourcesFrom && objectOf(read(given.resourcesFrom));
+    if ([dump, resources].some(record => record?.schema != null && record.schema !== dumpSchema)) {
+      return [{ ok: false, missing: ['dump'], error: 'Old classpath dump. Run warmup again to record Kotlin source fingerprints.' }, 3];
+    }
+    const { project: module = '', variant = '' } = dump;
     const state = await this.seats.status(port, 2, true);
     const [current] = serverStatus(state);
     const disabled = !!given.noOpen || process.env.NO_OPEN === '1' || !!this.call.preparation;
@@ -131,6 +142,9 @@ export class Launcher extends Server {
         fail(`That seat (${port}) has another app's server drawing ${current} — call show with the absolute file path as target`, 3);
       }
     } else {
+      if (outputsChanged(dump) || (resources && outputsChanged(resources))) {
+        return [{ ok: false, missing: ['dump'], error: 'Kotlin outputs changed. Run warmup again to confirm the build inputs.' }, 3];
+      }
       this.requireRuntime();
       if (module && key) {
         const overlay = '/overlay/' + module.replace(/^:+/, '').replaceAll(':', '_');
@@ -143,7 +157,7 @@ export class Launcher extends Server {
           await this.awaitExit(previous);
         }
       }
-      if ((await this.seats.unreachable(scope)).length) return [blockedAt(port), 3];
+      if ((await unreachable()).length) return [blockedAt(port), 3];
       if ((await this.seats.checkedRequest(port, '/server', 2))[2] !== 7) {
         fail('Port is occupied or cannot be authenticated. Check the Prevue installation and version.', 3);
       }

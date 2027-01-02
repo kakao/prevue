@@ -18,12 +18,11 @@ export const service = selectHost({
 export const gradleWrapper = windows ? 'gradlew.bat' : 'gradlew';
 export const javaBinary = windows ? 'java.exe' : 'java';
 export const supportsAot = !windows;
-const sdkDefault = windows
-  ? join(process.env.LOCALAPPDATA || join(homedir(), 'AppData/Local'), 'Android/Sdk')
-  : join(homedir(), 'Library/Android/sdk');
 
 export function androidHome(env: NodeJS.ProcessEnv) {
-  return env.ANDROID_HOME || env.ANDROID_SDK_ROOT || sdkDefault;
+  return env.ANDROID_HOME || env.ANDROID_SDK_ROOT || (windows
+    ? join(env.LOCALAPPDATA || join(homedir(), 'AppData/Local'), 'Android/Sdk')
+    : join(homedir(), 'Library/Android/sdk'));
 }
 
 export function applyAndroidHome(env: NodeJS.ProcessEnv) {

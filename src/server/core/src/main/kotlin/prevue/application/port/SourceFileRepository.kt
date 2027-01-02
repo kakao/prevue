@@ -20,7 +20,7 @@ interface SourceFileRepository {
     fun update(created: List<ObservedSource>, deleted: List<ObservedSource>): Boolean
     fun read(id: SourceId): String?
     fun modifiedAt(id: SourceId): Long?
-    fun resource(path: String, observed: SourceId? = null): ResourceFile?
+    fun resources(path: String, observed: SourceId? = null): List<ResourceFile>
     fun read(resource: ResourceFile): String?
     fun modifiedAt(resource: ResourceFile): Long?
     fun valueFiles(): List<ResourceFile>

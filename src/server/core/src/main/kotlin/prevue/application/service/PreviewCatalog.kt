@@ -6,8 +6,8 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.getAndUpdate
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import prevue.domain.model.ComposableDefinition
 import prevue.domain.model.ComposablePreview
 import prevue.domain.model.ComposablePreviews
@@ -38,7 +38,15 @@ class PreviewCatalog @Inject internal constructor(
         fun sameListing(other: Entry?) = other != null && copy(mtimeMs = 0) == other.copy(mtimeMs = 0)
     }
 
-    private class Catalog(val byFile: Map<SourceId, Entry> = emptyMap(), val ready: Boolean = false) {
+    sealed interface Listing {
+        data object Building : Listing
+        data object Failed : Listing
+        class Ready(val index: PreviewIndex) : Listing
+    }
+
+    private enum class Phase { BUILDING, READY, FAILED }
+
+    private class Catalog(val byFile: Map<SourceId, Entry> = emptyMap(), val phase: Phase = Phase.BUILDING) {
         val index: PreviewIndex by lazy {
             val composables = definitions(Entry::composables)
             val inner = definitions(Entry::innerComposables) - composables.keys
@@ -57,6 +65,7 @@ class PreviewCatalog @Inject internal constructor(
     }
 
     private val catalog = MutableStateFlow(Catalog())
+    private val writer = Mutex()
 
     fun findSource(path: String): SourceFile? = sources.find(path)?.let(sources::source)
 
@@ -70,7 +79,16 @@ class PreviewCatalog @Inject internal constructor(
 
     fun list(): List<PreviewFile>? = index()?.files
 
-    fun index(): PreviewIndex? = catalog.value.takeIf { it.ready }?.index
+    fun listing(): Listing {
+        val snapshot = catalog.value
+        return when (snapshot.phase) {
+            Phase.BUILDING -> Listing.Building
+            Phase.FAILED -> Listing.Failed
+            Phase.READY -> Listing.Ready(snapshot.index)
+        }
+    }
+
+    fun index(): PreviewIndex? = (listing() as? Listing.Ready)?.index
 
     fun previewsOf(composable: String): ComposablePreviews? {
         val index = index() ?: return null
@@ -89,39 +107,59 @@ class PreviewCatalog @Inject internal constructor(
     }
 
     internal suspend fun build() {
-        for (f in sources.sourceFiles()) {
+        val result = runCatchingCancellable {
+            for (f in sources.sourceFiles()) {
+                currentCoroutineContext().ensureActive()
+                writer.withLock { scan(f) }
+            }
             currentCoroutineContext().ensureActive()
-            scan(f)
+            writer.withLock {
+                catalog.value = Catalog(catalog.value.byFile, Phase.READY).also { it.index }
+            }
         }
-        catalog.update { Catalog(it.byFile, ready = true) }
+        if (result.isFailure) writer.withLock { catalog.value = Catalog(catalog.value.byFile, Phase.FAILED) }
         ws.emit(WorkspaceEvent.PreviewFilesChanged)
+        result.getOrThrow()
     }
 
-    internal fun update(changed: List<SourceId>, deleted: List<SourceId>) {
+    internal suspend fun update(changed: List<SourceId>, deleted: List<SourceId>) {
         var hit = false
-        for (f in deleted) hit = put(f, null) or hit
-        for (f in changed) hit = scan(sources.source(f)) or hit
-        if (hit && catalog.value.ready) ws.emit(WorkspaceEvent.PreviewFilesChanged)
+        for (f in deleted) hit = writer.withLock { put(f, null) } or hit
+        for (f in changed) hit = writer.withLock { scan(sources.source(f)) } or hit
+        if (hit) ws.emit(WorkspaceEvent.PreviewFilesChanged)
     }
 
-    private fun scan(file: SourceFile): Boolean =
-        put(file.id, if (file.kotlin && file.hosted) read(file) else null)
+    internal suspend fun recordOpened(file: SourceFile, previews: List<PreviewSpec>) {
+        fun listed(): Boolean {
+            val names = catalog.value.byFile[file.id]?.fqns
+            return previews.all { names?.get(it.functionName) == it.fqn }
+        }
+        if (listed()) return
+        val changed = writer.withLock {
+            if (listed()) return
+            runCatchingCancellable { scan(file, opened = true) }
+                .getOrElse { failure -> System.err.println("[prevue] ${file.name}의 프리뷰 목록을 갱신하지 못했다: $failure"); false }
+        }
+        if (changed) ws.emit(WorkspaceEvent.PreviewFilesChanged)
+    }
+
+    private fun scan(file: SourceFile, opened: Boolean = false): Boolean =
+        put(file.id, if (file.kotlin && file.hosted) read(file, opened) else null)
 
     private fun put(c: SourceId, entry: Entry?): Boolean {
-        val old = catalog.getAndUpdate {
-            when {
-                it.byFile[c] == entry -> it
-                entry == null -> Catalog(it.byFile - c, it.ready)
-                else -> Catalog(it.byFile + (c to entry), it.ready)
-            }
-        }.byFile[c]
-        return if (old == null) entry != null else !old.sameListing(entry)
+        val current = catalog.value
+        val old = current.byFile[c]
+        if (old == entry) return false
+        val files = if (entry == null) current.byFile - c else current.byFile + (c to entry)
+        catalog.value = Catalog(files, current.phase)
+        return current.phase == Phase.READY && (old == null || !old.sameListing(entry))
     }
 
-    private fun read(f: SourceFile): Entry? {
+    private fun read(f: SourceFile, opened: Boolean): Entry? {
         val mtime = sources.modifiedAt(f.id) ?: return null
         val text = sources.read(f.id) ?: return null
-        val fqns = if (text.contains("Preview")) previewFunctions(f) else emptyMap()
+        val known = opened || !catalog.value.byFile[f.id]?.fqns.isNullOrEmpty()
+        val fqns = if (known || text.contains("Preview")) previewFunctions(f) else emptyMap()
         if (fqns.isEmpty() && !text.contains("Composable")) return null
         val outline = previews.outline(text, fqns.keys)
         if (fqns.isEmpty() && outline.composables.isEmpty() && outline.innerComposables.isEmpty()) return null

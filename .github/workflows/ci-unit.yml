@@ -21,18 +21,12 @@ jobs:
     permissions:
       contents: read
       actions: write
-    # Ubuntu 26.04 has no Python 3.9 build.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 
     steps:
       - name: Check out
         uses: actions/checkout@v4
-
-      - name: Set python3 to 3.9
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.9"
 
       - name: Set up Node for development
         uses: actions/setup-node@v4
@@ -48,7 +42,7 @@ jobs:
         run: sh tools/gen-viewer.sh
 
       - name: MCP, agent client and launcher unit tests
-        run: python3 -m unittest discover -s tests/cli
+        run: node --test tests/client/*.test.mts
 
       - name: Exercise the development MCP client and capture cleanup
         run: node --test tools/prevue-mcp.test.mjs tools/readme-shots.test.mjs

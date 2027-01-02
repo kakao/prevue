@@ -22,7 +22,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-    # Ubuntu 26.04 has no Python 3.9 build.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
@@ -35,7 +34,7 @@ jobs:
       - name: Check that both skill sets and CLAUDE.md are generated from source
         run: sh tools/gen-agents.sh --check
 
-      # The version commit syncs the copies (D-123), so only release PRs have them in sync.
+      # The release version commit syncs the notice copies. They may differ on develop.
       - name: Check that the plugin's notice copies match the originals
         if: ${{ github.base_ref == 'main' }}
         run: sh tools/plugin-copies.sh --check
@@ -63,11 +62,6 @@ jobs:
           npm run typecheck
           npm run check -w prevue-viewer
           npm run build-storybook
-
-      - name: Set python3 to 3.9
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.9"
 
       - name: Set up the JDK
         uses: actions/setup-java@v4

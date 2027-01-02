@@ -4,7 +4,7 @@ import { Agent, request as send, type IncomingMessage } from 'node:http';
 import { createConnection } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DIST, executionHome, ResultError, type Data } from './common.ts';
+import { DIST, executionHome, read, ResultError, type Data } from './common.ts';
 import { windows } from './host.ts';
 import { signal0 } from './records.ts';
 import { portUnused, readPrivateFile, secureFolder, writePrivateFile } from './windowsPermissions.ts';
@@ -74,6 +74,11 @@ export function secret(path: string) {
 }
 
 type Port = string | number;
+
+function agentFile(folder: string) {
+  const agent = join(folder, 'agent');
+  return lstatSync(agent, { throwIfNoEntry: false }) ? agent : join(folder, 'cli');
+}
 
 function current(directory: string, port: Port) {
   const root = authRoot(directory);
@@ -152,18 +157,21 @@ export function session(directory: string, port: Port, target: string) {
     }
   }
   const text = targetText(target);
-  try {
-    const previous = current(directory, port);
-    if (pending(previous) && targetText(readFileSync(join(previous, 'target'), 'utf8')) === text) {
-      unlinkSync(join(previous, 'restart'));
-      write(join(previous, 'owner'), String(process.pid));
-      return previous;
-    }
-  } catch {}
+  const previous = selected(directory, port);
+  if (previous && pending(previous) && targetText(read(join(previous, 'target'))) === text) {
+    const file = agentFile(previous);
+    const agent = join(previous, 'agent');
+    secret(file);
+    secret(join(previous, 'viewer'));
+    if (file !== agent) renameSync(file, agent);
+    write(join(previous, 'owner'), String(process.pid));
+    unlinkSync(join(previous, 'restart'));
+    return previous;
+  }
   const folder = privateFolder(join(root, Number(port) + '-' + randomBytes(16).toString('hex')));
   write(join(folder, 'owner'), String(process.pid));
   write(join(folder, 'target'), text);
-  for (const name of ['cli', 'viewer']) write(join(folder, name), randomBytes(32).toString('hex'));
+  for (const name of ['agent', 'viewer']) write(join(folder, name), randomBytes(32).toString('hex'));
   return folder;
 }
 
@@ -257,7 +265,7 @@ export async function request(directory: string, target: Port, path: string, tim
   try {
     const folder = current(directory, port);
     if (expectedSession !== undefined && folder !== expectedSession) return ['', '401', 22];
-    key = secret(join(folder, 'cli'));
+    key = secret(agentFile(folder));
   } catch {
     if (windows && portUnused(port)) return ['', '000', 7];
     const response = await probe(port, deadline, signal);

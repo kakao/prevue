@@ -48,7 +48,7 @@ test('캡처용 카드 목록은 MCP 텍스트 한도를 넘어도 한 번에 �
   const auth = join(home, 'servers', 'auth');
   const session = port + '-' + randomBytes(16).toString('hex');
   await mkdir(join(auth, session), { recursive: true, mode: 0o700 });
-  await writeFile(join(auth, session, 'cli'), key.toString('hex'), { mode: 0o600 });
+  await writeFile(join(auth, session, 'agent'), key.toString('hex'), { mode: 0o600 });
   await writeFile(join(auth, port), session, { mode: 0o600 });
   t.after(() => { delete process.env.PREVUE_PORT; delete process.env.PREVUE_HOME; });
   process.env.PREVUE_HOME = home;

@@ -21,9 +21,8 @@ and [register Prevue with Codex](#use-prevue-from-codex).
 
 ## Build from source
 
-To build, install Python 3.10 or later and the Node version in
-[`.node-version`](.node-version). Make Python available as `python` and
-make sure Git for Windows provides `sh` on `PATH`. The packaging step uses
+To build, install the Node version in [`.node-version`](.node-version).
+Make sure Git for Windows provides `sh` on `PATH`. The packaging step uses
 `sh`; you do not need WSL. Set `JAVA_HOME` to a JDK 21 or later for this
 build even if you use `PREVUE_JDK` to select the preview server's JDK.
 
@@ -38,7 +37,7 @@ Push-Location src/server
 .\gradlew.bat bakePlugin "-PbakeTo=$dist" -Pkotlin.compiler.execution.strategy=in-process
 Pop-Location
 node src/clients/viewer/build.mjs --out "$dist/viewer"
-python tools/bake-client.py $dist
+node tools/bake-client.mts $dist
 Set-Location $dist
 ```
 

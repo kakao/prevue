@@ -2,6 +2,7 @@ package prevue.server
 
 import prevue.json.Json
 import prevue.outbound.source.sourceRoot
+import prevue.outbound.source.sourceFingerprint
 import prevue.outbound.source.watchRoot
 import prevue.outbound.bindings.SystemClocks
 import java.io.File
@@ -114,6 +115,11 @@ class KmpRenderIntegrationTest {
     }
 
     @Test @Order(5) fun `옛 JetBrains @Preview도 직접 단 것과 멀티 프리뷰를 그린다`() {
+        for (file in listOf(PearlKmpFixture.legacy, PearlKmpFixture.expectActual)) {
+            val output = app.layout.prepared.single { file.canonicalPath in it.sources }
+            assertTrue(output.current())
+            assertEquals(file.sourceFingerprint(), output.sources.getValue(file.canonicalPath))
+        }
         assertBoard(PearlKmpFixture.legacy, PearlKmpFixture.LEGACY_CARDS)
     }
 

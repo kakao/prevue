@@ -287,6 +287,22 @@ class ClasspathSpecTest {
         assertEquals(":app", empty.argsFrom)
     }
 
+    @Test fun `선택한 변형의 모듈별 리소스 원본을 쓰고 경로 정보가 없는 덤프만 관례로 찾는다`() {
+        val custom = File(root, "shared/src/main/res-common").apply { mkdirs() }
+        val standard = File(root, "shared/src/main/res").apply { mkdirs() }
+        val shared = out("shared", "classes.jar")
+        val dump = File(root, "paths.json")
+        fun load(extra: String): ClasspathSpec {
+            dump.writeText("""{"project":":app","variant":"debug","resourceApkPath":"app.ap_",
+                "classPath":["$appClasses","$shared"],"projectClassPath":["$appClasses","$shared"],
+                "compileClassPath":["/m2/c.jar"]$extra}""")
+            return ClasspathSpec.load(dump).dependency(":shared")
+        }
+        assertEquals(listOf(custom), load(""","moduleResourceRoots":{":shared":["$custom"]}""").resourceRoots)
+        assertEquals(emptyList<File>(), load(""","moduleResourceRoots":{":shared":[]}""").resourceRoots)
+        assertEquals(listOf(standard), load("").resourceRoots)
+    }
+
     @Test fun `KMP 모듈의 res 와 매니페스트는 androidMain 에서도 찾고 앱의 에셋 디렉터리는 그릴 덤프까지 간다`() {
         val shared = out("shared", "classes.jar")
         val res = File(root, "shared/src/androidMain/res").apply { mkdirs() }

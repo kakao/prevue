@@ -7,5 +7,5 @@
     "erasableSyntaxOnly": true,
     "noUnusedLocals": true
   },
-  "include": ["*.mts", "edit-latency/*.mts", "../fixtures/pearl-demo/*.mts"]
+  "include": ["*.mts", "lint/*.mts", "../tests/client/*.mts", "../tests/lint/*.mts", "../tests/evals/*.mts", "edit-latency/*.mts", "../fixtures/pearl-demo/*.mts"]
 }

@@ -35,36 +35,6 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
-      - name: Pick this shard's classes
-        id: shard
-        env:
-          SHARD: ${{ matrix.shard }}
-          SHARD_COUNT: ${{ strategy.job-total }}
-        run: |
-          set -eu
-          python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import os, re, pathlib, sys
-          def fail(msg):
-              print(f"::error::{msg}", file=sys.stderr)
-              sys.exit(1)
-          shards = dict(line.split(":", 1) for line in os.environ["SHARDS"].strip().splitlines())
-          shards = {k.strip(): v.split() for k, v in shards.items()}
-          src = pathlib.Path("src/server/app/src/integrationTest/kotlin")
-          declared = set(re.findall(r"^(?:internal |open )*class (\w+IntegrationTest)\b", "\n".join(p.read_text() for p in src.rglob("*.kt")), re.M))
-          rest = [k for k, cs in shards.items() if cs == ["*"]]
-          named = [c for k, cs in shards.items() if k not in rest for c in cs]
-          if len(rest) != 1:
-              fail(f"exactly one shard must be '*' — got {rest}")
-          if len(shards) != int(os.environ["SHARD_COUNT"]) or os.environ["SHARD"] not in shards:
-              fail(f"the matrix shards must match the SHARDS keys {sorted(shards)}")
-          if len(named) != len(set(named)) or not set(named) <= declared:
-              fail(f"named shard classes must be unique test classes — unknown {sorted(set(named) - declared)} · named {sorted(named)}")
-          classes = sorted(declared - set(named)) if os.environ["SHARD"] in rest else shards[os.environ["SHARD"]]
-          if not classes:
-              fail(f"shard {os.environ['SHARD']} has no test classes")
-          print("tests=" + " ".join(f"--tests prevue.server.{c}" for c in classes))
-          PY
-
       - name: Set up Node for development
         uses: actions/setup-node@v4
         with:
@@ -74,6 +44,15 @@ jobs:
 
       - name: Install workspace dependencies
         run: npm ci --no-audit --no-fund
+
+      - name: Pick this shard's classes
+        id: shard
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARD_COUNT: ${{ strategy.job-total }}
+        run: |
+          set -eu
+          node tools/ci-integration.mts shard >> "$GITHUB_OUTPUT"
 
       - name: Set up the JDK
         uses: actions/setup-java@v4
@@ -153,24 +132,14 @@ jobs:
 
       - name: Check that rebuilding leaves the shared toolchain files in place
         if: matrix.shard == 'kmp'
-        run: python3 tools/toolchain-publish-check.py
+        run: node tools/toolchain-publish-check.mts
 
       # Without the toolchain or the SDK the tests skip and go green.
       - name: Check that the tests actually ran
         if: always()
         run: |
           set -eu
-          python3 tools/test-summary.py || true
-          python3 - <<'PY'
-          import glob, sys, xml.etree.ElementTree as ET
-          suites = [ET.parse(p).getroot() for p in glob.glob("src/server/app/build/test-results/integrationTest/TEST-*.xml")]
-          tests = sum(int(s.get("tests", 0)) for s in suites)
-          skipped = sum(int(s.get("skipped", 0)) for s in suites)
-          print(f"classes {len(suites)} · tests {tests} · skipped {skipped}")
-          if tests == 0 or skipped:
-              print("::error::the integration tests did not run, or some were skipped")
-              sys.exit(1)
-          PY
+          node tools/test-summary.mts --integration
 
       - name: Keep the test results
         if: always()

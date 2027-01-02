@@ -160,6 +160,8 @@
   "quickopen.keys.move": "↑↓ 고르기",
   "quickopen.keys.open": "↵ 열기",
   "quickopen.list": "Preview 파일",
+  "quickopen.indexFailed": "Preview 파일 목록을 만들지 못했어요",
+  "quickopen.loadFailed": "Preview 파일 목록을 불러오지 못했어요",
   "quickopen.loading": "Preview 파일을 찾는 중…",
   "quickopen.more": "그 외 {n}개. 더 쳐서 좁히세요",
   "quickopen.noMatch": "‘{q}’와 맞는 Preview 파일이 없어요",

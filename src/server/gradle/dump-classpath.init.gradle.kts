@@ -1,6 +1,9 @@
 import java.util.zip.ZipFile
+import org.gradle.api.internal.GradleInternal
+import org.gradle.internal.hash.DefaultStreamHasher
+import org.gradle.internal.hash.FileHasher
 
-// 대상 저장소에 파일을 추가하지 않고 모듈 클래스패스를 얻기 위해 --init-script로 외부 주입한다(NFR-2).
+// 대상 저장소에 파일을 추가하지 않고 모듈 클래스패스를 얻기 위해 --init-script로 외부 주입한다.
 // 산출물: prevue.dumps의 대상마다 그 출력 JSON. 렌더러의 RenderEnvironmentBootstrapper 인자와 1:1로 대응한다.
 
 fun esc(s: String) = s.replace("\\", "\\\\").replace("\"", "\\\"")
@@ -32,6 +35,34 @@ fun <V> sharedMap(key: String): java.util.concurrent.ConcurrentHashMap<String, V
 val kmpRootsByDir = sharedMap<java.util.function.BiFunction<String, java.util.function.Predicate<String>?, List<String>?>>("prevue.kmpRootsByDir")
 // 해석 결과의 프로젝트 컴포넌트를 모듈 디렉터리로 잇는다. 키는 빌드 트리 경로라 included build 의 같은 경로와 섞이지 않는다.
 val kmpDirByTreePath = sharedMap<String>("prevue.kmpDirByTreePath")
+
+val resByDir = sharedMap<MutableMap<String, Provider<*>>>("prevue.resByDir")
+
+fun collectResourceRoots(p: Project) {
+    val components = p.extensions.findByName("androidComponents") ?: return
+    val dir = p.projectDir.absolutePath
+    val variants = resByDir.computeIfAbsent(dir) { java.util.concurrent.ConcurrentHashMap() }
+    val capture = object : Action<Any> {
+        override fun execute(variant: Any) {
+            val sources = kmpCall(variant, "getSources") ?: return
+            val res = kmpCall(sources, "getRes") ?: return
+            val roots = res.javaClass.methods.firstOrNull { it.name == "getStatic" && it.parameterCount == 0 } ?: return
+            variants[kmpCall(variant, "getName") as String] = roots.invoke(res) as Provider<*>
+        }
+    }
+    val register = components.javaClass.methods.firstOrNull {
+        it.name == "onVariants" && it.parameterCount == 2 && it.parameterTypes.last() == Action::class.java
+    } ?: return
+    register.invoke(components, kmpCall(kmpCall(components, "selector")!!, "all"), capture)
+    (buildTreePath(p) ?: p.path.takeIf { p.gradle.parent == null })?.let { kmpDirByTreePath[it] = dir }
+}
+
+gradle.beforeProject {
+    val module = this
+    listOf("com.android.application", "com.android.library", "com.android.dynamic-feature").forEach { id ->
+        pluginManager.withPlugin(id) { collectResourceRoots(module) }
+    }
+}
 
 // Gradle 8.2(컴포넌트) · 8.3(Project) 아래에는 getBuildTreePath 가 없다
 fun buildTreePath(o: Any): String? = runCatching { o.javaClass.getMethod("getBuildTreePath").invoke(o) as String }.getOrNull()
@@ -94,8 +125,8 @@ fun kmpAndroidRoots(m: KotlinModule?, variant: String, picked: java.util.functio
 fun kmpCompileTaskName(m: KotlinModule?, variant: String): String? =
     kmpAndroidCompilation(m, variant)?.let { runCatching { kmpCall(it, "getCompileKotlinTaskName") as String }.getOrNull() }
 
-// 새 모양 KMP 모듈은 android 확장이 없어 자기 덤프가 없다 — 그 모듈을 담은 앱의 덤프로 그린다(D-38). 실패 문구에 그 앱들과
-// debug 계열 변형을 실어 CLI 가 Gradle 을 한 번 더 불러 앱을 뜨게 한다. 앱을 다른 곳에서 알 길이 없는 새 클론의 첫 warmup 이 이 길이다.
+// 새 모양 KMP 모듈은 android 확장이 없어 자기 덤프가 없다 — 그 모듈을 담은 앱의 덤프로 그린다. 실패 문구에 그 앱들과
+// debug 계열 변형을 실어 실행기가 Gradle 을 한 번 더 불러 앱을 뜨게 한다. 앱을 다른 곳에서 알 길이 없는 새 클론의 첫 warmup 이 이 길이다.
 // 프로젝트 의존을 따라가므로 평가된 프로젝트만 본다 — configure-on-demand 저장소에서는 앱이 평가 전이라 비어 있을 수 있다
 // (의존 쪽만 앞당겨 평가하므로 이 모듈을 쓰는 앱은 평가되지 않는다).
 // 테스트 구성(testImplementation · androidTestImplementation · commonTestImplementation …)만 뺀다 — 플레이버 이름에 든 test(latest)는 남긴다
@@ -241,7 +272,54 @@ gradle.settingsEvaluated {
 }
 gradle.projectsEvaluated { stamp("configuredAt") }
 var graph: List<Task> = emptyList()
-gradle.taskGraph.whenReady { graph = allTasks; stamp("graphTasks", allTasks.size.toLong()); stamp("graphAt") }
+val kotlinInputs = sharedMap<java.util.function.Supplier<Map<String, String>>>("prevue.kotlinInputs")
+
+fun fingerprint(file: File, cached: FileHasher? = null): String? = runCatching {
+    val bytes = file.readBytes()
+    if (cached != null && cached.hash(file) != DefaultStreamHasher().hash(bytes.inputStream())) return null
+    java.util.Base64.getEncoder().encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(bytes))
+}.getOrNull()
+
+fun destDir(task: Task?): File? = task?.let {
+    runCatching { (kmpCall(it, "getDestinationDirectory") as DirectoryProperty).get().asFile }.getOrNull()
+}
+
+gradle.taskGraph.whenReady {
+    graph = allTasks
+    stamp("graphTasks", allTasks.size.toLong())
+    stamp("graphAt")
+    val compilers = allTasks.filter { it.name.startsWith("compile") && (it.name.contains("Kotlin") || it.name == "compileAndroidMain") }
+        .mapNotNull { task ->
+            val output = destDir(task) ?: return@mapNotNull null
+            val inputs = runCatching { (kmpCall(task, "getSources") as FileCollection).files }.getOrNull() ?: return@mapNotNull null
+            val before = inputs.filter { it.extension == "kt" && it.isFile }.associate { it.canonicalPath to fingerprint(it).orEmpty() }
+            val sources = java.util.function.Supplier {
+                val state = task.state
+                if (state.executed && state.failure == null && (!state.skipped || state.upToDate || state.skipMessage == "FROM-CACHE")) before else emptyMap()
+            }
+            kotlinInputs[output.absolutePath] = sources
+            task to sources
+        }.toMap()
+    allTasks.filter { it.name == "jar" || (it.name.startsWith("bundle") && it.name.contains("Jar")) }.forEach { bundle ->
+        val inputs = getDependencies(bundle).mapNotNull(compilers::get).singleOrNull() ?: return@forEach
+        bundle.outputs.files.files.filter { it.extension == "jar" }.forEach { kotlinInputs[it.absolutePath] = inputs }
+    }
+}
+
+fun sourceFingerprints(outputs: List<String>): String {
+    val cached = (gradle as GradleInternal).services.get(FileHasher::class.java)
+    val entries = outputs.mapNotNull { output ->
+        val inputs = kotlinInputs[output]?.get() ?: return@mapNotNull null
+        val file = File(output)
+        val marker = if (file.isDirectory) File(file, "META-INF").listFiles()?.firstOrNull { it.extension == "kotlin_module" }
+            else file.takeIf { it.extension == "jar" && it.name != "R.jar" }
+        if (marker == null || !marker.isFile || inputs.isEmpty()) return@mapNotNull null
+        val stamp = java.nio.file.Files.getLastModifiedTime(marker.toPath()).to(java.util.concurrent.TimeUnit.NANOSECONDS).toString()
+        val stable = inputs.mapValues { (path, hash) -> if (fingerprint(File(path), cached) == hash) hash else "" }
+        """"${esc(output)}": {"marker": "${esc(marker.path)}", "stamp": "$stamp", "sources": ${dict(stable)}}"""
+    }
+    return entries.joinToString(",", "{", "}")
+}
 
 /**
  * 그래프의 태스크를 결과로 센다 — **마지막 덤프 태스크가 끝날 때 한 번.** 덤프 태스크가 나머지 전부에 걸려 있어 그때는 다 끝나 있다.
@@ -335,7 +413,7 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
         val buildDir = p.layout.buildDirectory.get().asFile
 
         // 이 모듈에 실재하는 변형 이름 전부와, 빌드 파일이 isDefault 로 표시한 빌드 타입·플레이버.
-        // clean 한 저장소에서는 intermediates 가 없어 CLI 가 변형을 관찰할 수 없다 — 한 번 뜬 덤프가
+        // clean 한 저장소에서는 intermediates 가 없어 실행기가 변형을 관찰할 수 없다 — 한 번 뜬 덤프가
         // 그 이름들을 적어 두면 다음 모듈부터는 Gradle 없이 Android Studio 와 같은 규칙으로 찍을 수 있다.
         // isDefault 는 AGP DSL 의 속성이고 AGP 판마다 Boolean 이거나 Property 라 리플렉션으로 느슨하게 읽는다.
         val variantsKnown = p.configurations.names
@@ -398,12 +476,6 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
         // 옮겨간 것을 몰라 앱 모듈 프리뷰가 전부 죽었고(0.2.1), ASM 이 통과시킨 R 사본이 진짜 R.jar 를
         // 이겨 첫 렌더가 죽었다(0.4.1). 돌려 놓고 안 물어본 것이 원인이었다.
         // destinationDirectory 는 Gradle 의 AbstractCompile 이 가진 것이라 AGP 타입 없이 읽을 수 있다.
-        fun destDir(t: Task?): File? = t?.let { task ->
-            runCatching {
-                val m = task.javaClass.methods.first { it.name == "getDestinationDirectory" && it.parameterCount == 0 }
-                (m.invoke(task) as DirectoryProperty).get().asFile
-            }.getOrNull()
-        }
         val kotlinOut = destDir(kotlinTask)
         val javacOut = destDir(javacTask)
         val kotlinAsked = kotlinTask == null || kotlinOut != null
@@ -419,13 +491,21 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
             fun norm(d: String) = File(d).normalize().invariantSeparatorsPath
             val pathByDir = moduleDirs.entries.associate { (path, dir) -> norm(dir) to path }
             val root = norm(repoRoot) + "/"
-            // 그래프를 걷다 실패해도 덤프를 멈추지 않는다 — 변형 이름으로 짐작하던 예전 길로 간다. KMP 모듈이 없으면 걷지 않는다
-            val pickedByDir = (if (kmpRootsByDir.isEmpty()) null else runCatching { resolvedRoot?.orNull?.let(::pickedLibraryVariants) }.getOrNull())
+            val pickedByDir = (if (kmpRootsByDir.isEmpty() && resByDir.isEmpty()) null else runCatching { resolvedRoot?.orNull?.let(::pickedLibraryVariants) }.getOrNull())
                 .orEmpty().mapNotNull { (tp, picked) -> kmpDirByTreePath[tp]?.let { norm(it) to picked } }.toMap()
+            fun moduleKey(dir: String) = pathByDir[dir] ?: dir.takeIf { it.startsWith(root) }
+                ?.let { ":" + it.removePrefix(root).replace('/', ':') }
+            val moduleResourceRoots = resByDir.mapNotNull { (at, variants) ->
+                val dir = norm(at)
+                val key = moduleKey(dir) ?: return@mapNotNull null
+                val picked = pickedByDir[dir]
+                val name = if (picked == null) variant else variants.keys.singleOrNull(picked::test) ?: return@mapNotNull null
+                val groups = variants[name]?.orNull as? Iterable<*> ?: return@mapNotNull null
+                key to groups.flatMap { group -> (group as Iterable<*>).map { (it as Directory).asFile.absolutePath } }.distinct()
+            }.toMap()
             val kmpSourceRoots = kmpRootsByDir.mapNotNull { (at, roots) ->
                 val dir = norm(at)
-                val key = pathByDir[dir] ?: dir.takeIf { it.startsWith(root) }
-                    ?.let { ":" + it.removePrefix(root).replace('/', ':') } ?: return@mapNotNull null
+                val key = moduleKey(dir) ?: return@mapNotNull null
                 roots.apply(variant, pickedByDir[dir])?.let { key to it }
             }.toMap()
             // 리소스 디렉터리만 아직 경로로 훑는다. 클래스와 R 은 위에서 태스크에게 물었다.
@@ -514,7 +594,7 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
             val projectClassPath = classPath.filter { it.startsWith(repoRoot) }
             val compileClassPath = compileJarsSnapshot?.files.orEmpty().map { it.absolutePath }
             val kmpModuleCompileClassPaths = kmpModules.mapNotNull { (path, key) -> kmpCompileByPath[key]?.let { path to it } }.toMap()
-            // 못 모은 것을 "KMP 모듈이 없다"로 내면 CLI 가 앱 compileClassPath 로 대신 컴파일해 첫 저장이 unresolved reference 로 죽는다
+            // 못 모은 것을 "KMP 모듈이 없다"로 내면 서버가 앱 compileClassPath 로 대신 컴파일해 첫 저장이 unresolved reference 로 죽는다
             resolvedRoot?.orNull?.let { unseenKmpModules(it, variant) }?.takeIf { it.isNotEmpty() }?.let { unseen ->
                 error(
                     "$targetPath reaches KMP modules whose compile classpath wasn't collected: ${unseen.joinToString(", ")}\n" +
@@ -534,7 +614,8 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
             File(outPath).apply { parentFile?.mkdirs() }.writeText(
                 """
                 {
-                  "schema": 3,
+                  "schema": 4,
+                  "sourceFingerprints": ${sourceFingerprints(projectClassPath)},
                   "project": "${esc(targetPath)}",
                   "repoRoot": "${esc(portablePath(repoRoot))}",
                   "moduleDirs": ${dict(moduleDirs.mapValues { portablePath(it.value) })},
@@ -548,6 +629,7 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
                   "resourceDirs": ${arr(resDirs.map(::portablePath))},
                   "assetsDirs": ${arr(assetsDirs.map(::portablePath))},
                   "variantsKnown": ${arr(variantsKnown)},
+                  "moduleResourceRoots": ${obj(moduleResourceRoots.mapValues { it.value.map(::portablePath) })},
                   "kmpSourceRoots": ${obj(kmpSourceRoots.mapValues { it.value.map(::portablePath) })},
                   "moduleCompileClassPaths": ${obj(kmpModuleCompileClassPaths.mapValues { it.value.map(::portablePath) })},
                   "defaultHint": { "buildType": "${esc(defaultBuildType)}", "flavors": ${arr(defaultFlavors)} }

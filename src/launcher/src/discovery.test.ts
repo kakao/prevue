@@ -8,7 +8,7 @@ import { discover, pathsOf } from './discovery.ts';
 import { gradleWrapper, windows } from './host.ts';
 import { find } from './previewNames.ts';
 import { ours, portsOf, scan, state } from './records.ts';
-import { keyOf, own, restartStale, seat, Seats, targetOf } from './seats.ts';
+import { hosts, keyOf, own, restartStale, seat, Seats, targetOf } from './seats.ts';
 
 let home: string;
 let one: string;
@@ -178,4 +178,68 @@ it('finds preview names outside test and nested repositories', () => {
   expect(Object.keys(find(one, 'CardPreview'))).toEqual(['other.Cards.CardPreview', 'a.b.CardKt.CardPreview']);
   expect(find(one, 'a.b.CardKt.CardPreview')).toEqual({ 'a.b.CardKt.CardPreview': card(one) });
   expect(find(one, 'a.b.CardKt.')).toEqual({});
+});
+
+it('reserves a separate seat for unrelated modules and keeps previews queries in the working repository', async () => {
+  serve('9101', one);
+  expect(await discover(launcher(two), 'previews', { of: 'CardPreview' })).toMatchObject({ key: repoKey(two), port: expect.stringMatching(/^20\d{3}$/) });
+  mkdirSync(join(one, 'library'));
+  writeFileSync(join(one, 'library/build.gradle'), '');
+  const file = join(one, 'library/Preview.kt');
+  writeFileSync(file, '');
+  expect(await discover(launcher(), 'show', { target: file })).toMatchObject({ key: repoKey(one), port: expect.stringMatching(/^20\d{3}$/) });
+  const old = JSON.stringify({ module: ':app', variant: 'debug' });
+  expect(hosts(old, ':app')).toBe(true);
+  expect(hosts(old, ':library')).toBe(false);
+  expect(hosts(old, ':app', 'release')).toBe(false);
+  const app = JSON.stringify({ module: ':app', modules: [':app', ':library'], variant: 'debug' });
+  expect(seat(['9101\t' + old, '9102\t' + app], ':library', 'debug', '9101')).toBe('9102');
+});
+
+it('shares marketplace releases across clients while excluding local plugins and replaced versions', () => {
+  const version = '1.2.3';
+  const cache = join(home, 'plugins/cache/prevue/prevue', version);
+  const plugin = join(home, '.gemini/config/plugins/prevue');
+  const checkout = join(home, 'checkout', version);
+  for (const path of [cache, plugin, checkout]) {
+    mkdirSync(path, { recursive: true });
+    writeFileSync(join(path, 'VERSION'), version);
+  }
+  const row = (root: string, tag = version) => '1\t' + JSON.stringify({ root, version: tag });
+  const rows = [row(cache), row(checkout), row(plugin), row(plugin, 'old'), row(cache + '-different')];
+  expect(own(rows, plugin)).toEqual([rows[2]]);
+  expect(own(rows, cache)).toEqual([rows[0]]);
+  expect(own(rows, plugin, true)).toEqual([rows[2], rows[3]]);
+  writeFileSync(join(plugin, 'installed_version.json'), JSON.stringify({ version }));
+  expect(own(rows, plugin)).toEqual([rows[0], rows[2]]);
+  writeFileSync(join(plugin, 'VERSION'), 'new');
+  writeFileSync(join(plugin, 'installed_version.json'), '{"version":"new"}');
+  expect(own(rows, plugin)).toEqual([]);
+  expect(own(rows, plugin, true)).toEqual([rows[2], rows[3]]);
+});
+
+it('matches preview scopes and annotations without confusing unrelated declarations or test outputs', () => {
+  for (const name of ['CardPreview', 'b.CardPreview', 'a.b.CardPreview', 'CardKt.CardPreview', 'a.b.CardKt.CardPreview']) {
+    expect(find(one, name)).toEqual({ 'a.b.CardKt.CardPreview': card(one) });
+  }
+  for (const name of ['x.CardPreview', 'Preview', 'CardPreview2']) expect(find(one, name)).toEqual({});
+  const source = '@Preview(name = "a class")\n@Composable\nprivate fun OutputPreview() {}';
+  for (const dir of ['app/src/test', 'app/src/androidTest', 'app/src/testDebug', 'app/src/commonTest', 'app/build', '.worktrees/x']) {
+    mkdirSync(join(one, dir), { recursive: true });
+    writeFileSync(join(one, dir, 'Card.kt'), source);
+  }
+  expect(find(one, 'OutputPreview')).toEqual({});
+  for (const dir of ['debug', 'release', 'latest']) {
+    mkdirSync(join(one, 'app/src', dir));
+    writeFileSync(join(one, 'app/src', dir, 'Card.kt'), source);
+  }
+  expect(find(one, 'OutputPreview')).toEqual({ 'CardKt.OutputPreview': join(one, 'app/src/debug/Card.kt') });
+  writeFileSync(join(one, 'Themes.kt'), '@Preview annotation class ThemeVariants\nannotation class Plain');
+  writeFileSync(join(one, 'Other.kt'), '@Preview fun Other() {}\n@Composable fun Card() {}\n@Preview val x = 1\nfun After() {}\n' +
+    '@x.DevicePreviews fun Device() {}\n@Plain fun PlainPreview() {}');
+  const path = join(one, 'Custom.kt');
+  writeFileSync(path, 'package a\n@ThemeVariants fun Card() {}');
+  expect(find(one, 'a.CustomKt.Card')).toEqual({ 'a.CustomKt.Card': path });
+  expect(find(one, 'Device')).toEqual({ 'OtherKt.Device': join(one, 'Other.kt') });
+  for (const name of ['After', 'PlainPreview', 'Card', 'a.Card']) expect(find(one, name)).toEqual({});
 });

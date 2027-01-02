@@ -60,3 +60,50 @@ it('uses one directory, background policy and total deadline per call', () => {
   expect(prepare('setup', {})).toMatchObject({ limit: 120, given: { background: true } });
   expect(prepare('start', { classpath: file })).toMatchObject({ cwd: project, limit: 300 });
 });
+
+it('limits read-only and open-world annotations and keeps setup in the background offline', () => {
+  const readOnly = ['help', 'status', 'log', 'paths', 'board', 'previews', 'selection', 'doctor', 'wait'];
+  for (const tool of tools) {
+    expect(tool.annotations.readOnlyHint).toBe(readOnly.includes(tool.name));
+    expect(tool.annotations.openWorldHint).toBe(['setup', 'warmup'].includes(tool.name));
+    expect('lang' in tool.inputSchema.properties).toBe(tool.name !== 'help');
+  }
+  expect(prepare('setup', { offline: true }).given).toEqual({ offline: true, background: true });
+  expect(prepare('focus', { project, index: 0, off: false }).given).toEqual({ project, index: 0, on: true });
+});
+
+it('accepts idle minutes and literal option-like text without forwarding unsupported switches', () => {
+  for (const idle of ['0', '5', '5m']) expect(prepare('start', { classpath: file, idle }).given).toMatchObject({ idle });
+  for (const idle of ['5h', '1.5', '-1', '', 5, null]) expect(() => prepare('start', { classpath: file, idle })).toThrow();
+  for (const text of ['--timeout', '-h', '--help', '--port', '--lang', '--project']) {
+    expect(prepare('type', { project, text }).given).toEqual({ project, text });
+    expect(prepare('scroll', { project, until: text }).given).toEqual({ project, until: text });
+  }
+  for (const [name, args] of [
+    ['status', {}], ['status', { project: 'relative/path' }], ['status', { project: file + '/missing' }],
+    ['status', { project, port: 8791 }], ['board', {}], ['show', { target: 'Screen.kt' }], ['show', { target: '--help' }],
+    ['show', { target: file, index: -1 }], ['show', { target: file, index: true }],
+    ['show', { target: file, params: { '--port': '1' } }], ['show', { target: file, lang: '--port' }],
+    ['wait', { files: ['Screen.kt'] }], ['wait', { files: [file], timeout: 111 }], ['warmup', { file, module: '--project' }],
+    ['touch', { project, at: 'A.kt:1', x: 1, y: 2 }], ['touch', { project, x: 1 }],
+    ['focus', { project, index: 0, on: true, off: true }], ['scroll', { project, amount: 11 }],
+    ['start', { classpath: file, fg: true }], ['previews', { project }], ['setup', { project }], ['start', { classpath: file, project }],
+  ]) expect(() => prepare(name, args), JSON.stringify({ name, args })).toThrow(TypeError);
+});
+
+it('selects working directories by file, project or global command, and preserves bare targets', () => {
+  for (const target of ['Preview', 'Preview#1', 'example.Preview']) {
+    expect(prepare('show', { target, project, timeout: 7 })).toMatchObject({ cwd: project, given: { target, timeout: 7 } });
+  }
+  expect(prepare('wait', { files: [file] }).given).toEqual({ files: [file], timeout: 50 });
+  expect(prepare('touch', { at: 'Screen.kt:12#2', project }).cwd).toBe(project);
+  expect(prepare('stop', { mine: true }).cwd).toBe(homedir());
+  expect(prepare('paths', {}).cwd).toBe(homedir());
+  expect(prepare('start', { classpath: file, watch: ['/a', '/b'] }).cwd).toBe(project);
+  expect(prepare('warmup', { module: ':app', out: '/elsewhere/cp.json', project }).cwd).toBe(project);
+  expect(prepare('board', { project }).limit).toBe(120);
+  expect(help({ topic: 'failures' })).toContain('COMPILE');
+  for (const [name, key] of [['type', 'text'], ['scroll', 'until']]) {
+    expect(() => prepare(name, { project, [key]: 1 })).toThrow();
+  }
+});

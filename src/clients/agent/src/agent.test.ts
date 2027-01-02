@@ -3,11 +3,12 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import contract from '../../../contract/commands.json' with { type: 'json' };
+import { answered } from './answer.ts';
 import { bindLauncher, runAgent, validateAgentInput, type AgentLauncher, type AgentInput, type Command, type Options } from './index.ts';
 
 const root = join(import.meta.dirname, '../../../..');
 const examples = join(root, 'src/server/app/src/test/contract');
-const cli = join(root, 'tests/cli');
+const clientTests = join(root, 'tests/client');
 const options: Options = { cwd: root, env: {} };
 const target = { port: '9001', key: 'repo' };
 const sourceFile = join(root, 'A.kt');
@@ -125,30 +126,47 @@ it('matches existing golden outputs for drawing and waiting', async () => {
     const runtime = launcher();
     runtime.checkedRequest.mockResolvedValue(wire(fixture(name)));
     const { code, data } = await runAgent(command, inputs[command], () => runtime, options);
-    const golden = JSON.parse(readFileSync(join(cli, 'golden', scenario + '.json'), 'utf8').replaceAll('<port>', '9001'));
+    const golden = JSON.parse(readFileSync(join(clientTests, 'golden', scenario + '.json'), 'utf8').replaceAll('<port>', '9001'));
     expect({ exit: code, stdout: data }, scenario).toEqual(golden);
   }
 });
 
-it('uses the launcher outcome table for local replies without inventing image results', async () => {
+it('matches the shared outcome table including the response header, follow-up and changed flags', async () => {
   const rows = readFileSync(join(examples, 'outcomes.tsv'), 'utf8').trim().split('\n').slice(1);
+  expect(new Set(rows.map(row => row.split('\t')[1]))).toEqual(new Set(['launcher', 'server']));
   for (const row of rows) {
-    const [, side, name, input, , exit, outcome, next] = row.split('\t');
-    if (side !== 'launcher') continue;
+    const [scenario, side, name, input, http, exit, outcome, next, changed] = row.split('\t');
     const command = name as Command;
-    const data = JSON.parse(readFileSync(join(cli, 'outcomes', input + '.json'), 'utf8'));
     const runtime = launcher();
-    const reply = { code: Number(exit), data };
-    if (command === 'show') {
-      runtime.needsStart.mockResolvedValue(true);
-      runtime.startFor.mockResolvedValue({ kind: 'reply', reply });
-    } else runtime.run.mockResolvedValue(reply);
+    if (side === 'server') {
+      const response = fixture(input);
+      expect(response.status, scenario).toBe(Number(http));
+      expect(Object.keys(response.body).slice(0, 3)).toEqual(contract.answer.head);
+      runtime.checkedRequest.mockResolvedValue(wire(response));
+    } else {
+      const data = JSON.parse(readFileSync(join(clientTests, 'outcomes', input + '.json'), 'utf8'));
+      const reply = { code: Number(exit), data };
+      if (command === 'show') {
+        runtime.needsStart.mockResolvedValue(true);
+        runtime.startFor.mockResolvedValue({ kind: 'reply', reply });
+      } else runtime.run.mockResolvedValue(reply);
+    }
     const answer = await runAgent(command, inputs[command], () => runtime, options);
-    expect(answer.code).toBe(Number(exit));
-    expect(answer.data).toMatchObject({ ...data, outcome, exitCode: Number(exit) });
-    expect(Object.keys(answer.data!).slice(0, 3)).toEqual(contract.answer.head);
-    if (command === 'show') expect(answer.data).toMatchObject({ rendered: null, fresh: null });
-    if (next !== '-') expect(answer.data?.nextCall).toMatchObject({ tool: next.split('?')[0] });
+    const data = answer.data!;
+    expect(answer.code, scenario).toBe(Number(exit));
+    expect(data, scenario).toMatchObject({ ok: expect.any(Boolean), outcome, exitCode: Number(exit) });
+    expect(contract.answer.outcomes).toContain(data.outcome);
+    expect(Object.keys(data).slice(0, 3)).toEqual(contract.answer.head);
+    const slot = data.nextCall as { tool: string; choose?: string } | undefined;
+    expect(slot ? [slot.tool, slot.choose].filter(Boolean).join('?') : '-', scenario).toBe(next);
+    if (changed !== '-') {
+      const cards = Array.isArray(data.cards) ? data.cards : [data];
+      expect(cards.map(card => card.changed)).toEqual(changed.split(',').map(value => value === 'true'));
+    }
+    if (side === 'launcher') {
+      expect(data).toMatchObject(JSON.parse(readFileSync(join(clientTests, 'outcomes', input + '.json'), 'utf8')));
+      if (command === 'show') expect(data).toMatchObject({ rendered: null, fresh: null });
+    }
   }
 });
 
@@ -381,4 +399,104 @@ it('connects launcher results, server records and startup through one call-scope
   expect(startFor).toHaveBeenCalledTimes(2 + incomplete.length);
   runtime.checkedRequest.mockResolvedValue(wire(fixture('status')));
   expect((await runAgent('status', {}, create, options)).data?.servers).toHaveLength(2);
+});
+
+it('seals every early failure by the declared outcome and image policy, without changing plain logs', () => {
+  for (const spec of contract.commands) {
+    for (const data of [{ ok: false, error: 'x' }, { ok: false, error: 'x', exitCode: 3 }]) {
+      const output = answered(spec.name as Command, { code: 3, data }, '').data!;
+      expect(output).toMatchObject({ ...data, exitCode: 3 });
+      expect('outcome' in output).toBe(spec.outcome);
+      expect(contract.answer.image.filter(key => key in output)).toEqual(spec.draws ? contract.answer.image : []);
+      if (spec.draws) expect(output).toMatchObject({ rendered: null, fresh: null });
+    }
+  }
+  const text = 'line one\nline two\n';
+  expect(answered('log', { code: 0, text, data: null }, '').text).toBe(text);
+});
+
+it('rejects malformed port ranges before contacting a server', async () => {
+  const create = vi.fn(launcher);
+  for (const base of ['87x1', '08791', '0', '65536']) {
+    const result = await runAgent('status', {}, create, { ...options, env: { PREVUE_PORT_BASE: base } });
+    expect(result).toMatchObject({ code: 2, data: { error: expect.stringContaining('PREVUE_PORT_BASE') } });
+  }
+  expect(create).not.toHaveBeenCalled();
+});
+
+it('sends only explicit focus controls, keeping system UI distinct from orientation and edge-to-edge', async () => {
+  const runtime = launcher();
+  const cases: AgentInput<'focus'>[] = [
+    { index: 0, device: 'duo', folded: true, orientation: 'landscape-right' },
+    { index: 0, size: 'fold8-folded-land' }, { index: 0, systemUi: 'off' }, { index: 0, edgeToEdge: 'on' },
+    { index: 0, edgeToEdge: 'auto' },
+  ];
+  for (const given of cases) {
+    await runAgent('focus', given, () => runtime, options);
+    const [, path, , payload] = runtime.checkedRequest.mock.lastCall!;
+    expect(path).toBe('/focus');
+    expect(JSON.parse(payload!)).toEqual({ ...given, by: 'agent' });
+  }
+  for (const flag of ['landscape', 'deviceInsets']) {
+    await expect(runAgent('focus', { index: 0, [flag]: 'on' }, () => runtime, options)).rejects.toThrow();
+  }
+});
+
+it('uses the new port for a failed drawing, and never retries startup or authentication', async () => {
+  const runtime = launcher();
+  runtime.needsStart.mockResolvedValueOnce(true);
+  runtime.startFor.mockResolvedValue({ kind: 'started', port: '9002', reply: { code: 0, data: {} } });
+  runtime.checkedRequest.mockResolvedValue(wire(fixture('show.error')));
+  const env = { PREVUE_LANG: 'zh-Hans' };
+  const reply = await runAgent('show', inputs.show, () => runtime, { ...options, env });
+  expect(reply).toMatchObject({ code: 1, data: { started: true, viewer: 'http://127.0.0.1:9002/?lang=zh-Hans' } });
+  expect(runtime.markRecent).not.toHaveBeenCalled();
+  runtime.needsStart.mockResolvedValueOnce(true);
+  runtime.startFor.mockResolvedValue({ kind: 'started', port: '9002', reply: { code: 3, data: { authenticationFailed: true } } });
+  expect(await runAgent('show', inputs.show, () => runtime, options)).toMatchObject({ code: 3, data: { authenticationFailed: true } });
+  expect(runtime.checkedRequest).toHaveBeenCalledTimes(1);
+  expect(runtime.startFor).toHaveBeenCalledTimes(2);
+});
+
+it('asks for detailed cards on show and wait once, returning the server image metadata intact', async () => {
+  for (const command of ['show', 'wait'] as const) {
+    const runtime = launcher();
+    const response = fixture('wait.detail');
+    runtime.checkedRequest.mockResolvedValue(wire(response));
+    const answer = await runAgent(command, inputs[command], () => runtime, { ...options, detail: true });
+    expect(runtime.checkedRequest).toHaveBeenCalledExactlyOnceWith('9001', '/' + command, 170, expect.any(String));
+    expect(JSON.parse(runtime.checkedRequest.mock.calls[0][3]!)).toEqual({
+      ...inputs[command], by: 'agent', detail: true, timeout: 50,
+    });
+    expect(answer.data?.cards).toEqual(response.body.cards);
+  }
+});
+
+it('keeps the original start failure for both a file and a preview name', async () => {
+  for (const named of [false, true]) {
+    const runtime = launcher();
+    const file = join(import.meta.dirname, 'index.ts');
+    runtime.findPreview.mockResolvedValue({ repo: root, file });
+    runtime.startFor.mockResolvedValue({ kind: 'reply', reply: { code: 1, data: { ok: false, error: 'start failed' } } });
+    const reply = await runAgent('show', { target: named ? 'Missing' : file }, () => runtime, options);
+    expect(reply).toMatchObject({ code: 1, data: { outcome: 'Failed', error: 'start failed' } });
+    expect(runtime.checkedRequest).toHaveBeenCalledTimes(1);
+    expect(runtime.startFor).toHaveBeenCalledTimes(1);
+  }
+});
+
+it('retains the busy status and both settled and immediate touch results', async () => {
+  const runtime = launcher();
+  const status = fixture('status');
+  status.body.busy = true;
+  runtime.checkedRequest.mockResolvedValueOnce(wire(status));
+  expect(await runAgent('status', {}, () => runtime, options)).toMatchObject({ code: 0, data: status.body });
+  for (const noSettle of [false, true]) {
+    const response = fixture(noSettle ? 'touch.no-settle' : 'touch');
+    runtime.checkedRequest.mockResolvedValueOnce(wire(response));
+    const input = { x: 10, y: 10, action: 'tap' as const, ...(noSettle && { noSettle }) };
+    const reply = await runAgent('touch', input, () => runtime, options);
+    expect(reply).toMatchObject({ code: response.body.exitCode, data: response.body });
+    expect(JSON.parse(runtime.checkedRequest.mock.lastCall![3]!)).toEqual({ ...input, by: 'agent' });
+  }
 });

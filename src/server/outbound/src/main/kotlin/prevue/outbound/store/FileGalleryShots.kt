@@ -31,7 +31,8 @@ public class FileGalleryShots(
     private val maxBytes: Long = galleryMaxMb(System.getenv("PREVUE_GALLERY_MAX_MB")) * 1024 * 1024,
     private val clock: Clock,
 ) : GalleryShots {
-    private class Entry(val path: String, val sheets: Int, val shots: Map<Int, GalleryShot>, val failedAt: Map<Int, Long>)
+    private class FailureMark(val at: Long)
+    private class Entry(val path: String, val sheets: Int, val shots: Map<Int, GalleryShot>, val failures: Map<Int, FailureMark>)
 
     private val lock = Mutex()
     private val loaded = lazy { MutableStateFlow(load()) }
@@ -47,24 +48,34 @@ public class FileGalleryShots(
             Files.move(tmp.toPath(), File(dir, "$index.png").toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
             val shot = GalleryShot("$key-$index", index, out.preview.functionName, out.preview.paramLabel, w, h, clock.nowMs())
             val prev = sameShape(key, sheets)
-            record(key, dir, Entry(file.location, sheets, prev?.shots.orEmpty() + (index to shot), prev?.failedAt.orEmpty() - index))
+            record(key, dir, Entry(file.location, sheets, prev?.shots.orEmpty() + (index to shot), prev?.failures.orEmpty() - index))
             prune(key)
             shot
         }
     }
 
-    override suspend fun fail(file: SourceId, sheets: Int, index: Int): Unit = withContext(dispatchers.io) {
+    override suspend fun fail(file: SourceId, sheets: Int, index: Int): GalleryShots.Failure = withContext(dispatchers.io) {
         val key = keyOf(file)
         lock.withLock {
             val dir = File(root, key).apply { mkdirs() }
             val prev = sameShape(key, sheets)
-            record(key, dir, Entry(file.location, sheets, prev?.shots.orEmpty() - index, prev?.failedAt.orEmpty() + (index to clock.nowMs())))
+            val mark = FailureMark(clock.nowMs())
+            record(key, dir, Entry(file.location, sheets, prev?.shots.orEmpty() - index, prev?.failures.orEmpty() + (index to mark)))
+            GalleryShots.Failure { forget(key, index, mark) }
+        }
+    }
+
+    private suspend fun forget(key: String, index: Int, mark: FailureMark): Unit = withContext(dispatchers.io) {
+        lock.withLock {
+            val current = entries[key] ?: return@withLock
+            if (current.failures[index] !== mark) return@withLock
+            record(key, File(root, key), Entry(current.path, current.sheets, current.shots, current.failures - index))
         }
     }
 
     override suspend fun forgetFailures(): Unit = withContext(dispatchers.io) {
         lock.withLock {
-            for ((key, e) in entries.filterValues { it.failedAt.isNotEmpty() }) record(key, File(root, key), Entry(e.path, e.sheets, e.shots, emptyMap()))
+            for ((key, e) in entries.filterValues { it.failures.isNotEmpty() }) record(key, File(root, key), Entry(e.path, e.sheets, e.shots, emptyMap()))
         }
     }
 
@@ -72,7 +83,7 @@ public class FileGalleryShots(
         val key = keyOf(file)
         val e = entries[key] ?: return null
         val shots = e.shots.values.filter { File(File(root, key), "${it.index}.png").isFile }.sortedBy { it.index }
-        return KeptGallery(e.sheets, shots, e.failedAt)
+        return KeptGallery(e.sheets, shots, e.failures.mapValues { it.value.at })
     }
 
     override fun image(id: String): RenderArtifact? {
@@ -88,7 +99,7 @@ public class FileGalleryShots(
 
     private fun record(key: String, dir: File, next: Entry) {
         val limit = minOf(next.sheets, GalleryShots.TRY)
-        val entry = Entry(next.path, next.sheets, next.shots.filterKeys { it < limit }, next.failedAt.filterKeys { it < limit })
+        val entry = Entry(next.path, next.sheets, next.shots.filterKeys { it < limit }, next.failures.filterKeys { it < limit })
         (entries[key]?.shots.orEmpty().keys - entry.shots.keys).forEach { File(dir, "$it.png").delete() }
         loaded.value.update { it + (key to entry) }
         writeMeta(dir, entry)
@@ -118,7 +129,7 @@ public class FileGalleryShots(
             "shots" to e.shots.values.sortedBy { it.index }.map {
                 mapOf("i" to it.index, "name" to it.name, "variant" to it.variant, "w" to it.width, "h" to it.height, "at" to it.drawnAt)
             },
-            "failed" to e.failedAt.entries.sortedBy { it.key }.map { mapOf("i" to it.key, "at" to it.value) },
+            "failed" to e.failures.entries.sortedBy { it.key }.map { mapOf("i" to it.key, "at" to it.value.at) },
         )
         val tmp = Files.createTempFile(dir.toPath(), ".$META-", ".tmp").toFile()
         tmp.writeText(Json.str(json))
@@ -155,7 +166,7 @@ public class FileGalleryShots(
                 (it["at"] as Number).toLong())
         }.filter { File(dir, "${it.index}.png").isFile }
         val failed = (m["failed"] as List<*>?).orEmpty().map { it as Map<*, *> }
-            .associate { (it["i"] as Number).toInt() to (it["at"] as Number).toLong() }
+            .associate { (it["i"] as Number).toInt() to FailureMark((it["at"] as Number).toLong()) }
         return Entry(m["path"] as String, (m["sheets"] as Number).toInt(), shots.associateBy { it.index }, failed)
     }
 

@@ -10,7 +10,11 @@ function harness(files: PreviewFile[] = [file('a'), file('b')]) {
   const server = { files, ready: true, down: false };
   const lists: Array<() => void> = [], asked: string[] = [];
   const gallery = createGallery({
-    loadFiles: () => new Promise((resolve, reject) => { const { ready, files } = server; lists.push(() => (server.down ? reject(new Error('down')) : resolve({ ready, files }))); }),
+    loadFiles: () => new Promise(resolve => {
+      const { ready, files } = server;
+      lists.push(() => resolve(server.down ? { status: 'loadFailed', files: null }
+        : ready ? { status: 'ready', files } : { status: 'loading', files: null }));
+    }),
     askCard: async path => { asked.push(path); if (server.down) throw new Error('down'); return drawn; },
   });
   const listed = async () => { lists.shift()!(); await flush(); };
@@ -80,7 +84,7 @@ describe('다시 들어올 때', () => {
     await flush();
     h.gallery.leave();
     await visit(h);
-    expect(h.gallery.getState()).toMatchObject({ ready: true, sections: [] });
+    expect(h.gallery.getState()).toMatchObject({ status: 'loadFailed', sections: null });
     h.server.down = false;
     h.gallery.filesChanged();
     await h.listed();
@@ -108,7 +112,7 @@ describe('다시 들어올 때', () => {
     h.server.ready = true;
     h.gallery.filesChanged();
     await h.listed();
-    expect(h.gallery.getState().ready).toBe(true);
+    expect(h.gallery.getState().status).toBe('ready');
     expect(h.gallery.cards.get('a').status).toBe('done');
   });
 });

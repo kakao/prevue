@@ -21,7 +21,7 @@ function Sheet({ answer }: { answer?: CardAnswer }) {
   const [{ gallery, stop }] = useState(() => {
     let timer: number | undefined;
     const gallery = createGallery({
-      loadFiles: async () => ({ ready: true, files: pearlFiles }),
+      loadFiles: async () => ({ status: 'ready', files: pearlFiles }),
       askCard: () => answer ? Promise.resolve(answer) : new Promise(resolve => {
         timer = window.setTimeout(() => resolve(sheets(3)), 2000);
       }),

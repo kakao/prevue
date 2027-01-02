@@ -1,6 +1,8 @@
 package prevue.application.service
 
 import prevue.domain.model.SourceId
+import prevue.domain.model.Verbatim
+import prevue.domain.policy.FreshnessPolicy
 import java.time.Instant
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,9 +66,9 @@ class Workspace(
         store.edit { it.withMiss(round, size) }
     }
 
-    fun noteCreated(created: List<SourceId>, deleted: List<SourceId>) {
+    fun noteCreated(created: List<SourceId>, deleted: List<SourceId>, seeded: Boolean = false) {
         if (created.isEmpty() && deleted.isEmpty()) return
-        store.edit { it.withCreated(created, deleted.toSet()) }
+        store.edit { it.withCreated(created, deleted.toSet(), seeded) }
     }
 
     fun noteStale(reason: String, detail: StaleReason) {
@@ -132,14 +134,28 @@ class WorkspaceEditor internal constructor(
         update { it.copy(newFiles = it.newFiles - done) }
     }
 
-    fun markFailed(files: Collection<SourceId>) { update { it.copy(failedSources = it.failedSources + files) } }
-
-    fun forgetFailed(files: Collection<SourceId>) {
-        val done = files.toSet()
+    fun markFailed(files: Collection<SourceId>, reason: StaleReason) {
         update { state ->
-            if (state.failedSources.none { it in done }) return@update state
+            val failure = reason.copy(missesSave = files.any(state.seedFiles::contains))
+            state.copy(failedSources = state.failedSources + files, stale = state.stale + (StaleReasons.COMPILE to failure))
+        }
+    }
+
+    fun resolveSources(files: Collection<SourceId>) {
+        if (files.isEmpty()) return
+        val done = files.toSet()
+        update {
+            val state = it.copy(newFiles = it.newFiles - done, seedFiles = it.seedFiles - done)
+            if (state.failedSources.none { file -> file in done }) return@update state
             val next = state.withoutFailed(done)
-            if (next.failedSources.isEmpty()) next.copy(stale = next.stale - StaleReasons.COMPILE) else next
+            if (next.failedSources.isEmpty()) return@update next.copy(stale = next.stale - StaleReasons.COMPILE)
+            val reason = next.stale[StaleReasons.COMPILE] ?: return@update next
+            val paths = next.failedSources.map { file -> file.location }
+            if (reason.files.all { path -> path in paths }) return@update next
+            val messages = next.lastCompileFailure?.compile?.messages.orEmpty()
+            val error = FreshnessPolicy.firstError(paths, messages)?.let(::Verbatim)
+            val remaining = reason.copy(files = paths, message = error, missesSave = next.failedSources.any(next.seedFiles::contains))
+            next.copy(stale = next.stale + (StaleReasons.COMPILE to remaining))
         }
     }
 

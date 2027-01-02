@@ -2,6 +2,7 @@ package prevue.application.service
 
 import prevue.application.service.HotReload.Companion.reloadAnswer
 import prevue.domain.model.BuildOutput
+import prevue.domain.policy.StaleReasons
 import prevue.server.fake.observedSource
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
@@ -140,10 +141,26 @@ class UseCaseTest {
         val kept = java.io.File(fx.srcRoot, "demo/Shape.kt").apply { writeText("package demo\nval blob = 1\n") }
         val edited = java.io.File(fx.srcRoot, "demo/Edited.kt").apply { writeText("package demo\nval edited = 1\n") }
         fx.compiler.built = mapOf(":app" to kept.lastModified() - 60_000)
-        fx.compiler.kept = mapOf(kept.canonicalPath to kept.lastModified(), edited.canonicalPath to edited.lastModified() - 1_000)
+        fx.compiler.kept = mapOf(kept.canonicalPath to kept.readText(), edited.canonicalPath to "old")
         val uc = watched()
         assertTrue(kept.observedSource().id !in uc.workspace.now.newFiles)
         assertTrue(edited.observedSource().id in uc.workspace.now.newFiles, "이어 쓴 뒤에 또 바뀐 소스는 시드다")
+    }
+
+    @Test fun `과거 시각으로 저장된 의존 파일만 시드에 넣고 최신 공통 소스는 붙잡지 않는다`() {
+        val screen = fx.file
+        val edited = java.io.File(fx.srcRoot, "demo/Edited.kt").apply { writeText("package demo\nval n = 2"); setLastModified(1000) }
+        val common = java.io.File(fx.srcRoot, "demo/Common.kt").apply { writeText("package demo\nexpect fun value(): Int") }
+        fx.compiler.built = mapOf(":app" to screen.lastModified() + 60_000)
+        common.setLastModified(screen.lastModified() + 120_000)
+        fx.compiler.kept = mapOf(screen.canonicalPath to screen.readText(), edited.canonicalPath to "package demo\nval n = 1", common.canonicalPath to common.readText())
+        val uc = fx.graph()
+        val ws = uc.workspace
+        runBlocking { uc.watchers.noteBehindBuild() }
+        assertEquals(setOf(edited.observedSource().id), ws.now.newFiles)
+        runBlocking { uc.tabs.openPreview(screen.path, null, emptyMap(), "test") }
+        assertEquals(listOf(listOf(screen.canonicalFile, edited.canonicalFile)), fx.compiler.compiled.toList())
+        assertFalse(StaleReasons.EXPECT_ACTUAL in ws.now.stale)
     }
 
     @Test fun `빌드 시각을 모르면 소스를 새 파일로 올리지 않는다`() {

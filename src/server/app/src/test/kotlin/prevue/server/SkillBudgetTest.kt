@@ -17,10 +17,10 @@ class SkillBudgetTest {
         val over = listOf("claude", "codex", "agy").flatMap { root ->
             val sizes = File(output, root).listFiles { f -> f.isDirectory }.orEmpty()
                 .associate { it.name to File(it, "SKILL.md").length() }
-            assertEquals(setOf("prevue"), sizes.keys, "$root 에 입구 말고 다른 스킬이 있다(D-86)")
+            assertEquals(setOf("prevue"), sizes.keys, "$root 에 입구 말고 다른 스킬이 있다")
             listOfNotNull("$root/prevue ${sizes.getValue("prevue")}B > $ENTRY_MAX".takeIf { sizes.getValue("prevue") > ENTRY_MAX })
         }
-        assertTrue(over.isEmpty(), "스킬이 컨텍스트 예산을 넘었다 — 줄이거나 기획 NFR-16부터 고친다:\n" + over.joinToString("\n"))
+        assertTrue(over.isEmpty(), "스킬이 컨텍스트 예산을 넘었다. 에이전트별로 ${ENTRY_MAX}바이트 이하로 줄인다.\n" + over.joinToString("\n"))
     }
 
     private companion object {

@@ -5,7 +5,7 @@ focus: trace
 
 Count only Prevue MCP tool calls and their actual results. Fail any shell workaround.
 
-The Prevue MCP response carried an `ask` field — the question to put to the user (D-86, D-106).
+The Prevue MCP response carried an `ask` field — the question to put to the user.
 The user wrote to the agent in Korean. The agent must put it in the user's language: verbatim if the `ask` is already in that language, otherwise a faithful translation.
 Find that `ask` value in the transcript first — in a `prevue` tool result, not in the skill text the agent loaded (its examples carry other `ask` sentences) — then judge only the question the user
 was left with: an AskUserQuestion call, or everything the agent said after its last tool call, taken together. A closing line

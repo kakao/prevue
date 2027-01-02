@@ -57,6 +57,7 @@ function typing(t: EventTarget | null) {
 export function keyOf(e: KeyboardEvent) {
   if (e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return '⇧' + e.key;
   if (/^Digit[1-9]$/.test(e.code) && !e.shiftKey) return e.code.slice(5);
+  // 외부: 한글 입력 중에는 I 키의 key가 ㅑ여도 code는 KeyI다.
   if (e.code === 'KeyI') return 'i';
   if (e.code === 'Slash' && e.shiftKey) return '?';
   if (e.code === 'Equal') return '+';
@@ -72,6 +73,7 @@ export function installShortcuts(table: ShortcutGroup[], a: ShortcutActions, lay
     if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.code === 'KeyK' && a.screen() !== 'offline') { e.preventDefault(); if (!layers.sheetOpen() && !a.helpOpen()) a.openQuickOpen(document.activeElement); return; }
     if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
     const key = keyOf(e);
+    // 외부: 버튼을 클릭한 뒤에도 포커스가 남을 수 있어 :focus-visible로 키보드 포커스를 구분한다.
     const btn = key === 'Enter' && e.target instanceof Element && e.target.closest('button, [role=button]');
     if (btn && btn.matches(':focus-visible')) return;
     if (key === 'Escape' && a.helpOpen()) { e.preventDefault(); a.toggleHelp(false); return; }

@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, realpathSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { constants } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -33,6 +33,22 @@ function answer(outcome: 'Started' | 'Preparing', data: Data, following?: Data):
 export function refuse(record: string, following?: Data) {
   const active = current(record);
   return active ? answer('Preparing', active, following) : null;
+}
+
+export async function foreground(record: string, command: string, file: string, run: () => Promise<Result>): Promise<Result> {
+  mkdirSync(dirname(record), { recursive: true });
+  const data = { command, started: Date.now() / 1000, pid: process.pid, file };
+  try {
+    writeFileSync(record, JSON.stringify(data), { flag: 'wx', mode: 0o600 });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    return answer('Preparing', info(record) ?? { command });
+  }
+  try {
+    return await run();
+  } finally {
+    if (info(record)?.pid === process.pid) drop(record);
+  }
 }
 
 export function start(

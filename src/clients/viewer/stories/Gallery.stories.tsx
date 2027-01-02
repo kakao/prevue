@@ -39,7 +39,7 @@ function Grid({ loading = false }: { loading?: boolean }) {
     if (!loading) cards.update(pearlFiles);
     return reset;
   }, [cards, reset, loading]);
-  return <div className="story-shell" ref={attach}><GalleryGrid sections={loading ? null : sections} ready={!loading} cards={cards} onOpen={() => {}} /></div>;
+  return <div className="story-shell" ref={attach}><GalleryGrid sections={loading ? null : sections} status={loading ? 'loading' : 'ready'} cards={cards} onOpen={() => {}} /></div>;
 }
 export const Pearl: Story = { render: () => <Grid /> };
 export const Loading: Story = { render: () => <Grid loading /> };

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, it } from 'vitest';
@@ -61,4 +61,15 @@ it('preserves failed command verdicts without attaching old images or reporting 
     { type: 'text', text: '🌏'.repeat(60000) + '\n[truncated: 1 more characters]' },
     { type: 'text', text: 'exit 3' }, { type: 'text', text: 'stderr (end):\n' + 'b'.repeat(4000) },
   ]);
+});
+
+it('matches the brief wait fixture and omits notes when the board fits', async () => {
+  const fixture = (name: string) => JSON.parse(readFileSync(
+    join(import.meta.dirname, '../../server/app/src/test/contract', name + '.json'), 'utf8')).example;
+  const concise = await resultOf('changed', { ...success, data: fixture('wait.detail') }, false);
+  expect(concise.content[0]).toEqual({ type: 'text', text: JSON.stringify(fixture('wait')) });
+  const board = await resultOf('board', { ...success, data: { cards: cards.slice(0, 2) } }, false);
+  expect(board.content.slice(1)).toEqual([thumb.block, original.block]);
+  expect((await resultOf('board', { ...success, data: card }, false)).content).toHaveLength(1);
+  expect((await resultOf('none', { ...success, data: { ...card, preview: {} } }, false)).content).toHaveLength(1);
 });

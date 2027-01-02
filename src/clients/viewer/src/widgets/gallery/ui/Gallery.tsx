@@ -1,4 +1,5 @@
 import { memo, useCallback, useRef, useSyncExternalStore } from 'react';
+import { fileListMessage, type FileListStatus } from '../../../entities/preview-files';
 import { useMessages } from '../../../shared/i18n/context';
 import type { Section } from '../model/cards';
 import type { GalleryModel } from '../model/gallery';
@@ -7,8 +8,8 @@ import { LiveCard } from './GalleryCard';
 import type { AttachImage } from './GalleryImage';
 import styles from './Gallery.module.css';
 
-export const GalleryGrid = memo(function GalleryGrid({ sections, ready, cards, attach, onOpen }: {
-  sections: Section[] | null; ready: boolean; cards: CardRequests; attach?: AttachImage; onOpen: (path: string, byKey: boolean) => void;
+export const GalleryGrid = memo(function GalleryGrid({ sections, status, cards, attach, onOpen }: {
+  sections: Section[] | null; status: FileListStatus; cards: CardRequests; attach?: AttachImage; onOpen: (path: string, byKey: boolean) => void;
 }) {
   const { phrase } = useMessages();
   return <div data-gallery="content">
@@ -20,14 +21,14 @@ export const GalleryGrid = memo(function GalleryGrid({ sections, ready, cards, a
     {sections?.length ? sections.map(({ name, cards: list }) => <section key={name ?? ''} className={styles.group} data-gallery="group">
       <h2 className={styles.groupTitle} data-gallery="groupTitle">{name ?? phrase('gallery.other')}<span>{list.length}</span></h2>
       <div className={styles.grid} data-gallery="grid">{list.map(({ file, text }) => <LiveCard key={file.path} file={file} text={text} cards={cards} attach={attach} onOpen={onOpen} />)}</div>
-    </section>) : <p className={styles.note} data-gallery="note">{phrase(sections && ready ? 'quickopen.none' : 'quickopen.loading')}</p>}
+    </section>) : <p className={styles.note} data-gallery="note" role="status">{phrase(fileListMessage[status])}</p>}
   </div>;
 });
 
 const restoreScroll = (top: number) => queueMicrotask(() => scrollTo(0, top));
 
 export function Gallery({ gallery, shown, boardTab, attach }: { gallery: GalleryModel; shown: boolean; boardTab: string | null; attach?: AttachImage }) {
-  const { sections, ready } = useSyncExternalStore(gallery.subscribe, gallery.getState, gallery.getState);
+  const { sections, status } = useSyncExternalStore(gallery.subscribe, gallery.getState, gallery.getState);
   const top = useRef(0), under = useRef(boardTab);
   under.current = boardTab;
   const enter = useCallback((view: HTMLElement | null) => {
@@ -42,6 +43,6 @@ export function Gallery({ gallery, shown, boardTab, attach }: { gallery: Gallery
     };
   }, [gallery]);
   return <section id="galleryView" hidden={!shown} ref={shown ? enter : undefined}>
-    <GalleryGrid sections={sections} ready={ready} cards={gallery.cards} attach={attach} onOpen={gallery.openSheet} />
+    <GalleryGrid sections={sections} status={status} cards={gallery.cards} attach={attach} onOpen={gallery.openSheet} />
   </section>;
 }

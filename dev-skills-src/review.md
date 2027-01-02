@@ -7,7 +7,7 @@
 리뷰어는 제품 코드의 동작과 설계를 정적으로 검토한다. 이 저장소에서는 공용 리뷰 스킬의 테스트 품질·검증 범위 판정을 생략한다. 테스트 실행, 커버리지, 단언의 적절성, 테스트 추가·삭제 판단은 구현 단계에서 다룬다.
 예외로 테스트 · 스크립트에도 `coding.md` 코멘트 컨벤션을 대고, 고정 대기를 조건 대기로 바꾼 줄은 공용 리뷰 스킬 테스트 거짓말의 "대리 지표 대기"대로 판정한다.
 `comment/stale` 때문에 걷은 주석과 `kotlin/file-length` 상한 때문에 바꾼 빈 줄 · 줄 합치기는 린트를 맞춘 변경이다 — 닿은 줄 밖에 있거나 커밋이 나뉘지 않았어도 공용 리뷰 스킬 고칠 것의 "요청과 무관한 … cleanup 혼입"으로 짚지 않는다.
-결정(`D-<n>`)을 뒤집는 diff는 물을 것이다 — 결정을 뒤집는 일은 사람이 정한다.
+기존 결정을 뒤집는 변경은 사람이 판단해야 하므로 리뷰에서 물을 것으로 분류한다.
 `plugin/`의 `LICENSE` · `NOTICE.md`만 바뀌고 루트의 원본이 그대로면 고칠 것이다 — `tools/plugin-copies.sh --check`는 릴리즈 PR에서만 돈다.
 
 ## 기준 ref
@@ -46,7 +46,7 @@ android --no-metrics docs fetch "<kb:// url>"   # 그 문서 전문
 
 ## 등급 분류 패턴
 
-`review` 스킬의 분류기(`scripts/review_tier.py`)가 이 블록을 읽는다. 형식과 규칙 순서는 그 스크립트 머리말이 갖는다.
+`review` 스킬의 ‘등급 분류’ 절에서 지정한 분류기가 이 블록을 읽는다. 형식과 규칙 순서는 그 분류기에서 확인한다.
 
 - **건너뛰기는 경로로 박는다** — Prevue에서는 `*.md`가 곧 동작이다(`skills-src/*/SKILL.md` · `dev-skills-src/` · `AGENTS.md`). 사람용 요약(README 두 벌)과 그림(`assets/`) · 이슈 양식만 건너뛴다. `CHANGELOG.md`는 건너뛰지 않는다 — `.github/workflows/release.yml`이 GitHub Release 본문을 여기서 뽑고 `tools/sync-version.sh`가 판 제목을 검사한다.
 - **가벼운 파일은 두지 않는다** — `src/server/`의 빌드 파일은 버전 핀을 갖고, 그것을 가볍다고 내리면 위험한 diff가 medium으로 빠진다.

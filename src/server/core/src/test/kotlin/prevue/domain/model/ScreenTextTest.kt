@@ -8,13 +8,13 @@ class ScreenTextTest {
     private val code = Regex("""(?:screenText|phrase)(?:OrNull)?\("([\w.]+)"""")
     private val sources = prevue.server.Sources.kotlinRoots.map { it.path to code } + listOf(
         "../../../src/clients/viewer" to Regex("""phrase\(['"]([\w.]+)['"]|data-t(?:-[\w-]+)?="([\w.]+)""""),
-        "../../launcher/prevue_prepare.py" to Regex("""say\("([\w.]+)"\)"""),
+        "../../launcher/src/prepare.ts" to Regex("""say\(['"]([\w.]+)['"]\)"""),
     )
 
     @Test fun `부르는 키가 모두 사전에 있다`() {
         val used = sources.flatMap { (dir, pattern) ->
             File(dir).walkTopDown().onEnter { it.name !in setOf("node_modules", "storybook-static") }
-                .filter { it.isFile && it.extension in setOf("kt", "js", "html", "py", "ts", "tsx") }.flatMap { f ->
+                .filter { it.isFile && it.extension in setOf("kt", "js", "html", "ts", "tsx") }.flatMap { f ->
                 pattern.findAll(f.readText()).map { m -> m.groupValues.drop(1).first { it.isNotEmpty() } to f.path }
             }.toList()
         }
