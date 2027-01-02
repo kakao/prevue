@@ -17,6 +17,9 @@ class NodeTargetTest {
 
     @Test fun `파일은 베이스네임으로 맞추고 번호는 1부터`() {
         assertEquals(NodeTarget.Spec("Card.kt", 12, null), NodeTarget.parse("/a/b/Card.kt:12"))
+        assertEquals(NodeTarget.Spec("Card.kt", 12, 3), NodeTarget.parse("""C:\repo\Card.kt:12#3"""))
+        assertEquals(NodeTarget.Spec("Card.kt", 12, null), NodeTarget.parse("""\\host\share\Card.kt:12"""))
+        assertEquals(NodeTarget.Spec("""A\B.kt""", 12, null), NodeTarget.parse("""/repo/src/A\B.kt:12"""))
         assertEquals(NodeTarget.Spec("Card.kt", 12, 3), NodeTarget.parse("Card.kt:12#3"))
         assertNull(NodeTarget.parse("Card.kt"))
         assertNull(NodeTarget.parse("Card.kt:12#0"))

@@ -1,12 +1,14 @@
 package prevue.inbound.http.bindings
 
-import com.sun.security.auth.module.UnixSystem
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.nio.file.attribute.AclEntryType
+import java.nio.file.attribute.AclFileAttributeView
+import java.nio.file.attribute.PosixFileAttributeView
 import java.nio.file.attribute.PosixFilePermissions
 import prevue.common.MonotonicClock
 import prevue.inbound.http.controller.http.RequestAuth
@@ -20,29 +22,64 @@ internal fun requireSessionPath(path: Path, uid: Int, directory: Boolean) {
 }
 
 public class SessionFiles(private val directory: File, private val port: Int, clock: MonotonicClock) {
-    private val uid = UnixSystem().uid.toInt()
     private val permissions = PosixFilePermissions.fromString("rw-------")
+    private val path = directory.toPath()
+    private val posix = Files.getFileStore(path).supportsFileAttributeView(PosixFileAttributeView::class.java)
+    private val uid = if (posix) {
+        val unix = Class.forName("com.sun.security.auth.module.UnixSystem")
+        (unix.getMethod("getUid").invoke(unix.getConstructor().newInstance()) as Long).toInt()
+    } else null
     private val auth: RequestAuth
 
     init {
         require(directory.name.matches(Regex("$port-[a-f0-9]{32}")))
-        requireSessionPath(directory.toPath(), uid, directory = true)
+        if (uid != null) {
+            requireSessionPath(path, uid, directory = true)
+        } else {
+            require(Files.isDirectory(path, NOFOLLOW_LINKS))
+            requirePrivateAcl(path.parent)
+            requirePrivateAcl(path)
+        }
         auth = RequestAuth(secret("agent"), secret("viewer"), clock)
         File(directory, "owner").writeText(ProcessHandle.current().pid().toString())
         File(directory, "respawn").delete()
     }
 
+    private fun requirePrivateAcl(file: Path) {
+        require(!Files.isSymbolicLink(file))
+        val view = requireNotNull(Files.getFileAttributeView(file, AclFileAttributeView::class.java, NOFOLLOW_LINKS))
+        val owner = Files.getOwner(path, NOFOLLOW_LINKS)
+        require(view.owner == owner)
+        require(view.acl.all { it.type() == AclEntryType.DENY || it.type() == AclEntryType.ALLOW && it.principal() == owner })
+    }
+
     private fun secret(name: String): String {
-        val file = directory.toPath().resolve(name)
-        requireSessionPath(file, uid, directory = false)
+        val file = path.resolve(name)
+        if (uid != null) {
+            requireSessionPath(file, uid, directory = false)
+        } else {
+            require(Files.isRegularFile(file, NOFOLLOW_LINKS))
+            requirePrivateAcl(file)
+        }
         return Files.newInputStream(file, NOFOLLOW_LINKS).bufferedReader().use { it.readText() }
     }
 
     public fun publish() {
-        val parent = directory.parentFile.toPath()
-        val temporary = Files.createTempFile(parent, "session-", ".tmp", PosixFilePermissions.asFileAttribute(permissions))
-        Files.writeString(temporary, directory.name)
-        Files.move(temporary, parent.resolve(port.toString()), ATOMIC_MOVE, REPLACE_EXISTING)
+        val parent = path.parent
+        val temporary = if (posix) {
+            Files.createTempFile(parent, "session-", ".tmp", PosixFilePermissions.asFileAttribute(permissions))
+        } else {
+            Files.createTempFile(parent, "session-", ".tmp")
+        }
+        try {
+            if (!posix) requirePrivateAcl(temporary)
+            Files.writeString(temporary, directory.name)
+            val target = parent.resolve(port.toString())
+            if (posix) Files.move(temporary, target, ATOMIC_MOVE, REPLACE_EXISTING)
+            else replaceWindowsSessionFile(temporary, target)
+        } finally {
+            Files.deleteIfExists(temporary)
+        }
     }
 
     public fun finish(restart: Boolean, respawn: Boolean) {

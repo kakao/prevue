@@ -1,13 +1,12 @@
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
 import { copyFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import * as bg from './background.ts';
+import { tail } from './hostFiles.ts';
 import { call, type Data, fail, NO_FREE_SEAT, objectOf, read, repoKey, repoRoot, type Result, ResultError, workerArgv } from './common.ts';
 import * as prep from './prepare.ts';
-import { dumpSchema, locateModule, outputsChanged } from './project.ts';
-import { terminateGroup } from './process.ts';
 import { requiredDumpIssue, withAsk } from './plan.ts';
+import { dumpSchema, locateModule, outputsChanged } from './project.ts';
+import { spawnOwned, waitOwned } from './process.ts';
 import { blockedAt } from './runtime.ts';
 import { hosts, keyOfStatus, serverStatus, startPaths, targetOf } from './seats.ts';
 import { reason, Server } from './server.ts';
@@ -27,23 +26,12 @@ function autostart(out: Data, runs: string, file: string) {
 
 export class Launcher extends Server {
   private async interruptible(argv: string[], signal: AbortSignal): Promise<Result> {
-    const [node, ...args] = argv;
-    const child = spawn(node, args, { stdio: ['ignore', 'ignore', 'inherit', 'ipc'], detached: true });
+    const child = spawnOwned(argv, 'ipc');
     let result: Result | undefined;
     child.once('message', (value: Result) => { result = value; });
-    let terminated: Promise<void> | undefined;
-    const cancel = () => {
-      if (child.pid) terminated = terminateGroup(child.pid, 3000);
-    };
-    signal.addEventListener('abort', cancel, { once: true });
-    try {
-      const [code] = await once(child, 'close');
-      signal.throwIfAborted();
-      return result ?? [{ ok: false, error: 'Launcher worker exited without a result' }, code || 1];
-    } finally {
-      signal.removeEventListener('abort', cancel);
-      await terminated;
-    }
+    const code = await waitOwned(child, signal, 3000);
+    signal.throwIfAborted();
+    return result ?? [{ ok: false, error: 'Launcher worker exited without a result' }, code || 1];
   }
 
   async run(command: LocalCommand, given: Data, port: string, key = ''): Promise<Result> {
@@ -58,15 +46,7 @@ export class Launcher extends Server {
         case 'setup': return await this.setup(given);
         case 'paths': return [paths(this.root, this.dist, this.projects), 0];
         case 'warmup': return await this.warmup(given, port);
-        case 'log': {
-          const log = spawn('tail', ['-n', String(given.lines ?? 40), this.logPath(port)], {
-            stdio: ['ignore', 'pipe', 'inherit'],
-          });
-          let text = '';
-          log.stdout.setEncoding('utf8').on('data', part => { text += part; });
-          const [code] = await once(log, 'close');
-          return [text.replace(/\n+$/, ''), code ?? 1];
-        }
+        case 'log': return await tail(this.logPath(port), given.lines ?? 40);
         case 'start': return await this.start(given, port, key);
         case 'stop': return await this.stop(given, port, key);
         default: fail('Unknown launcher command: ' + command);
@@ -167,16 +147,17 @@ export class Launcher extends Server {
         return [{ ok: false, missing: ['dump'], error: 'Kotlin outputs changed. Run warmup again to confirm the build inputs.' }, 3];
       }
       this.requireRuntime();
-      const file = given.file || (given.show?.startsWith('/') ? given.show.split('#')[0] : '');
+      const file = given.file || (given.show && isAbsolute(given.show) ? given.show.split('#')[0] : '');
       const repo = file && repoRoot(file);
       const requested = repo ? locateModule(repo, file)[0] : '';
       const issue = requiredDumpIssue([given.classpath, given.resourcesFrom].filter(Boolean), requested, file, false);
       if (issue) return [withAsk({ ok: false, missing: ['dump'], error: issue.why, ...issue }, ['dump']), 1];
       if (module && key) {
-        const overlay = '/overlay/' + module.replace(/^:+/, '').replaceAll(':', '_') + '"';
+        const overlay = '/overlay/' + module.replace(/^:+/, '').replaceAll(':', '_');
         for (const record of await this.seats.repoServers(key)) {
-          if (!record.includes(overlay)) continue;
-          const previous = record.split('\t')[0];
+          const [previous, status] = record.split('\t');
+          const current = objectOf(status).overlay;
+          if (typeof current !== 'string' || !current.replaceAll('\\', '/').endsWith(overlay)) continue;
           process.stderr.write(`prevue: stopping the server (${previous}) drawing another variant of ${module} and starting ${variant}\n`);
           await this.restart(previous, key, false);
           await this.awaitExit(previous);

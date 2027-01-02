@@ -24,13 +24,16 @@ object NodeTarget {
     }
 
     private val AT = Regex("""^(.+):(\d+)(?:#(\d+))?$""")
+    private val WINDOWS_ROOT = Regex("""^(?:[A-Za-z]:[/\\]|\\\\)""")
 
     fun parse(at: String): Spec? {
         val parts = AT.matchEntire(at.trim()) ?: return null
         val line = parts.groupValues[2].toIntOrNull() ?: return null
         val nth = parts.groupValues[3].takeIf { it.isNotEmpty() }?.let { it.toIntOrNull() ?: return null }
         if (nth != null && nth < 1) return null
-        return Spec(parts.groupValues[1].substringAfterLast('/'), line, nth)
+        val path = parts.groupValues[1]
+        val name = path.substringAfterLast('/')
+        return Spec(if (WINDOWS_ROOT.containsMatchIn(path)) name.substringAfterLast('\\') else name, line, nth)
     }
 
     fun candidates(nodes: List<ViewNode>, spec: Spec): List<ViewNode> {

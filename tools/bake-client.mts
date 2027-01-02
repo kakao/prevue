@@ -26,6 +26,9 @@ function overlay(source: string, target: string) {
 }
 
 export function bakeClient(output: string) {
+  const version = join(output, 'VERSION');
+  const existing = lstatSync(version, { throwIfNoEntry: false });
+  if (existing && !existing.isFile()) throw Error('Cannot replace output version: ' + version);
   for (const part of parts) {
     const target = join(output, part);
     const stat = lstatSync(target, { throwIfNoEntry: false });
@@ -46,7 +49,9 @@ export function bakeClient(output: string) {
   try {
     const runtime = join(staging, 'runtime');
     const mcp = join(repo, 'src/mcp');
-    cpSync(join(mcp, 'bin/prevue-mcp'), join(staging, 'bin/prevue-mcp'));
+    for (const command of ['prevue-mcp', 'prevue-mcp.cmd']) {
+      cpSync(join(mcp, 'bin', command), join(staging, 'bin', command));
+    }
     execFileSync(process.execPath, [join(repo, 'tools/bundle-client.mjs'), runtime], { stdio: 'inherit' });
     cpSync(join(mcp, 'bin/node.sh'), join(runtime, 'node.sh'));
     cpSync(join(mcp, 'help'), join(runtime, 'help'), { recursive: true });
@@ -54,6 +59,8 @@ export function bakeClient(output: string) {
     execFileSync('sh', [join(repo, 'tools/gen-agents.sh'), '--product', join(staging, 'skills')], { stdio: 'inherit' });
     for (const part of parts) overlay(join(staging, part), join(output, part));
     if (old) rmSync(legacy, { recursive: true });
+    const source = join(repo, 'plugin/VERSION');
+    if (resolve(version) !== source) cpSync(source, version);
   } finally {
     rmSync(staging, { recursive: true, force: true });
   }

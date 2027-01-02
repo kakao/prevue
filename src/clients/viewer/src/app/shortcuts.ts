@@ -43,7 +43,7 @@ export function shortcutTable(phrase: (key: string) => string, a: ShortcutAction
       { cap: ['×'], label: phrase('keys.tabs.close') },
     ] },
     { group: phrase('keys.group.anywhere'), rows: [
-      { keys: ['/'], cap: ['/', '⌘K'], label: phrase('keys.any.open'), when: () => a.screen() !== 'offline', run: () => a.openQuickOpen(document.activeElement) },
+      { keys: ['/'], cap: ['/'], label: phrase('keys.any.open'), when: () => a.screen() !== 'offline', run: () => a.openQuickOpen(document.activeElement) },
       { cap: [phrase('keys.cap.click')], label: phrase('keys.any.point') },
       { keys: ['?'], cap: ['?'], label: phrase('keys.any.help'), when: () => true, run: () => a.toggleHelp(!a.helpOpen(), true) },
     ] },

@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { call, type Data, objectOf, read, repoKey, say } from './common.ts';
+import { pathKey } from './host.ts';
 import { rootBuildFiles } from './java.ts';
 
 const variantDirs = ['compile_symbol_list', 'javac', 'runtime_library_classes_jar', 'runtime_library_classes_dir',
@@ -59,14 +60,17 @@ type ModuleLocation = [module: string, problem: null] | [module: '', problem: Da
 
 export function locateModule(repo: string, file: string, forWarmup = false): ModuleLocation {
   const layout = Object.entries(moduleLayout(repo)).filter(([module]) => module !== ':');
-  const modules = new Map(layout.map(([module, path]) => [path, module]));
+  const modules = new Map(layout.map(([module, path]) => [pathKey(path), module]));
+  const root = pathKey(repo);
   let folder = resolve(file || repo);
   if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) folder = dirname(folder);
-  while (folder !== repo && folder !== dirname(folder)) {
-    const module = modules.get(folder);
+  while (folder !== dirname(folder)) {
+    const key = pathKey(folder);
+    if (key === root) break;
+    const module = modules.get(key);
     if (module) return [module, null];
     if (['build.gradle.kts', 'build.gradle'].some(name => statSync(join(folder, name), { throwIfNoEntry: false })?.isFile())) {
-      return [':' + relative(repo, folder).replaceAll('/', ':'), null];
+      return [':' + relative(repo, folder).replaceAll(sep, ':'), null];
     }
     folder = dirname(folder);
   }
@@ -165,8 +169,8 @@ export function dumpPath(projects: string, repo: string, module: string, variant
 
 function buildFiles(repo: string, data: Data) {
   const module = data.project || '';
-  const mod = modulePath(module) ? relative(repo, moduleDir(repo, module, data.moduleDirs)) : '';
-  const included = (data.includedBuildFiles || []).map((path: string) => relative(data.repoRoot || repo, path));
+  const mod = modulePath(module) ? relative(repo, moduleDir(repo, module, data.moduleDirs)).replaceAll(sep, '/') : '';
+  const included = (data.includedBuildFiles || []).map((path: string) => relative(data.repoRoot || repo, path).replaceAll(sep, '/'));
   return [...(mod ? [mod + '/build.gradle.kts', mod + '/build.gradle'] : []), ...rootBuildFiles, ...included];
 }
 
@@ -192,10 +196,11 @@ function changedFiles(path: string, data: Data) {
   if (data.buildFiles && data.repo) {
     return buildFiles(data.repo, data).filter(name => digest(join(data.repo, name)) !== (data.buildFiles[name] ?? null));
   }
-  const mark = '/' + modulePath(module) + '/build/';
-  const output: string | undefined = data.projectClassPath?.find((entry: string) => entry.includes(mark));
+  const mark = '/' + pathKey(modulePath(module)) + '/build/';
+  const output: string | undefined = data.projectClassPath?.find((entry: string) => pathKey(entry).includes(mark));
   if (!output) return [];
-  const repo = output.slice(0, output.indexOf(mark));
+  const normalized = pathKey(output);
+  const repo = normalized.slice(0, normalized.indexOf(mark));
   const time = statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? 0;
   return buildFiles(repo, data).filter(name => {
     const file = statSync(join(repo, name), { throwIfNoEntry: false });
@@ -205,8 +210,8 @@ function changedFiles(path: string, data: Data) {
 
 function moduleOutputs(data: Data, module: string): string[] {
   const at = data.moduleDirs?.[module];
-  const marker = '/' + modulePath(module) + '/build/';
-  return (data.projectClassPath || []).filter((entry: string) => at ? entry.startsWith(at + '/build/') : entry.includes(marker));
+  const marker = (at ? pathKey(at) : '/' + pathKey(modulePath(module))) + '/build/';
+  return (data.projectClassPath || []).filter((entry: string) => at ? pathKey(entry).startsWith(marker) : pathKey(entry).includes(marker));
 }
 
 export function jarProblem(data: Data) {
@@ -249,9 +254,12 @@ export function dumpWhy(path: string) {
 export function dumpHosts(path: string, repo: string, module: string) {
   const dir = moduleDir(repo, module);
   if (!existsSync(dir)) return false;
-  const prefixes = [dir + '/build/', realpathSync(dir) + '/build/'];
-  return Boolean(objectOf(read(path)).classPath?.some((entry: string) =>
-    prefixes.some(prefix => entry.startsWith(prefix)) && existsSync(entry)));
+  const logical = pathKey(dir) + '/build/';
+  const actual = pathKey(realpathSync(dir)) + '/build/';
+  return Boolean(objectOf(read(path)).classPath?.some((entry: string) => {
+    const key = pathKey(entry);
+    return (key.startsWith(logical) || key.startsWith(actual)) && existsSync(entry);
+  }));
 }
 
 const providers = 'resources-from.json';

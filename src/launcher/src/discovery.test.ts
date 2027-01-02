@@ -2,9 +2,10 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, wr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { AuthenticationFailed } from './auth.ts';
+import { AuthenticationFailed, write } from './auth.ts';
 import { repoKey } from './common.ts';
 import { discover, pathsOf } from './discovery.ts';
+import { gradleWrapper, windows } from './host.ts';
 import { find } from './previewNames.ts';
 import { ours, portsOf, scan, state } from './records.ts';
 import { hosts, keyOf, own, restartStale, seat, Seats, targetOf } from './seats.ts';
@@ -18,7 +19,7 @@ const live = new Map<string, string>();
 function repository(name: string) {
   const root = join(home, name);
   mkdirSync(join(root, 'app', 'src'), { recursive: true });
-  writeFileSync(join(root, 'gradlew'), '', { mode: 0o755 });
+  writeFileSync(join(root, gradleWrapper), '', { mode: 0o755 });
   writeFileSync(join(root, 'app', 'build.gradle.kts'), '');
   writeFileSync(card(root), 'package a.b\n@Preview\nfun CardPreview() {}');
   return root;
@@ -41,6 +42,7 @@ function launcher(cwd = '/') {
 beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), 'prevue-discovery-'));
   vi.stubEnv('HOME', home);
+  if (windows) vi.stubEnv('USERPROFILE', home);
   seats = new Seats(home, home, 20000);
   mkdirSync(seats.directory);
   one = repository('one');
@@ -77,7 +79,7 @@ it('uses explicit ports without probing and refuses an invalid project instead o
 
 it('finds logical paths, working directories, explicit projects and classpath variants using the original keys', async () => {
   const link = join(home, 'logical');
-  symlinkSync(one, link);
+  symlinkSync(one, link, windows ? 'junction' : 'dir');
   serve('9101', one);
   serve('9201', two);
   serve('9301', link);
@@ -139,6 +141,8 @@ it('reuses the same installed release across clients but excludes stale builds a
   const stale = { resources: true, compile: { remedyCall: { tool: 'doctor', arguments: { file: card(one) } } } };
   expect(restartStale(JSON.stringify({ stale }), card(one))).toEqual(['resources', 'compile']);
   expect(restartStale(JSON.stringify({ stale }), card(two))).toEqual(['resources']);
+  const alternate = card(one).replaceAll('\\', '/').toUpperCase();
+  expect(restartStale(JSON.stringify({ stale }), alternate)).toEqual(windows ? ['resources', 'compile'] : ['resources']);
 });
 
 it('checks the recorded port and treats unreadable process identity conservatively', () => {
@@ -154,7 +158,7 @@ it('can clean only confirmed old PID records and keeps logs and fresh records', 
   const old = join(seats.directory, 'server-09101.pid');
   const fresh = join(seats.directory, 'server-9102.pid');
   const log = join(seats.directory, 'server-09101.log');
-  for (const path of [old, fresh, log]) writeFileSync(path, '99999999999');
+  for (const path of [old, fresh, log]) write(path, '99999999999');
   utimesSync(old, 0, 0);
   expect(portsOf(seats.directory)).toEqual(['09101', '9102']);
   expect(scan(seats.directory)).toEqual([]);

@@ -4,11 +4,12 @@ import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import * as auth from './auth.ts';
 import { absolute, call, type Data, objectOf, read, repoKey, repoRoot } from './common.ts';
+import { pathKey, windows } from './host.ts';
 import { locateModule } from './project.ts';
 import { commandOf, ours, portsOf, scan, signal0 } from './records.ts';
 
 function projectOf(value: unknown) {
-  return typeof value === 'string' ? /\/\.prevue\/projects\/([^/]+)\//.exec(value)?.[1] ?? '' : '';
+  return typeof value === 'string' ? /\/\.prevue\/projects\/([^/]+)\//.exec(pathKey(value))?.[1] ?? '' : '';
 }
 
 export function keyOfStatus(raw: string) {
@@ -29,7 +30,7 @@ export function keyOf(paths: string[]) {
 export function targetOf(paths: string[]): [string, string] {
   for (const path of paths) {
     if (!statSync(path, { throwIfNoEntry: false })?.isFile()) continue;
-    if (path.includes('/.prevue/projects/') && path.endsWith('.json')) {
+    if (pathKey(path).endsWith('.json') && projectOf(path)) {
       const data = objectOf(read(path));
       if (Object.keys(data).length) return [data.project ?? '', data.variant ?? ''];
       continue;
@@ -58,7 +59,10 @@ export function restartStale(raw: string, file = '') {
   const stale = objectOf(raw).stale;
   if (!stale || typeof stale !== 'object') return [];
   const reasons = ['resources', 'build-files'].filter(key => Object.hasOwn(stale, key));
-  if (file && isDeepStrictEqual(stale.compile?.remedyCall, call('doctor', { file }))) reasons.push('compile');
+  const remedy = stale.compile?.remedyCall;
+  const target = remedy?.arguments?.file;
+  if (file && typeof target === 'string' && pathKey(target) === pathKey(file) &&
+      isDeepStrictEqual(remedy, call('doctor', { file: target }))) reasons.push('compile');
   return reasons;
 }
 
@@ -68,7 +72,7 @@ export function hosts(raw: string, module: string, variant = '') {
 }
 
 function real(path: string) {
-  try { return realpathSync(path); } catch { return resolve(path); }
+  try { return pathKey(realpathSync(path)); } catch { return pathKey(resolve(path)); }
 }
 
 function releaseOf(root: string) {
@@ -191,6 +195,7 @@ export class Seats {
 
   unauthenticated() {
     const found: Previous[] = [];
+    if (windows) return found;
     for (const [port, state] of this.alive()) {
       if (state !== 'server' || auth.claimed(this.directory, port)) continue;
       const pid = read(join(this.directory, `server-${port}.pid`)).trim();

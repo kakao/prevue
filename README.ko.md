@@ -125,6 +125,8 @@ Prevue는 워크트리마다 가벼운 서버를 하나씩 띄웁니다.
 
 ## 시작하기
 
+Windows에서는 아래 macOS 설치 절차 대신 [Windows 실험 지원 안내](WINDOWS.md)를 따르세요.
+
 ### 요구 사항
 
 - **macOS**와 [Node.js 24 이상](https://nodejs.org/). 플러그인에 필요한 JavaScript 패키지가 포함되어 있어 Python이나 패키지를 따로 설치할 필요가 없습니다.

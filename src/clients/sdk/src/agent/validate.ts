@@ -24,20 +24,24 @@ type Constraints<T, F, Rules> = Rules extends readonly [infer Head, ...infer Tai
 export type AgentInput<C extends Command> = C extends Command
   ? Args<C> & Constraints<Args<C>, (typeof commands)[C]['fields'], (typeof commands)[C]['rules']> : never;
 
-function absolute(value: unknown) {
-  return typeof value === 'string' && value.startsWith('/');
+type PathStyle = 'win32' | 'posix';
+
+function absolute(value: unknown, style?: PathStyle) {
+  if (typeof value !== 'string') return false;
+  if (style !== 'win32' && value.startsWith('/')) return true;
+  return style !== 'posix' && /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/]+[\\/][^\\/]+)/.test(value);
 }
 
-function agentValue(kind: string, value: unknown, key: string) {
+function agentValue(kind: string, value: unknown, key: string, style?: PathStyle) {
   switch (kind) {
     case 'path':
     case 'output':
-      if (!absolute(value)) throw new TypeError(key + ' must be an absolute path');
+      if (!absolute(value, style)) throw new TypeError(key + ' must be an absolute path');
       return true;
-    case 'files': return Array.isArray(value) && Array.from(value).every(absolute);
+    case 'files': return Array.isArray(value) && Array.from(value).every(item => absolute(item, style));
     case 'pairs': return object(value) && Object.entries(value).every(([key, item]) =>
       /^[A-Za-z_][A-Za-z0-9_]*$/.test(key) && typeof item === 'string');
-    case 'target': return absolute(value) || typeof value === 'string' &&
+    case 'target': return absolute(value, style) || typeof value === 'string' &&
       /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*(#\d+)?$/.test(value);
     case 'language': return typeof value === 'string' && /^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/.test(value);
     case 'minutes': return typeof value === 'string' && /^\d{1,9}m?$/.test(value);
@@ -45,12 +49,13 @@ function agentValue(kind: string, value: unknown, key: string) {
   }
 }
 
-export function validateAgentInput<C extends Command>(command: C, input: unknown): AgentInput<C> {
+export function validateAgentInput<C extends Command>(command: C, input: unknown, style?: PathStyle): AgentInput<C> {
   if (!Object.hasOwn(commands, command)) throw new TypeError('Unknown command');
   const spec = commands[command];
   const fields: Record<string, Field> = spec.fields;
   const given: Data = {};
-  for (const [key, value] of Object.entries(checked(fields, input, agentValue))) {
+  const values = checked(fields, input, (kind, value, key) => agentValue(kind, value, key, style));
+  for (const [key, value] of Object.entries(values)) {
     if (fields[key].kind === 'number' && typeof value === 'number' && value !== 0 && Math.abs(value) < 0.0001) {
       throw new TypeError(key + ' must be a plain number');
     }

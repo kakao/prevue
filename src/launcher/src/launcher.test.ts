@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { Server as NetServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, delimiter, dirname, join } from 'node:path';
+import { gradleWrapper, javaBinary, windows } from './host.ts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { selected, session, write } from './auth.ts';
 import { read, repoKey, say } from './common.ts';
@@ -25,18 +26,19 @@ function put(path: string, text = '') {
 function publish(port: string, owner: string) {
   const directory = launcher.seats.directory;
   const folder = session(directory, port, JSON.stringify([launcher.root, 'dump', null, owner]));
-  write(join(directory, 'auth', port), folder.split('/').at(-1)!);
+  write(join(directory, 'auth', port), basename(folder));
   return folder;
 }
 
 beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), 'prevue-lifecycle-'));
   vi.stubEnv('HOME', home);
+  if (windows) vi.stubEnv('USERPROFILE', home);
   vi.stubEnv('PREVUE_HOME', join(home, 'isolated'));
   project = join(home, 'project');
   file = join(project, 'app/src/main/Example.kt');
   put(file);
-  put(join(project, 'gradlew'));
+  put(join(project, gradleWrapper));
   put(join(project, 'app/build.gradle'));
   launcher = new Launcher({ cwd: project, portBase: 24000 });
 });
@@ -53,7 +55,8 @@ it('reads shared project records while isolating server records and checks SDK p
   vi.stubEnv('PREVUE_JDK', java);
   vi.stubEnv('ANDROID_HOME', sdk);
   vi.stubEnv('ANDROID_SDK_ROOT', join(home, 'other'));
-  put(join(java, 'bin/java'));
+  put(join(java, 'bin', javaBinary));
+  put(join(java, 'lib/jvm.cfg'));
   put(join(java, 'release'), 'JAVA_VERSION="17"');
   expect(launcher.preparing(repoKey(project))).toBe(join(home, '.prevue/projects', repoKey(project), 'preparing.json'));
   expect(launcher.seats.directory).toBe(join(home, 'isolated/servers'));
@@ -181,17 +184,18 @@ it('keeps running JARs intact across rebuilds and only trains one AOT cache per 
   const bridge = join(home, 'server/prevue-bridge.jar');
   put(jar, 'one');
   put(bridge, 'bridge');
-  const settings = { PREVUE_CP: jar + ':/lib/a.jar', PREVUE_BRIDGE: bridge };
+  const settings = { PREVUE_CP: jar + delimiter + '/lib/a.jar', PREVUE_BRIDGE: bridge };
   const [cp] = copyJars(home, '24001', settings);
   put(jar, 'two');
   const [updated] = copyJars(home, '24002', settings);
-  expect(read(cp.split(':')[0])).toBe('one');
-  expect(read(updated.split(':')[0])).toBe('two');
-  expect(updated.endsWith(':/lib/a.jar')).toBe(true);
+  expect(read(cp.split(delimiter)[0])).toBe('one');
+  expect(read(updated.split(delimiter)[0])).toBe('two');
+  expect(updated.endsWith(delimiter + '/lib/a.jar')).toBe(true);
   vi.stubEnv('PREVUE_AOT', '1');
   put(join(home, 'release'), 'JAVA_VERSION="25"');
   const directory = join(home, 'aot');
-  expect(cacheArgs(home, [cp], directory).lock).toBeTruthy();
+  if (windows) expect(cacheArgs(home, [cp], directory)).toEqual({ flags: [] });
+  else expect(cacheArgs(home, [cp], directory).lock).toBeTruthy();
   expect(cacheArgs(home, [cp], directory).flags).toEqual([]);
 });
 
@@ -232,8 +236,9 @@ it('preserves the original result when an abort signal is present', async () => 
 
 it('cancels a foreground child even when it ignores TERM and outlives its worker', async () => {
   const marker = join(project, 'started');
-  put(join(project, 'gradlew'), '#!/usr/bin/env node\nprocess.on("SIGTERM", () => {});' +
+  put(join(project, 'build.cjs'), 'process.on("SIGTERM", () => {});' +
     'require("node:fs").writeFileSync("started", String(process.pid));setInterval(() => {}, 1000)');
+  put(join(project, gradleWrapper), windows ? '@node build.cjs\r\n' : '#!/bin/sh\nexec node build.cjs\n');
   const controller = new AbortController();
   const local = new Launcher({ cwd: project, signal: controller.signal });
   const running = local.run('warmup', { file, variant: 'debug' }, '24001');
@@ -342,7 +347,8 @@ function installation(source = false) {
   vi.stubEnv('PREVUE_JDK', java);
   vi.stubEnv('JAVA_HOME', java);
   vi.stubEnv('ANDROID_HOME', sdk);
-  put(join(java, 'bin/java'));
+  put(join(java, 'bin', javaBinary));
+  if (windows) put(join(java, 'lib/jvm.cfg'));
   put(join(java, 'release'), 'JAVA_VERSION="25"');
   put(join(sdk, 'platforms/android-37/android.jar'));
   const preparation = join(home, 'preparation');
@@ -374,7 +380,7 @@ it('checks both running dumps and ignores an unused module dump', async () => {
   const port = '24001';
   const primary = join(home, 'lib.json'), provider = join(home, 'provider.json');
   const folder = session(directory, port, JSON.stringify([local.seats.root, primary, provider, key]));
-  write(join(directory, 'auth', port), folder.split('/').at(-1)!);
+  write(join(directory, 'auth', port), basename(folder));
   expect(local.seats.activeDumps(port, key)).toEqual([primary, provider]);
   expect(local.seats.activeDumps(port, 'other')).toEqual([]);
   vi.spyOn(local.seats, 'choose').mockResolvedValue(port);

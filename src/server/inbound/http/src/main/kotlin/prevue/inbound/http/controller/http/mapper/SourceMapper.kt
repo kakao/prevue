@@ -1,5 +1,7 @@
 package prevue.inbound.http.controller.http.mapper
 
+import java.nio.file.Path
+import kotlin.io.path.invariantSeparatorsPathString
 import prevue.domain.model.CompileResult
 import prevue.domain.model.ComposableDefinition
 import prevue.domain.model.ComposableOrigin
@@ -19,18 +21,25 @@ internal fun PreviewSpec.toJson(): Map<String, Any?> = mapOf(
     "methodParams" to methodParams,
 )
 
-internal fun SourceFile.relTo(repoRoot: String): String = id.location.removePrefix("$repoRoot/")
+internal fun SourceFile.relTo(repoRoot: Path): String {
+    val path = Path.of(id.location).normalize()
+    val display = if (path.startsWith(repoRoot)) repoRoot.relativize(path) else path
+    return display.invariantSeparatorsPathString
+}
 
-internal fun ComposableDefinition.toJson(repoRoot: String): Map<String, Any?> =
+internal fun ComposableDefinition.toJson(repoRoot: Path): Map<String, Any?> =
     mapOf("path" to file.id.location, "rel" to file.relTo(repoRoot), "module" to file.module)
 
-internal fun composablePreviewsJson(found: ComposablePreviews, repoRoot: String): Map<String, Any?> = mapOf(
-    "of" to found.name,
-    "definitions" to found.definitions.map { it.toJson(repoRoot) },
-    "previews" to found.previews.map {
-        mapOf("fqn" to it.fqn, "fn" to it.function, "file" to it.file.id.location, "rel" to it.file.relTo(repoRoot), "module" to it.file.module)
-    },
-)
+internal fun composablePreviewsJson(found: ComposablePreviews, repoRoot: String): Map<String, Any?> {
+    val root = Path.of(repoRoot).toAbsolutePath().normalize()
+    return mapOf(
+        "of" to found.name,
+        "definitions" to found.definitions.map { it.toJson(root) },
+        "previews" to found.previews.map {
+            mapOf("fqn" to it.fqn, "fn" to it.function, "file" to it.file.id.location, "rel" to it.file.relTo(root), "module" to it.file.module)
+        },
+    )
+}
 
 internal fun RenderOutput.toJson(): Map<String, Any?> = mapOf(
     "ok" to ok, "warnings" to warnings, "preview" to preview.toJson(), "image" to image?.absolutePath, "thumb" to thumbnail?.absolutePath,

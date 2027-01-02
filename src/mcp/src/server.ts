@@ -49,7 +49,10 @@ async function call(params: Data, cancelled: AbortSignal, run: Execute) {
     signal.throwIfAborted();
     return await resultOf(pictures, answer, detail, signal);
   } catch (error) {
-    if (timeout.signal.aborted) return refusal('The ' + command + ' tool did not finish in ' + limit + ' seconds and was stopped');
+    if (timeout.signal.aborted) {
+      const outcome = error === timeout.signal.reason ? 'was stopped' : 'may still be running';
+      return refusal('The ' + command + ' tool did not finish in ' + limit + ' seconds and ' + outcome);
+    }
     if (error instanceof Error && 'code' in error && typeof error.code === 'string' && /^E[A-Z]+$/.test(error.code)) {
       return refusal('could not run prevue: ' + error.message);
     }

@@ -1,5 +1,6 @@
 package prevue.inbound.http.controller.http.mapper
 
+import java.io.File
 import prevue.application.service.WorkspaceStatus.BoardSnapshot
 import prevue.application.service.WorkspaceStatus.Companion.lastAnswer
 import prevue.domain.model.Keyed
@@ -75,7 +76,7 @@ private fun StaleReason.remedyCall(): Map<String, Any> {
     val action = remedy as? Keyed ?: return emptyMap()
     val argument = RECOVERY_TARGETS[action.key] ?: return emptyMap()
     val target = action.args[argument] as? String ?: return emptyMap()
-    if (!target.startsWith("/")) return emptyMap()
+    if (!File(target).isAbsolute) return emptyMap()
     val call = if (action.key == "stale.classPending.remedy") {
         mapOf("tool" to "reload", "arguments" to mapOf("files" to listOf(target)))
     } else {

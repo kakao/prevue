@@ -7,4 +7,4 @@ export { find as findPreviewNames } from './previewNames.ts';
 export { locateModule } from './project.ts';
 export { openBrowser } from './prepare.ts';
 export { sandboxResponse } from './runtime.ts';
-export { terminateGroup } from './process.ts';
+export { spawnOwned, waitOwned } from './process.ts';

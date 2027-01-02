@@ -125,6 +125,9 @@ With Prevue, every worktree gets its own lightweight server.
 
 ## Get started
 
+On Windows, follow the [experimental Windows guide](WINDOWS.md) instead of
+the macOS setup below.
+
 ### Requirements
 
 - **macOS** with [Node.js 24 or newer](https://nodejs.org/). The plugin includes its JavaScript dependencies. No Python or npm install is needed.

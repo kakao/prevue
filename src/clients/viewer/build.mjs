@@ -1,8 +1,8 @@
 import { localPages } from './local-page.mjs';
-import { build } from 'vite';
+import { build, normalizePath } from 'vite';
 import { readFile, readdir, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkChunkNames, moduleStyles, servedDuringPreparation, styleLinks } from './chunk-names.mjs';
 import { generateState } from './generate-state.mjs';
@@ -14,10 +14,10 @@ const destination = outAt > 0 ? resolve(process.argv[outAt + 1]) : resolve(sourc
 const check = process.argv.includes('--check');
 const temporary = await mkdtemp(join(tmpdir(), 'prevue-viewer-'));
 const server = await mkdtemp(join(tmpdir(), 'prevue-prerender-'));
-const runtimeDir = join(source, 'src/app/runtime/');
+const runtimeDir = normalizePath(join(source, 'src/app/runtime')) + '/';
 const runtime = ['access', 'pictures', 'api', 'store', 'strings', 'messages', 'capsule', 'motion', 'resize-scene', 'devices', 'input'];
-const messages = join(source, 'src/shared/i18n/messages.ts');
-const entryOf = name => name === 'messages' ? messages : join(runtimeDir, `${name}.ts`);
+const messages = normalizePath(join(source, 'src/shared/i18n/messages.ts'));
+const entryOf = name => name === 'messages' ? messages : `${runtimeDir}${name}.ts`;
 const separate = id => id.startsWith(runtimeDir) || id === messages;
 const separatePath = id => id === messages ? './js/messages.js' : './js/' + id.slice(runtimeDir.length).replace(/\.ts$/, '.js');
 
@@ -153,7 +153,7 @@ try {
     reached.add(name);
     if (!servedDuringPreparation(name)) throw Error(`준비 페이지가 준비 서버가 내주지 않는 ${name} 을 부른다`);
     const code = await readFile(join(temporary, name), 'utf8');
-    for (const [, path] of code.matchAll(/(?:from|import)\s*["'](\.\/[^"']+)["']/g)) pending.push(join(dirname(name), path));
+    for (const [, path] of code.matchAll(/(?:from|import)\s*["'](\.\/[^"']+)["']/g)) pending.push(posix.join(posix.dirname(name), path));
   }
   const actual = await files(destination).catch(() => []);
   const changed = [];

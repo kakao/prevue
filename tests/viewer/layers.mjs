@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { dirname, extname, join, resolve } from 'node:path';
+import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openChrome, pause, tokenValue } from './browser.mjs';
 import { previewFilesReply } from './preview-files-contract.mjs';
@@ -13,7 +13,8 @@ state.selection = null;
 const focus = JSON.parse(await readFile(join(root, 'src/server/app/src/test/contract/viewer.state.focus.json'), 'utf8')).example.focus;
 for (const g of state.board.groups) for (const c of g.cards) Object.assign(c, { widthDp: 360, heightDp: 780, imageUrl: `/shot.jpg?c=${c.index}`, treeUrl: `/tree.json?c=${c.index}` });
 const FILE = state.board.file;
-const CARD = `${REPO}/core/ui/src/main/kotlin/demo/ui/DrinkCard.kt`;
+const CHOICE_ROOT = 'C:\\repo';
+const CARD = `${CHOICE_ROOT}\\core\\ui\\src\\main\\kotlin\\demo\\ui\\DrinkCard.kt`;
 const BADGES = `${REPO}/app/src/main/kotlin/demo/Badges.kt`;
 // 그림(480×1040px = 360×780dp)의 트리. 체인은 레이아웃 노드에 붙는다 — Text 는 같은 자리의 Compose 안 노드(Text.kt)가 갖는다.
 const node = (name, fileName, lineNumber, bounds, children = [], modifiers, origin) => ({ name, fileName, lineNumber, bounds, ...(modifiers && { modifiers }), ...(origin && { origin }), children });
@@ -23,7 +24,8 @@ const tree = { composeViewInfo: [node('PearlScreen', 'Cards.kt', 5, [0, 0, 480, 
   node('Label', 'Cards.kt', 14, [24, 200, 456, 230], [], undefined, 'project'),
   node('DrinkCard', 'DrinkCard.kt', 31, [24, 260, 240, 400]),
 ], [{ name: 'fillMaxSize', sizes: ['width', 'height'] }])] };
-const projectFiles = { 'Cards.kt': [FILE], 'DrinkCard.kt': [CARD, `${REPO}/feature/pearl/src/main/kotlin/demo/pearl/DrinkCard.kt`] };
+const projectFiles = { 'Cards.kt': [FILE], 'DrinkCard.kt': [CARD, `${CHOICE_ROOT}\\feature\\pearl\\src\\main\\kotlin\\demo\\pearl\\DrinkCard.kt`] };
+let choice = { fileName: 'DrinkCard.kt', repoRoot: CHOICE_ROOT, candidates: projectFiles['DrinkCard.kt'] };
 const previewFiles = previewFilesReply('layers', { ready: true, files: [
   { path: FILE, rel: 'app/src/main/kotlin/demo/Cards.kt', module: ':app', mtime: 0, functions: ['Card0', 'Card1'], previews: [{ fn: 'Card0', calls: ['Text', 'PearlScreen', 'Repeated'] }, { fn: 'Card1', calls: ['Text', 'PearlScreen', 'Repeated'] }], shots: null },
   { path: BADGES, rel: 'app/src/main/kotlin/demo/Badges.kt', module: ':app', mtime: 0, functions: ['BadgePreview'], previews: [{ fn: 'BadgePreview', calls: ['Label', 'PearlScreen', 'Repeated'] }], shots: null },
@@ -34,7 +36,7 @@ const push = patch => {
   Object.assign(state, patch, { version: state.version + 1 });
   for (const r of streams) r.write(`data: ${JSON.stringify({ type: 'state', state })}\n\n`);
 };
-const calls = { point: [], cancel: 0, choose: 0, exit: 0, open: [] };
+const calls = { point: [], cancel: 0, choose: [], exit: 0, open: [] };
 const delays = new Map();          // 줄 → 응답을 늦출 ms
 let failPoint = false;
 let firstList;
@@ -61,17 +63,22 @@ const server = createServer(async (request, response) => {
     await new Promise(ok => setTimeout(ok, delays.get(b.line) || 0));
     if (failPoint) { response.writeHead(500).end('boom'); return; }
     if (b.fileName === 'DrinkCard.kt') {
-      push({ choice: { fileName: b.fileName, line: b.line, repoRoot: REPO, candidates: projectFiles['DrinkCard.kt'] } });
+      push({ choice: { ...choice, line: b.line } });
       json({ ok: false, needChoice: true });
     } else json({ ok: true, ref: `@${FILE}#L${b.line}`, file: FILE });
-  } else if (path === '/viewer/choose') { calls.choose++; push({ choice: null }); json({ ok: true, ref: `@${CARD}#L31`, file: CARD }); }
-  else if (path === '/viewer/cancel') { calls.cancel++; push({ choice: null }); json({ ok: true }); }
+  } else if (path === '/viewer/choose') {
+    const selection = await body(request);
+    calls.choose.push(selection);
+    const file = selection.path;
+    push({ choice: null });
+    json({ ok: true, ref: `@${file}#L31`, file });
+  } else if (path === '/viewer/cancel') { calls.cancel++; push({ choice: null }); json({ ok: true }); }
   else if (path === '/viewer/open') { calls.open.push(await body(request)); json({ ok: true }); }
   else if (path === '/viewer/exit') { calls.exit++; json({ ok: true }); push({ screen: 'board', focus: null }); }
   else if (path.startsWith('/viewer/')) json({ ok: true });
   else {
     const file = resolve(root, 'build/plugin/viewer', '.' + (path === '/' ? '/index.html' : path));
-    if (!file.startsWith(join(root, 'build/plugin/viewer') + '/')) { response.writeHead(404).end(); return; }
+    if (!file.startsWith(join(root, 'build/plugin/viewer') + sep)) { response.writeHead(404).end(); return; }
     try {
       const data = await readFile(file);
       response.setHeader('Content-Type', ({ '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' })[extname(file)] || 'application/octet-stream');
@@ -356,9 +363,24 @@ try {
   await until(`document.querySelector('#chooser').classList.contains('on')`);
   await pause(300);
   await click('#chooser .opt');
-  await until(`__copied.at(-1)==='@${CARD}#L31'`);
-  await check(`${head}==='DrinkCard' && ${ref}==='DrinkCard.kt:31' && ${card}.querySelector('.pc-id').dataset.tip.startsWith('@${CARD}#L31')`, '후보를 고르면 카드가 고른 경로의 멘션을 말한다');
+  const mention = JSON.stringify(`@${CARD}#L31`);
+  await until(`__copied.at(-1)===${mention}`);
+  assert.deepEqual(calls.choose, [{ path: CARD }], '선택한 파일은 원래 경로로 보낸다');
+  await check(`${head}==='DrinkCard' && ${ref}==='DrinkCard.kt:31' && ${card}.querySelector('.pc-id').dataset.tip.startsWith(${mention})`, '후보를 고르면 카드가 고른 경로의 멘션을 말한다');
   await until(`!document.querySelector('#chooser').classList.contains('on')`);
+
+  const windowsChoice = choice;
+  choice = { fileName: 'A\\B.kt', repoRoot: REPO, candidates: ['/repo/core/src/A\\B.kt', '/repo/app/src/A\\B.kt'] };
+  await pointAt(0, 31);
+  await until(`!!document.querySelector('#chooser.on')`);
+  await pause(300);
+  assert.equal(await evaluate(`document.querySelector('#chooser .opt').textContent`), 'core/…/A\\B.kt');
+  await click('#chooser .opt');
+  await until(`!document.querySelector('#chooser.on')`);
+  assert.equal(calls.choose.at(-1).path, '/repo/core/src/A\\B.kt');
+  await until(`__copied.at(-1)===${JSON.stringify('@/repo/core/src/A\\B.kt#L31')}`);
+  assert.equal(await evaluate(ref), 'A\\B.kt:31', 'POSIX 파일명의 역슬래시는 그대로 보인다');
+  choice = windowsChoice;
 
   // 10. 오류는 캡슐이 말하고 카드도 성공인 척하지 않는다
   failPoint = true;

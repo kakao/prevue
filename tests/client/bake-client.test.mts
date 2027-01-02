@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFile, spawn } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import {
   accessSync,
@@ -27,7 +27,7 @@ import { fixture } from './fixture-server.mts';
 function bake(output: string) {
   bakeClient(output);
   assert.equal(existsSync(join(output, 'cli')), false);
-  assert.deepEqual(readdirSync(join(output, 'bin')), ['prevue-mcp']);
+  assert.deepEqual(readdirSync(join(output, 'bin')), ['prevue-mcp', 'prevue-mcp.cmd']);
   assert.deepEqual(readdirSync(join(output, 'runtime/contract')), ['commands.json']);
   assert.deepEqual(readdirSync(join(output, 'runtime/clients')), ['agent.js']);
   accessSync(join(output, 'bin/prevue-mcp'), constants.X_OK);
@@ -46,7 +46,7 @@ function bake(output: string) {
 test('invalid destinations leave the previous client intact and cannot overwrite linked files', (t) => {
   const parent = mkdtempSync(join(tmpdir(), 'prevue-bad-'));
   t.after(() => rmSync(parent, { recursive: true, force: true }));
-  for (const invalid of ['runtime', 'bin', 'skills', 'cli']) {
+  for (const invalid of ['runtime', 'bin', 'skills', 'cli', 'VERSION']) {
     const output = join(parent, invalid);
     mkdirSync(output);
     if (invalid === 'cli') mkdirSync(join(output, 'cli'));
@@ -140,4 +140,35 @@ test('a clean and upgraded distribution serve the same MCP responses with only N
     { cwd: home, env, timeout: 20000 },
   );
   assert.deepEqual(JSON.parse(result.stdout), card);
+});
+
+test('Windows source and baked commands serve MCP', { skip: process.platform !== 'win32' }, (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'prevue dist '));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const output = join(home, 'built client');
+  bake(output);
+  const requests = [
+    { id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } },
+    { method: 'notifications/initialized' },
+    { id: 2, method: 'tools/list' },
+    { id: 3, method: 'tools/call', params: { name: 'help', arguments: { topic: 'stop' } } },
+    { id: 4, method: 'tools/call', params: { name: 'show', arguments: { target: 'relative.kt' } } },
+  ];
+  const input = requests.map((request) => JSON.stringify({ jsonrpc: '2.0', ...request }) + '\n').join('');
+  for (const folder of [resolve('src/mcp'), output]) {
+    const entry = join(folder, 'bin/prevue-mcp.cmd');
+    const done = spawnSync('cmd.exe', ['/d', '/s', '/c', `""${entry}""`], {
+      input, cwd: home, windowsVerbatimArguments: true, encoding: 'utf8', timeout: 20000,
+    });
+    assert.equal(done.status, 0, done.stderr);
+    const results = new Map(done.stdout.trim().split(/\r?\n/).map((line) => {
+      const { id, result } = JSON.parse(line);
+      return [id, result] as const;
+    }));
+    assert.equal(results.get(1).protocolVersion, '2025-06-18');
+    assert.equal(results.get(1).serverInfo.version, readFileSync('plugin/VERSION', 'utf8').trim());
+    assert.deepEqual(results.get(2).tools, tools);
+    assert.match(results.get(3).content[0].text, /failedPreparing/);
+    assert.ok(results.get(4).isError);
+  }
 });

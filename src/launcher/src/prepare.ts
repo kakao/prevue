@@ -1,17 +1,18 @@
-import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { once } from 'node:events';
 import {
-  closeSync, existsSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, unlinkSync,
+  closeSync, existsSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, unlinkSync,
 } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { delimiter, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import * as auth from './auth.ts';
 import { lastJson } from './background.ts';
-import { LAUNCHER, ROOT, binary, executionHome, objectOf, read, say, workerArgs, workerArgv, type Call, type Data, type Result } from './common.ts';
-import { commandOf, signal0 } from './records.ts';
-import { terminateGroup } from './process.ts';
+import { ROOT, executionHome, objectOf, say, workerArgv, type Call, type Data, type Result } from './common.ts';
+import { service } from './host.ts';
+import { checked, findBrowser, preparationHost, serveArgs } from './preparationHost.ts';
+import { spawnOwned, waitOwned } from './process.ts';
+import { signal0 } from './records.ts';
 
 const viewerPath = '/viewer/request';
 const serverUrl = /^http:\/\/127\.0\.0\.1:\d+\/$/;
@@ -29,11 +30,6 @@ export function updateState(directory: string, fields: Data) {
 function failure(directory: string, error: string) {
   const errorKey = ['prep.stopped', 'prep.render.cannot', 'prep.result.unreadable'].find(key => say(key) === error) ?? null;
   return updateState(directory, { phase: 'failure', error, errorKey, finished: Date.now() / 1000 });
-}
-
-function checked(directory: string) {
-  auth.trusted(dirname(directory));
-  return auth.privateFolder(directory);
 }
 
 async function readServer(url: string, timeout: number) {
@@ -166,7 +162,7 @@ export async function serve(directory: string) {
     const deadline = performance.now() + 1_800_000;
     while (!stopped && performance.now() < deadline) {
       await delay(500);
-      if (!existsSync(join(directory, 'state.json'))) break;
+      if (!existsSync(join(directory, 'state.json')) || existsSync(join(directory, 'stop.request'))) break;
       const { finished } = stateOf(directory);
       if (finished && ((acknowledged !== undefined && performance.now() - acknowledged > 10_000) ||
           Date.now() - 1000 * finished > 600_000)) break;
@@ -186,14 +182,13 @@ export function targetFile(mode: string, given: Data) {
   if (!file || (mode !== 'warmup' && !existsSync(file))) return file;
   if (existsSync(file)) return realpathSync(file);
   const parent = dirname(resolve(file));
-  return existsSync(parent) ? join(realpathSync(parent), file.split('/').at(-1)!) : resolve(file);
+  return existsSync(parent) ? join(realpathSync(parent), basename(file)) : resolve(file);
 }
 
 export async function openBrowser(url: string, disabled: boolean, directory?: string) {
   if (disabled || process.env.CODEX_SANDBOX === 'seatbelt') return false;
-  const paths = (process.env.PATH || '').split(delimiter);
-  const command = ['open', 'xdg-open'].flatMap(name => paths.map(path => join(path, name))).find(binary);
-  if (!command) return false;
+  const launch = findBrowser();
+  if (!launch) return false;
   try {
     if (directory) {
       checked(directory);
@@ -201,15 +196,11 @@ export async function openBrowser(url: string, disabled: boolean, directory?: st
       const config = { port: Number(parsed.port), secret: auth.secret(join(directory, 'viewer')) };
       url = auth.localPage(directory, 'prepare', config, parsed.search.slice(1));
     } else url = await auth.viewerFile(url);
-    return spawnSync(command, [url], { stdio: 'ignore' }).status === 0;
+    return await launch(url);
   } catch (error) {
     if (error instanceof auth.AuthenticationFailed) throw error;
     return false;
   }
-}
-
-function serveArgs(directory: string) {
-  return workerArgs({ command: 'serve', directory });
 }
 
 export async function stopServers() {
@@ -219,15 +210,10 @@ export async function stopServers() {
     if (!entry.isDirectory() || !entry.name.startsWith('request-')) continue;
     const directory = join(parent, entry.name);
     try {
+      preparationHost.checkBeforeStop?.(directory);
       if (stateOf(directory).root !== ROOT) continue;
-      const { pid } = objectOf(read(join(directory, 'server.json')));
-      if (!Number.isInteger(pid) || pid <= 1) continue;
-      const command = commandOf(pid)?.trim();
-      const previous = join(LAUNCHER, 'prevue_prepare.py') + ' serve ' + directory;
-      if (!command?.endsWith(serveArgs(directory).slice(1).join(' ')) && !command?.endsWith(previous)) continue;
-      process.kill(pid, 'SIGTERM');
-      for (let i = 0; i < 40 && existsSync(directory); i++) await delay(25);
-      if (signal0(pid) === 'esrch') rmSync(directory, { recursive: true, force: true });
+      const stopping = preparationHost.stop(directory);
+      if (stopping) await stopping;
     } catch {}
   }
 }
@@ -259,7 +245,7 @@ function startServer(directory: string, log: string) {
   const fd = openSync(log, 'w');
   try {
     const [node, ...args] = serveArgs(directory);
-    const server = spawn(node, args, { detached: true, stdio: ['ignore', 'ignore', fd] });
+    const server = service(node, args, { stdio: ['ignore', 'ignore', fd] });
     server.on('error', () => {});
     server.unref();
     return server;
@@ -270,7 +256,7 @@ function startServer(directory: string, log: string) {
 
 export async function run(mode: string, port: string, given: Data, call: Call): Promise<Result> {
   const parent = auth.trusted(join(executionHome(), 'preparations'));
-  const directory = mkdtempSync(join(parent, 'request-'));
+  const directory = preparationHost.create(parent);
   const file = targetFile(mode, given);
   const state = {
     id: randomUUID().replaceAll('-', ''), started: Date.now(), file, phase: mode === 'warmup' ? 'project' : 'environment',
@@ -279,28 +265,23 @@ export async function run(mode: string, port: string, given: Data, call: Call): 
   auth.write(join(directory, 'state.json'), JSON.stringify(state));
   const log = join(auth.trusted(join(executionHome(), 'servers')), 'preparation-server-' + port + '.log');
   const server = startServer(directory, log);
-  let workerGroup: number | undefined;
-  let terminated: Promise<void> | undefined;
-  let interrupted = false;
+  const interrupt = new AbortController();
   let opened = false;
   let url = '';
   let serverFailed = false;
   function stop() {
-    interrupted = true;
-    if (workerGroup) terminated ??= terminateGroup(workerGroup, 1000);
+    interrupt.abort();
   }
   function checkInterrupted() {
-    if (interrupted) throw new Error(say('prep.stopped'));
+    if (interrupt.signal.aborted) throw new Error(say('prep.stopped'));
   }
   async function invoke(command: string, args: Data, seat = ''): Promise<[Data, number]> {
     checkInterrupted();
-    const [node, ...argv] = workerArgv({ ...call, preparation: directory }, command, args, seat);
-    const worker = spawn(node, argv, { detached: true, stdio: ['ignore', 'pipe', 'inherit'] });
-    workerGroup = worker.pid;
+    const argv = workerArgv({ ...call, preparation: directory }, command, args, seat);
+    const active = spawnOwned(argv, 'stdout');
     let output = '';
-    worker.stdout.setEncoding('utf8').on('data', part => { output += part; });
-    const [code] = await once(worker, 'close');
-    workerGroup = undefined;
+    active.stdout!.setEncoding('utf8').on('data', part => { output += part; });
+    const code = await waitOwned(active, interrupt.signal, 1000);
     checkInterrupted();
     return [lastJson(output) ?? { ok: false, error: say('prep.result.unreadable') }, code ?? 1];
   }
@@ -372,10 +353,9 @@ export async function run(mode: string, port: string, given: Data, call: Call): 
     if (existsSync(join(directory, 'state.json'))) failure(directory, message);
     if (error instanceof auth.AuthenticationFailed) return [error.response, 3];
     if (serverFailed || server.exitCode !== null || server.signalCode) rmSync(directory, { recursive: true, force: true });
-    return [{ ok: false, error: message, viewer: url, opened, ...serverFailed ? { log } : {} }, interrupted ? 130 : 1];
+    return [{ ok: false, error: message, viewer: url, opened, ...serverFailed ? { log } : {} }, interrupt.signal.aborted ? 130 : 1];
   } finally {
     process.off('SIGTERM', stop);
     process.off('SIGINT', stop);
-    await terminated;
   }
 }

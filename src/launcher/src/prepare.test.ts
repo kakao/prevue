@@ -6,20 +6,27 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { privateFolder } from './auth.ts';
+import { windows } from './host.ts';
+import { readPrivateFile } from './windowsPermissions.ts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 let home: string;
+let base: string;
 
 beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), 'prevue prepare-'));
+  base = mkdtempSync(join(tmpdir(), 'prevue prepare-'));
+  home = join(base, 'home');
   vi.resetModules();
   vi.stubEnv('PREVUE_HOME', home);
+  privateFolder(home);
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
-  rmSync(home, { recursive: true, force: true });
+  rmSync(base, { recursive: true, force: true });
 });
 
 it('resolves source files and leaves fileless warmups and preview names intact', async () => {
@@ -77,7 +84,7 @@ it('exposes private progress only to a signed viewer request and consumes the ch
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const state = { id: 'a'.repeat(32), owner: process.pid, phase: 'project', root: ROOT };
   writeFileSync(join(directory, 'state.json'), JSON.stringify(state));
-  const module = join(import.meta.dirname, 'prepare.ts');
+  const module = pathToFileURL(join(import.meta.dirname, 'prepare.ts')).href;
   const server = spawn(process.execPath, [
     '--input-type=module', '-e', 'import { serve } from ' + JSON.stringify(module) + '; await serve(process.argv[1]);', directory,
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -89,7 +96,8 @@ it('exposes private progress only to a signed viewer request and consumes the ch
     await vi.waitFor(() => expect(existsSync(metadata), stderr).toBe(true), { timeout: 5000 });
     const { port } = JSON.parse(readFileSync(metadata, 'utf8'));
     const secret = join(directory, 'viewer');
-    expect(statSync(secret).mode & 0o777).toBe(0o600);
+    if (windows) expect(readPrivateFile(secret)).toMatch(/^[a-f0-9]{64}$/);
+    else expect(statSync(secret).mode & 0o777).toBe(0o600);
     const key = Buffer.from(readFileSync(secret, 'utf8'), 'hex');
     const sign = (text: string) => createHmac('sha256', key).update(text).digest('hex');
     const base = 'http://127.0.0.1:' + port;
@@ -125,7 +133,8 @@ it('exposes private progress only to a signed viewer request and consumes the ch
     expect(JSON.parse(text)).toMatchObject({ id: state.id, phase: 'environment', status: base + '/preparation/' + state.id });
     expect((await post(signed)).status).toBe(401);
   } finally {
-    server.kill();
+    if (windows && existsSync(directory)) writeFileSync(join(directory, 'stop.request'), '');
+    else server.kill();
     await closed;
   }
   expect(existsSync(directory)).toBe(false);
@@ -164,7 +173,8 @@ it.each([true, false])('hands warmup arguments to one start and preserves render
     expect(state.phase).toBe(rendered ? 'environment' : 'failure');
     expect(state.finished).toBeGreaterThan(0);
   } finally {
-    process.kill(pid, 'SIGTERM');
+    if (windows) await prep.stopServers();
+    else process.kill(pid, 'SIGTERM');
     await vi.waitFor(() => expect(existsSync(directory)).toBe(false), { timeout: 5000 });
   }
 }, 20_000);
@@ -212,16 +222,26 @@ it('records interruption in the preparation state and never starts after a stopp
     expect(work).toHaveBeenCalledTimes(1);
     const state = JSON.parse(readFileSync(join(directory, 'state.json'), 'utf8'));
     expect(state).toMatchObject({ phase: 'failure', errorKey: 'prep.stopped' });
-    const records = await import('./records.ts');
-    const command = common.workerArgs({ command: 'serve', directory }).join(' ');
-    vi.spyOn(records, 'commandOf').mockReturnValueOnce(command + '-other');
-    await prep.stopServers();
-    expect(existsSync(directory)).toBe(true);
-    vi.spyOn(records, 'commandOf').mockReturnValueOnce(command);
+    if (windows) {
+      prep.updateState(directory, { root: 'other' });
+      await prep.stopServers();
+      expect(existsSync(join(directory, 'stop.request'))).toBe(false);
+      prep.updateState(directory, { root: common.ROOT });
+    } else {
+      const records = await import('./records.ts');
+      const command = common.workerArgs({ command: 'serve', directory }).join(' ');
+      vi.spyOn(records, 'commandOf').mockReturnValueOnce(command + '-other');
+      await prep.stopServers();
+      expect(existsSync(directory)).toBe(true);
+      vi.spyOn(records, 'commandOf').mockReturnValueOnce(command);
+    }
     await prep.stopServers();
     await vi.waitFor(() => expect(existsSync(directory)).toBe(false), { timeout: 5000 });
   } finally {
-    if (existsSync(directory)) process.kill(pid, 'SIGTERM');
+    if (existsSync(directory)) {
+      if (windows) writeFileSync(join(directory, 'stop.request'), '');
+      else process.kill(pid, 'SIGTERM');
+    }
   }
 }, 20_000);
 

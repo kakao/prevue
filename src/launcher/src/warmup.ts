@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import {
   absolute, call, type Data, fail, NO_GRADLEW, objectOf, read, repoKey, repoRoot, type Result, ResultError,
 } from './common.ts';
+import { gradle } from './gradle.ts';
 import { buildFingerprint, jdkError } from './java.ts';
 import type { Launcher } from './launcher.ts';
 import { localTime, withAsk } from './plan.ts';
@@ -228,10 +229,10 @@ export class Warmup {
       let code: number;
       try {
         code = await new Promise<number>(resolve => {
-          const child = spawn('./gradlew', ['--init-script', this.launcher.dumpInit, ...properties,
-            '-Dprevue.timing=' + timing, ...tasks, '--no-configuration-cache', '-Dorg.gradle.isolated-projects=false', '-q'], {
-            cwd: this.repo, env: { ...process.env, JAVA_HOME: this.java || process.env.JAVA_HOME || '' }, stdio: ['ignore', fd, fd],
-          });
+          const { command, args, options } = gradle(this.repo, ['--init-script', this.launcher.dumpInit, ...properties,
+            '-Dprevue.timing=' + timing, ...tasks, '--no-configuration-cache', '-Dorg.gradle.isolated-projects=false', '-q'],
+            this.java || process.env.JAVA_HOME || '');
+          const child = spawn(command, args, { ...options, stdio: ['ignore', fd, fd] });
           child.once('error', error => {
             writeFileSync(fd, error.message + '\n');
             resolve((error as NodeJS.ErrnoException).code === 'ENOENT' ? 127 : 126);

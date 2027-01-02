@@ -7,6 +7,7 @@ import org.gradle.internal.hash.FileHasher
 // 산출물: prevue.dumps의 대상마다 그 출력 JSON. 렌더러의 RenderEnvironmentBootstrapper 인자와 1:1로 대응한다.
 
 fun esc(s: String) = s.replace("\\", "\\\\").replace("\"", "\\\"")
+fun portablePath(s: String) = s.replace(File.separatorChar, '/')
 fun arr(v: Collection<String>) = v.joinToString(",\n    ", "[\n    ", "\n  ]") { "\"${esc(it)}\"" }
 fun obj(m: Map<String, Collection<String>>) = m.entries.joinToString(",\n    ", "{\n    ", "\n  }") { (k, v) -> "\"${esc(k)}\": ${arr(v)}" }
     .takeIf { m.isNotEmpty() } ?: "{}"
@@ -493,7 +494,7 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
         val resolvedRoot = p.configurations.findByName(runtimeCfg)?.incoming?.resolutionResult?.rootComponent
         val repoRoot = p.rootProject.projectDir.absolutePath
         doLast {
-            fun norm(d: String) = File(d).toPath().normalize().toString()
+            fun norm(d: String) = File(d).normalize().invariantSeparatorsPath
             val pathByDir = moduleDirs.entries.associate { (path, dir) -> norm(dir) to path }
             val root = norm(repoRoot) + "/"
             val pickedByDir = (if (kmpRootsByDir.isEmpty() && resByDir.isEmpty()) null else runCatching { resolvedRoot?.orNull?.let(::pickedLibraryVariants) }.getOrNull())
@@ -558,7 +559,7 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
                 "runtime_r_class_jar",
                 "compile_r_class_jar",
             ).firstNotNullOfOrNull { name ->
-                rJars.filter { it.absolutePath.contains("/intermediates/$name/") }
+                rJars.filter { it.invariantSeparatorsPath.contains("/intermediates/$name/") }
                     .map { it.absolutePath }.takeIf { it.isNotEmpty() }
             } ?: rJars.firstOrNull()?.absolutePath?.let { listOf(it) }.orEmpty()
 
@@ -625,22 +626,22 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
                   "schema": 4,
                   "sourceFingerprints": ${sourceFingerprints(projectClassPath)},
                   "project": "${esc(targetPath)}",
-                  "repoRoot": "${esc(repoRoot)}",
-                  "moduleDirs": ${dict(moduleDirs)},
+                  "repoRoot": "${esc(portablePath(repoRoot))}",
+                  "moduleDirs": ${dict(moduleDirs.mapValues { portablePath(it.value) })},
                   "variant": "${esc(variant)}",
                   "namespace": "${esc(namespace)}",
-                  "resourceApkPath": "${esc(resourceApk)}",
-                  "classPath": ${arr(classPath)},
-                  "projectClassPath": ${arr(projectClassPath)},
-                  "compileClassPath": ${arr(compileClassPath)},
-                  "rClassJars": ${arr(rClassJars)},
-                  "resourceDirs": ${arr(resDirs)},
-                  "assetsDirs": ${arr(assetsDirs)},
+                  "resourceApkPath": "${esc(portablePath(resourceApk))}",
+                  "classPath": ${arr(classPath.map(::portablePath))},
+                  "projectClassPath": ${arr(projectClassPath.map(::portablePath))},
+                  "compileClassPath": ${arr(compileClassPath.map(::portablePath))},
+                  "rClassJars": ${arr(rClassJars.map(::portablePath))},
+                  "resourceDirs": ${arr(resDirs.map(::portablePath))},
+                  "assetsDirs": ${arr(assetsDirs.map(::portablePath))},
                   "variantsKnown": ${arr(variantsKnown)},
-                  "moduleResourceRoots": ${obj(moduleResourceRoots)},
-                  "kmpSourceRoots": ${obj(kmpSourceRoots)},
-                  "includedBuildFiles": ${arr(includedBuildFiles)},
-                  "moduleCompileClassPaths": ${obj(kmpModuleCompileClassPaths)},
+                  "moduleResourceRoots": ${obj(moduleResourceRoots.mapValues { it.value.map(::portablePath) })},
+                  "kmpSourceRoots": ${obj(kmpSourceRoots.mapValues { it.value.map(::portablePath) })},
+                  "includedBuildFiles": ${arr(includedBuildFiles.map(::portablePath))},
+                  "moduleCompileClassPaths": ${obj(kmpModuleCompileClassPaths.mapValues { it.value.map(::portablePath) })},
                   "defaultHint": { "buildType": "${esc(defaultBuildType)}", "flavors": ${arr(defaultFlavors)} }
                 }
                 """.trimIndent()

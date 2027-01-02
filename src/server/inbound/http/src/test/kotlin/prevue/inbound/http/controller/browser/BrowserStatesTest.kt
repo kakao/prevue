@@ -1,6 +1,7 @@
 package prevue.inbound.http.controller.browser
 
 import prevue.server.fake.asSourceFile
+import prevue.application.service.PreviewCatalog.Listing
 import prevue.domain.model.phrase
 import prevue.domain.model.lines
 import prevue.domain.model.RenderArtifact
@@ -11,6 +12,8 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import prevue.domain.model.PreviewFile
+import prevue.domain.model.PreviewIndex
 import prevue.domain.model.PreviewSpec
 import prevue.domain.model.StaleReason
 import prevue.domain.model.Verbatim
@@ -57,6 +60,35 @@ class BrowserStatesTest {
         assertEquals("core/ui/Card.kt", chips[2].title)
         assertEquals(listOf(true, false, false), chips.map { it.active })
         assertTrue(chips[1].stale)
+    }
+
+    @Test fun `파일 목록과 탭은 저장소 아래만 상대 경로로 보이고 파일 키는 유지한다`() {
+        val root = File("work/repo").canonicalFile
+        val file = File(root, "app/src/Screen.kt").asSourceFile()
+        val outside = File(root.parentFile, "repo-other/Card.kt").canonicalFile
+        val repo = root.path + File.separator
+        val index = PreviewIndex(listOf(PreviewFile(file, 1, listOf("Screen"), emptyMap())), emptyMap(), emptyMap())
+        val row = (previewFilesJson(Listing.Ready(index), repo)["files"] as List<*>).single() as Map<*, *>
+        assertEquals(file.id.location, row["path"])
+        assertEquals("app/src/Screen.kt", row["rel"])
+
+        val tabs = listOf(file, outside.asSourceFile()).map { TabView(it.id.location, it, ":app", active = it == file, stale = false) }
+        val current = status(tabs = tabs)
+        val state = build(current.copy(module = current.module.copy(repo = repo)))
+        assertEquals(root.parent + File.separator, state.header.repoPrefix)
+        assertEquals("repo", state.header.repoLeaf)
+        assertEquals(listOf("app/src/Screen.kt", outside.invariantSeparatorsPath), state.tabs.map { it.title })
+    }
+
+    @Test fun `파일 시스템 루트에서도 경로 구분자만 바꾼다`() {
+        val root = File(".").toPath().toAbsolutePath().root.toFile()
+        val file = File(root, "src/A\\B.kt").asSourceFile()
+        val tab = TabView(file.id.location, file, ":app", active = true, stale = false)
+        val current = status(tabs = listOf(tab))
+        val state = build(current.copy(module = current.module.copy(repo = root.path)))
+        assertEquals(root.path, state.header.repoLeaf)
+        assertEquals("", state.header.repoPrefix)
+        assertEquals(if (File.separatorChar == '/') "src/A\\B.kt" else "src/A/B.kt", state.tabs.single().title)
     }
 
     @Test fun `보드 화면 — 함수마다 묶음 하나, 이름표는 name= 만`() {
@@ -261,7 +293,7 @@ class BrowserStatesTest {
 
     @Test fun `낡음 — 파일 이름만 모으고 비어 있는 문장은 뺀다`() {
         val state = build(status(board = board(card(0, "A")), stale = mapOf(
-            "build" to StaleReason(listOf("/r/a/X.kt", "/r/b/X.kt", "/r/Y.kt"), "밖에서 빌드됐다", "", "t"),
+            "build" to StaleReason(listOf("/r/a/X.kt", "/r/b/X.kt", "/r/Y.kt").map { File(it).path }, "밖에서 빌드됐다", "", "t"),
             "compile" to StaleReason(emptyList(), "컴파일 실패", "고친다", "t", message = "e: 오류"),
         )))
         assertEquals(listOf("밖에서 빌드됐다" to "X.kt, Y.kt", "컴파일 실패" to "e: 오류 · 고친다"),

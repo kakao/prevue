@@ -1,4 +1,5 @@
 import { stat } from 'node:fs/promises';
+import { isAbsolute } from 'node:path';
 import type { AgentInput } from '@prevue/sdk/agent';
 import { answered, type Answer, type NamedPreview } from './answer.ts';
 import type { AgentLauncher, Call, Data, Reply, Target } from './launcher.ts';
@@ -49,7 +50,7 @@ export async function show(launcher: AgentLauncher, call: Call, target: Target, 
   if (result.kind === 'answered') return finish(await shown(launcher, target, call.lang, result.reply));
   const missing = result.reply;
   if (missing.data?.server !== false || missing.data.authenticationFailed) return finish(missing);
-  if (name.startsWith('/')) {
+  if (isAbsolute(name)) {
     const file = await stat(name).catch(() => null);
     return finish(file?.isFile() ? await startAndShow(launcher, call, target, given) : missing);
   }

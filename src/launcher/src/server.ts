@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { closeSync, globSync, mkdirSync, openSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -8,7 +8,9 @@ import * as bg from './background.ts';
 import { type Data, fail, objectOf, read, type Result } from './common.ts';
 import { stopServers } from './prepare.ts';
 import { archiveLog, cacheArgs, copyJars, sweepJars } from './process.ts';
-import { signal0 } from './records.ts';
+import { applyAndroidHome, javaBinary, serverJvmArgs, service } from './host.ts';
+import { identity, signal0 } from './records.ts';
+import { serverHost } from './serverHost.ts';
 import { Runtime, realpathIfPresent } from './runtime.ts';
 import { keyOf, keyOfStatus, own } from './seats.ts';
 
@@ -41,7 +43,7 @@ export class Server extends Runtime {
 
   private pid(port: string) {
     const text = read(join(this.seats.directory, `server-${port}.pid`)).trim();
-    return /^\d+$/.test(text) && Number(text) > 0 ? Number(text) : undefined;
+    return identity(text)?.pid;
   }
 
   private dropJars(port: string) {
@@ -65,9 +67,8 @@ export class Server extends Runtime {
   }
 
   private signal(port: string, pid: number, signal: NodeJS.Signals) {
-    if (this.pid(port) !== pid || this.seats.alive(new Set([port]))[0]?.[1] !== 'server') return false;
-    try { process.kill(pid, signal); return true; }
-    catch (error) { return (error as NodeJS.ErrnoException).code === 'ESRCH'; }
+    if (!serverHost.signal || this.pid(port) !== pid || this.seats.alive(new Set([port]))[0]?.[1] !== 'server') return false;
+    return serverHost.signal(pid, signal);
   }
 
   private async finish(port: string, pid: number | undefined, force: boolean) {
@@ -104,12 +105,13 @@ export class Server extends Runtime {
     const multi = mine || !!given.all;
     let previous = this.seats.unauthenticated();
     let stopped: Data[];
+    const unconfirmed: Data[] = [];
     const targets = new Map<string, StopItem>();
     if (multi) {
       await stopServers();
-      const records = globSync(join(this.projects, '*/preparing.json'));
-      stopped = mine ? await bg.stop(records, this.root) :
-        await bg.stop([this.setupRecord, ...records], '', this.home, dirname(this.projects));
+      const records = globSync('*/preparing.json', { cwd: this.projects }).map(record => join(this.projects, record));
+      stopped = mine ? await bg.stop(records, this.root, '', '', unconfirmed) :
+        await bg.stop([this.setupRecord, ...records], '', this.home, dirname(this.projects), unconfirmed);
       let rows = await this.seats.live();
       if (mine) {
         const lines = await Promise.all(rows.map(async ([p]) => p + '\t' + await this.seats.status(p)));
@@ -120,7 +122,7 @@ export class Server extends Runtime {
       for (const [p, , repo] of rows) targets.set(p, { port: Number(p), repo });
       for (const item of previous) targets.set(item.port, { port: Number(item.port), repo: item.key });
     } else {
-      stopped = key ? await bg.stop([this.preparing(key)]) : [];
+      stopped = key ? await bg.stop([this.preparing(key)], '', '', '', unconfirmed) : [];
       const ports = key ? (await this.seats.repoServers(key, 2, true)).map(line => line.split('\t')[0]) : [port];
       previous = previous.filter(item => key ? item.key === key : ports.includes(item.port));
       for (const p of [...ports, ...previous.map(item => item.port)]) targets.set(p, Number(p));
@@ -129,7 +131,7 @@ export class Server extends Runtime {
     auth.cancelRestarts(dir, multi || key ? undefined : port, mine ? this.root : undefined, multi ? undefined : key);
     const done: StopItem[] = [];
     const failed: StopItem[] = [];
-    if (!multi && !stopped.length && (!targets.size || (!key && !this.pid(port) && !auth.selected(dir, port)))) {
+    if (!multi && !stopped.length && !unconfirmed.length && (!targets.size || (!key && !this.pid(port) && !auth.selected(dir, port)))) {
       if ((await this.seats.request(port, '/status', 2))[2] === 7) {
         targets.delete(port);
         done.push(Number(port));
@@ -165,10 +167,12 @@ export class Server extends Runtime {
       sweepJars(dir);
       done.push(value);
     }
-    const result: Data = multi ? { ok: !failed.length, stopped: done.length, servers: done } : { ok: !failed.length, ports: done };
+    const ok = !failed.length && !unconfirmed.length;
+    const result: Data = multi ? { ok, stopped: done.length, servers: done } : { ok, ports: done };
     if (stopped.length) result.stoppedPreparing = stopped;
+    if (unconfirmed.length) Object.assign(result, { failedPreparing: unconfirmed, error: "Couldn't confirm that the background preparation stopped" });
     if (failed.length) Object.assign(result, { failed, error: "Couldn't stop the servers in failed — they're still running" });
-    return [result, failed.length ? 1 : 0];
+    return [result, ok ? 0 : 1];
   }
 
   failures(port: string) {
@@ -187,7 +191,7 @@ export class Server extends Runtime {
     const opens = ['java.base/java.lang', 'java.base/java.util', 'java.desktop/sun.awt.image', 'java.base/java.nio'];
     const jvm = ['-Xmx' + (process.env.PREVUE_HEAP || '2g'), '-XX:+UseG1GC', '-XX:MinHeapFreeRatio=10',
       '-XX:MaxHeapFreeRatio=30', '-XX:G1PeriodicGCInterval=30000', '-Djava.awt.headless=true',
-      ...opens.map(pkg => '--add-opens=' + pkg + '=ALL-UNNAMED')];
+      ...opens.map(pkg => '--add-opens=' + pkg + '=ALL-UNNAMED'), ...serverJvmArgs()];
     const { flags, cache, lock } = cacheArgs(java, [...jvm, cp], join(this.home, 'aot'));
     const args = [...jvm, ...flags, '-cp', cp, 'prevue.server.MainKt', '--layoutlib', settings.PREVUE_LAYOUTLIB,
       '--compiler', settings.PREVUE_COMPILER, '--bridge', bridge, '--viewer', settings.PREVUE_VIEWER,
@@ -195,12 +199,14 @@ export class Server extends Runtime {
     const pidFile = join(directory, `server-${port}.pid`);
     const target = [this.root, realpathIfPresent(given.classpath), given.resourcesFrom ?? null, keyOf([given.classpath])];
     const folder = auth.session(directory, port, JSON.stringify(target));
-    const env = { ...process.env, PREVUE_PID_FILE: pidFile, PREVUE_SESSION: resolve(folder) };
+    const env: NodeJS.ProcessEnv = { ...process.env, PREVUE_PID_FILE: pidFile, PREVUE_SESSION: resolve(folder) };
+    applyAndroidHome(env);
     const log = this.logPath(port);
     archiveLog(log);
     const fd = openSync(log, 'w');
-    const child = spawn(join(java, 'bin/java'), args, { env, stdio: ['ignore', fd, fd], detached: true });
+    let child: ChildProcess;
     try {
+      child = service(join(java, 'bin', javaBinary), args, { env, stdio: ['ignore', fd, fd] });
       await once(child, 'spawn');
     } catch (error) {
       writeFileSync(fd, String(error) + '\n');
@@ -208,8 +214,13 @@ export class Server extends Runtime {
     } finally {
       closeSync(fd);
     }
+    try {
+      serverHost.publishPid(pidFile, child.pid!);
+    } catch (error) {
+      child.kill();
+      fail(`Couldn't publish the preview server's PID: ${error}`, 3, { log });
+    }
     child.unref();
-    writeFileSync(pidFile, child.pid + '\n');
     if (lock) writeFileSync(join(lock, 'pid'), child.pid + '\n');
     const booting = () => child.exitCode === null && !child.signalCode && !this.failures(port);
     for (let round = 0; round < 2; round++) {

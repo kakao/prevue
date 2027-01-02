@@ -1,12 +1,15 @@
 import { existsSync, globSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join, normalize, sep } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { call, objectOf, read, repoKey, say } from './common.ts';
+import { gradle } from './gradle.ts';
+import { gradleWrapper, javaBinary, windows } from './host.ts';
 import { buildFingerprint, gradleJdk, jdk, jdkError, version } from './java.ts';
 import { doctor, plan, runtimeMissing } from './plan.ts';
 import { dumpPath, dumpWhy, locateModule, pick, pickFresh, remember, resourceVariant, settingsModules, stampBuildFiles } from './project.ts';
 import { Runtime } from './runtime.ts';
+import { copies, toolchain } from './toolchain.ts';
 import { dumpFailure, Warmup, warmupServers } from './warmup.ts';
 import { Launcher } from './launcher.ts';
 
@@ -20,7 +23,8 @@ function write(path: string, content = '') {
 
 function install(name: string, value: string) {
   const path = join(home, 'java', name);
-  write(join(path, 'bin/java'));
+  write(join(path, 'bin', javaBinary));
+  if (windows) write(join(path, 'lib/jvm.cfg'));
   write(join(path, 'release'), 'JAVA_VERSION="' + value + '"');
   return path;
 }
@@ -30,6 +34,7 @@ beforeEach(() => {
   repo = join(home, 'repository');
   projects = join(home, '.prevue/projects');
   vi.stubEnv('HOME', home);
+  if (windows) vi.stubEnv('USERPROFILE', home);
   vi.stubEnv('GRADLE_USER_HOME', join(home, '.gradle'));
   vi.stubEnv('PREVUE_JDK_SEARCH', join(home, 'java/*'));
   vi.stubEnv('PREVUE_JDK', '');
@@ -68,6 +73,61 @@ it('uses a known Java 21+ server runtime while keeping the independent Gradle 17
   expect(new Runtime().runtimeMissing()[2]).toBe('');
 });
 
+it.runIf(windows)('uses Studio before JAVA_HOME but rejects java.exe shims and reads escaped Gradle paths', () => {
+  vi.stubEnv('PREVUE_JDK_SEARCH', '');
+  const programFiles = join(home, 'Program Files');
+  vi.stubEnv('ProgramFiles', programFiles);
+  const studio = join(programFiles, 'Android/Android Studio/jbr');
+  write(join(studio, 'bin/java.exe'));
+  write(join(studio, 'release'), 'JAVA_VERSION="21"');
+  const other = install('other', '25');
+  vi.stubEnv('JAVA_HOME', other);
+  expect(jdk()).toEqual([other, 'ok']);
+  write(join(studio, 'lib/jvm.cfg'));
+  expect(jdk()).toEqual([studio, 'ok']);
+  write(join(repo, '.gradle/config.properties'), 'java.home=' + studio.replace(/[\\:]/g, '\\$&') + '\r\n');
+  expect(gradleJdk(repo, repo, projects).split('\t')[0]).toBe(studio);
+  vi.stubEnv('PREVUE_JDK_SEARCH', [studio, other].join(';'));
+  expect(jdk()).toEqual([other, 'ok']);
+});
+
+it('expands each classpath entry without splitting drive letters and protects lib copies without process data', () => {
+  const dist = join(home, 'plugin root');
+  write(join(dist, 'server/prevue-env'), 'PREVUE_CP="$DIST/server/app.jar:$HOME/lib/jvm.jar"\r\n');
+  expect(toolchain(dist).PREVUE_CP.split(delimiter).map(normalize)).toEqual([join(dist, 'server/app.jar'), join(home, 'lib/jvm.jar')]);
+  const root = join(home, '.prevue/toolchain');
+  const own = join(root, 'lib-abcd');
+  write(join(own, 'a.jar'));
+  write(join(root, 'lib-ef', 'b.jar'));
+  expect(copies(root, own, new Set(), null)).toMatchObject([
+    { path: own, usedBy: ['this plugin'], deletable: false }, { usedBy: [], deletable: false },
+  ]);
+});
+
+it('converts nested source paths into Gradle tasks independent of native separators', () => {
+  write(join(repo, 'feature/ui/build.gradle.kts'));
+  const path = write(join(repo, 'feature/ui/src/Card.kt'));
+  expect(locateModule(repo, path)).toEqual([':feature:ui', null]);
+});
+
+it.runIf(windows)('only supplies an SDK directory when Gradle has no explicit ANDROID_HOME', () => {
+  const sdk = join(home, 'Local SDK');
+  const jar = write(join(sdk, 'platforms/android-37/android.jar'));
+  vi.stubEnv('ANDROID_HOME', '');
+  vi.stubEnv('ANDROID_SDK_ROOT', jar);
+  expect(gradle(repo, [], '').options.env.ANDROID_HOME).toBeFalsy();
+  vi.stubEnv('ANDROID_SDK_ROOT', sdk);
+  expect(gradle(repo, [], '').options.env.ANDROID_HOME).toBe(sdk);
+  vi.stubEnv('ANDROID_HOME', 'explicit');
+  expect(gradle(repo, [], '').options.env.ANDROID_HOME).toBe('explicit');
+});
+
+it.runIf(windows)('rejects arguments that can escape the batch wrapper quoting', () => {
+  for (const arg of ['" & echo bad & "', 'foo\r\nbar']) {
+    expect(() => gradle(repo, [arg], '')).toThrow('Windows Gradle arguments');
+  }
+});
+
 it('selects the daemon that built the module and only forgets a JDK failure after a build change', () => {
   const older = install('older', '17'), recent = install('recent', '21');
   vi.stubEnv('JAVA_HOME', recent);
@@ -76,7 +136,7 @@ it('selects the daemon that built the module and only forgets a JDK failure afte
   const log = (pid: number, java: string, date: string, cwd: string) => write(join(dir, 'daemon-' + pid + '.out.log'),
     'DefaultDaemonContext[javaHome=' + java + ',javaVersion=21]\n' + date +
     'T00:00:00.000+0000 [DEBUG] Received command: Build{id=1, currentDir=' + cwd + '}');
-  log(2, older, '2025-01-01', repo);
+  log(2, older, '2025-01-01', windows ? repo.toUpperCase().replaceAll('\\', '/') + '/library' : repo);
   log(3, recent, '2025-01-03', repo);
   log(4, recent, '2025-01-02', repo + '-other');
   const marker = write(join(repo, 'build/kotlin/compileDebugKotlin/cacheable/last-build.bin'));
@@ -99,7 +159,7 @@ it('prefers the stored module mapping and the freshest debug variant, with build
   }
   write(join(folder, 'build/kotlin/compileProdDebugKotlinAndroid/cacheable/last-build.bin'));
   const dump = dumpPath(projects, repo, ':ui', 'prodDebug');
-  write(dump, JSON.stringify({ schema: 4, project: ':ui', moduleDirs: { ':ui': folder }, projectClassPath: [] }));
+  write(dump, JSON.stringify({ schema: 4, project: ':ui', moduleDirs: { ':ui': folder.replaceAll('\\', '/') }, projectClassPath: [] }));
   expect(locateModule(repo, file)).toEqual([':ui', null]);
   stampBuildFiles(dump, repo);
   const [out, code] = plan(repo, ':ui', file, true, '/java\thistory', projects);
@@ -121,6 +181,33 @@ it('reuses an app dump only while the library output still exists', () => {
   expect(result()).toMatchObject({ classpath: app, host: ':app', ok: true });
   rmSync(output);
   expect(result()).toMatchObject({ classpath: null, resourcesFrom: ':app', ok: false });
+});
+
+it('recognizes the Codex sandbox settings copied from doctor for a home path with spaces', () => {
+  const profile = join(home, windows ? 'User [Work]' : 'User "Work" [1]');
+  const env = { HOME: windows ? home : profile, USERPROFILE: profile, CODEX_SANDBOX_NETWORK_DISABLED: '1' };
+  const check = () => doctor({}, 0, false, '', file, '', false, '', env)[0];
+  const { ask, sandbox } = check();
+  const settings = ask.split('```toml')[1].split('```')[0].trim();
+  const roots = JSON.parse(settings.split('writable_roots = ')[1]);
+  expect(roots.map(normalize)).toEqual([join(profile, '.prevue')]);
+  write(sandbox.config, settings);
+  const restart = check();
+  expect(restart.sandbox).toMatchObject({ configured: true, restartNeeded: true });
+  expect(restart.ask).toBeUndefined();
+});
+
+it.runIf(windows)('distinguishes quoted native Codex roots from commented paths', () => {
+  const env = { HOME: home, USERPROFILE: 'C:\\Users\\Example Name', CODEX_HOME: home, CODEX_SANDBOX_NETWORK_DISABLED: '1' };
+  const root = 'c:\\users\\example name\\.prevue';
+  const configured = (roots: string) => {
+    write(join(home, 'config.toml'), `[sandbox_workspace_write]\nnetwork_access = true\nwritable_roots = [${roots}]\n`);
+    return doctor({}, 0, false, '', file, '', false, '', env)[0].sandbox.configured;
+  };
+  expect(configured(`"C:/other" # ${JSON.stringify(root)}\n`)).toBe(false);
+  expect(configured(JSON.stringify(join(home, '.prevue')))).toBe(false);
+  expect(configured(JSON.stringify(root))).toBe(true);
+  expect(configured(`'${root}'`)).toBe(true);
 });
 
 it('reports both approvals, running preparation and unavailable runtime without starting a server', () => {
@@ -165,9 +252,9 @@ it('runs a combined dump once, persists the selected Java and records the next s
   const launcher = simulatedBuild();
   const java = process.env.JAVA_HOME!;
   write(join(repo, 'app/build/intermediates/javac/devDebug/output'));
-  const warmup = new Warmup(launcher, { file, resourcesFrom: ':app', variant: 'debug' });
+  const primary = join(projects, repoKey(repo), 'dump with spaces & %PATH% !test! (copy).json');
+  const warmup = new Warmup(launcher, { file, resourcesFrom: ':app', variant: 'debug', out: primary });
   const [result, code] = await warmup.run();
-  const primary = dumpPath(projects, repo, ':library', 'debug');
   const app = dumpPath(projects, repo, ':app', 'devDebug');
   expect(code).toBe(0);
   expect(result).toMatchObject({ gradle: { calls: 1 }, nextCall: call('start', { classpath: primary, resourcesFrom: app, show: file }) });
@@ -290,7 +377,7 @@ it('requires new fingerprints only for dumps covering included KMP modules', () 
     expect(dumpWhy(path)).toBe('');
     write(changed, 'updated');
     utimesSync(changed, 1, 1);
-    expect(dumpWhy(path)).toContain(changed.slice(repo.length + 1));
+    expect(dumpWhy(path)).toContain(changed.slice(repo.length + 1).replaceAll(sep, '/'));
   }
   stampBuildFiles(path, repo);
   rmSync(settings);
@@ -491,7 +578,8 @@ it('ignores unrelated stale servers and only refreshes resources silently after 
 
 it('ranks supported Java releases and validates SDK platforms independently of runtime discovery', () => {
   const search = process.env.PREVUE_JDK_SEARCH!;
-  write(join(home, 'java/unknown/bin/java'));
+  write(join(home, 'java/unknown/bin', javaBinary));
+  if (windows) write(join(home, 'java/unknown/lib/jvm.cfg'));
   expect(jdk()).toEqual([search, 'none']);
   const future = install('future', '26.0.1');
   install('newer', '27');
@@ -503,7 +591,8 @@ it('ranks supported Java releases and validates SDK platforms independently of r
   vi.stubEnv('PREVUE_JDK', override);
   vi.stubEnv('ANDROID_HOME', '');
   vi.stubEnv('ANDROID_SDK_ROOT', '');
-  const sdk = join(home, 'Library/Android/sdk');
+  if (windows) vi.stubEnv('LOCALAPPDATA', join(home, 'AppData/Local'));
+  const sdk = join(home, windows ? 'AppData/Local/Android/Sdk' : 'Library/Android/sdk');
   write(join(sdk, 'platforms/android-36/optional.jar'));
   expect(new Runtime().runtimeMissing()).toEqual([override, '', sdk, 'PREVUE_JDK']);
   write(join(sdk, 'platforms/android-37/android.jar'));
@@ -558,7 +647,8 @@ function simulatedBuild(mode = 'normal') {
   vi.stubEnv('JAVA_HOME', install('build', '21'));
   vi.stubEnv('GRADLE_TEST_MODE', mode);
   write(join(home, 'compile.jar'));
-  write(join(repo, 'gradlew'), `#!/usr/bin/env node
+  if (windows) write(join(repo, gradleWrapper), '@echo off\r\nnode wrapper.cjs %*\r\n');
+  write(join(repo, windows ? 'wrapper.cjs' : gradleWrapper), `#!/usr/bin/env node
 const fs = require('node:fs');
 const mode = process.env.GRADLE_TEST_MODE;
 const values = Object.fromEntries(process.argv.filter(word => word.startsWith('-Dprevue.')).map(word => {

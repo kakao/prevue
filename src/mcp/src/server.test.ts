@@ -20,6 +20,9 @@ afterEach(() => {
 
 it('speaks only JSON on stdio, recovers from invalid requests and runs the connected agent', async () => {
   const home = mkdtempSync(join(tmpdir(), 'prevue-stdio-'));
+  const preload = join(home, 'listener.cjs');
+  writeFileSync(preload, `if (process.send) process.once('message', () => {});`);
+  vi.stubEnv('NODE_OPTIONS', `--require "${preload.replaceAll('\\', '/')}"`);
   const child = spawn(process.execPath, [join(project, 'index.ts')], {
     env: { ...process.env, HOME: home, PREVUE_HOME: home, PREVUE_PORT: '29001', PREVUE_PORT_BASE: '29001' },
   });
@@ -104,15 +107,38 @@ it('separates invalid input, system errors and internal failures', async () => {
   await server.close();
 });
 
+it('does not claim that a timed-out worker stopped when termination failed', async () => {
+  vi.useFakeTimers();
+  const send = vi.fn();
+  const server = new Server(send, (_, signal) => new Promise((_, reject) => {
+    signal.addEventListener('abort', () => reject(new Error('job unavailable')), { once: true });
+  }));
+  server.handle(call(1, 'paths', {}));
+  await vi.advanceTimersByTimeAsync(120000);
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({
+    id: 1, result: { isError: true, content: [{ type: 'text', text: expect.stringContaining('may still be running') }] },
+  }));
+  await server.close();
+});
+
 it.each(['cancel', 'timeout', 'eof'])('drains the launcher worker and its child on %s', async reason => {
   const root = mkdtempSync(join(tmpdir(), 'prevue-mcp-worker-'));
   vi.stubEnv('HOME', root);
   vi.stubEnv('PREVUE_HOME', join(root, 'home'));
   const marker = join(root, 'started');
-  vi.stubEnv('PATH', root + ':' + process.env.PATH);
-  writeFileSync(join(root, 'du'), '#!/usr/bin/env node\n' +
-    'require("node:fs").writeFileSync(process.env.HOME + "/started", JSON.stringify([process.ppid, process.pid]));' +
-    'setTimeout(() => process.exit(1), 15000)', { mode: 0o755 });
+  const hold = 'require("node:fs").writeFileSync(process.env.HOME + "/started", JSON.stringify([process.ppid, process.pid]));' +
+    'require("node:net").createServer().listen(0, "127.0.0.1")';
+  if (process.platform === 'win32') {
+    const preload = join(root, 'hold.cjs');
+    writeFileSync(preload, `process.once('message', () => {
+      require('node:child_process').execFileSync(process.execPath, ['-e', ${JSON.stringify(hold)}],
+        { env: { ...process.env, NODE_OPTIONS: '' }, timeout: 15000 });
+    });`);
+    vi.stubEnv('NODE_OPTIONS', `--require "${preload.replaceAll('\\', '/')}"`);
+  } else {
+    vi.stubEnv('PATH', root + ':' + process.env.PATH);
+    writeFileSync(join(root, 'du'), '#!/usr/bin/env node\n' + hold, { mode: 0o755 });
+  }
   const send = vi.fn();
   const server = new Server(send);
   try {

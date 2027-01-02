@@ -3,8 +3,11 @@ import { existsSync, linkSync, readdirSync, readFileSync, renameSync, statSync, 
 import { uptime } from 'node:os';
 import { join } from 'node:path';
 import { read } from './common.ts';
+import { windows } from './host.ts';
+import { processStart } from './windowsPermissions.ts';
 
 export function bootTime() {
+  if (windows) return undefined;
   if (process.platform === 'linux') {
     const boot = /^btime (\d+)/m.exec(read('/proc/stat'));
     if (boot) return Number(boot[1]);
@@ -17,7 +20,8 @@ export function bootTime() {
 }
 
 export function signal0(pid: number) {
-  if (!Number.isInteger(pid) || pid <= 0 || pid > 0x7fffffff) return 'esrch';
+  if (!Number.isInteger(pid) || pid <= 0 || pid > (windows ? 0xffffffff : 0x7fffffff)) return 'esrch';
+  if (pid > 0x7fffffff) return 'eperm';
   try {
     process.kill(pid, 0);
     return 'ok';
@@ -27,6 +31,7 @@ export function signal0(pid: number) {
 }
 
 export function commandOf(pid: number) {
+  if (windows) return undefined;
   if (existsSync('/proc/self')) {
     try {
       return readFileSync(`/proc/${pid}/cmdline`, 'utf8').replaceAll('\0', ' ');
@@ -48,10 +53,30 @@ function beforeBoot(mtime: number, boot?: number) {
   return boot !== undefined && mtime < boot - 60;
 }
 
+export function identity(text: string) {
+  const match = /^(\d{1,10})(?:\s+(\d{1,19}))?$/.exec(text.trim());
+  if (!match || !Number(match[1]) || Number(match[1]) > 0xffffffff) return undefined;
+  return { pid: Number(match[1]), started: match[2] ? Number(match[2]) : undefined };
+}
+
+export function runnerState(pid: number, started?: number) {
+  if (signal0(pid) === 'esrch') return 'gone';
+  if (!windows) return 'running';
+  if (!Number.isSafeInteger(started)) return 'unknown';
+  const observed = processStart(pid);
+  if (observed === undefined) return 'unknown';
+  return observed === started ? 'running' : 'gone';
+}
+
 export function state(text: string, port: number, mtime: number, boot?: number,
   kill: (pid: number) => string = signal0, command = commandOf) {
-  const pid = Number(text);
-  if (!/^\d+$/.test(text.trim()) || pid <= 0 || kill(pid) === 'esrch') return 'gone';
+  const record = identity(text);
+  if (!record || kill(record.pid) === 'esrch') return 'gone';
+  const { pid, started } = record;
+  if (windows && started !== undefined) {
+    const observed = processStart(pid);
+    if (observed !== undefined && observed !== started) return 'gone';
+  }
   const cmd = command(pid);
   if (cmd !== undefined) return ours(cmd, port) ? 'server' : 'gone';
   if (kill(pid) === 'esrch') return 'gone';

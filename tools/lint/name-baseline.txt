@@ -116,7 +116,7 @@ src/server/outbound/src/main/kotlin/prevue/outbound/render/WarnOnce.kt  name/mea
 src/server/outbound/src/main/kotlin/prevue/outbound/source/ComposableCalls.kt  name/meaningless  13
 src/server/outbound/src/main/kotlin/prevue/outbound/source/MultiPreview.kt  name/meaningless  16
 src/server/outbound/src/main/kotlin/prevue/outbound/source/PreviewLocator.kt  name/meaningless  18
-src/server/outbound/src/main/kotlin/prevue/outbound/source/ProjectFiles.kt  name/meaningless  10
+src/server/outbound/src/main/kotlin/prevue/outbound/source/ProjectFiles.kt  name/meaningless  7
 src/server/outbound/src/main/kotlin/prevue/outbound/store/FileGalleryShots.kt  name/meaningless  12
 src/server/inbound/watcher/src/main/kotlin/prevue/inbound/watcher/PollingBuildWatcher.kt  name/meaningless  3
 src/server/inbound/watcher/src/main/kotlin/prevue/inbound/watcher/PollingSourceWatcher.kt  name/meaningless  14

@@ -1,11 +1,13 @@
 import { stat } from 'node:fs/promises';
-import { agentCommands, validateAgentInput, type AgentInput, type Command, type ServerCommand } from '@prevue/sdk/agent';
+import { agentCommands, validateAgentInput as validate, type AgentInput, type Command, type ServerCommand } from '@prevue/sdk/agent';
 import { answered, error, type Answer } from './answer.ts';
 import type { AgentLauncher, Call, Reply, Target } from './launcher.ts';
 import { open, request, viewer } from './server.ts';
 import { show } from './show.ts';
 
-export { validateAgentInput };
+export function validateAgentInput<C extends Command>(command: C, input: unknown): AgentInput<C> {
+  return validate(command, input, process.platform === 'win32' ? 'win32' : 'posix');
+}
 export { bindLauncher } from './launcher.ts';
 export type { AgentLauncher, Call, Reply, Target, LauncherCommand, Start, Startup } from './launcher.ts';
 export type { AgentInput, Answer, Command };

@@ -1,3 +1,4 @@
+import { isAbsolute } from 'node:path';
 import { agentCommands, type AgentInput, type Command } from '@prevue/sdk/agent';
 import type { Data, Reply } from './launcher.ts';
 
@@ -40,7 +41,7 @@ function addressed(slot: Data, repo: unknown, lang: string, preview?: NamedPrevi
     const value = args[key];
     if (key === 'project') return false;
     if (field.kind === 'files') return Array.isArray(value) && value.length > 0;
-    return (field.kind === 'path' || field.kind === 'target') && typeof value === 'string' && value.startsWith('/');
+    return (field.kind === 'path' || field.kind === 'target') && typeof value === 'string' && isAbsolute(value);
   });
   if (!('project' in fields) || located) delete args.project;
   else if (repo) args.project ??= repo;

@@ -367,4 +367,7 @@ export function run({ command, given, cwd }: Request): Response {
   record(command, given, repo, answer.data ?? {});
   return { answer };
 }
-if (process.send) process.once('message', (request: Request) => process.send!(run(request)));
+if (process.send) {
+  process.once('message', (request: Request) => process.send!(run(request)));
+  process.send('ready');
+}

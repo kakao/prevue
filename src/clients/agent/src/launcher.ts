@@ -1,4 +1,5 @@
 import { stat } from 'node:fs/promises';
+import { isAbsolute } from 'node:path';
 import { error } from './answer.ts';
 import type { HttpResponse } from '@prevue/sdk';
 import type { AgentInput, Command, ServerCommand } from '@prevue/sdk/agent';
@@ -98,7 +99,7 @@ export function bindLauncher<L extends Runtime>(api: LauncherModule<L>) {
       checkedRequest: seats.checkedRequest.bind(seats),
       unreachable: runtime.unreachable.bind(runtime),
       async needsStart(target, file) {
-        if (!file.startsWith('/') || !(await stat(file).catch(() => null))?.isFile()) return false;
+        if (!isAbsolute(file) || !(await stat(file).catch(() => null))?.isFile()) return false;
         const root = api.repoRoot(file);
         if (!root) return false;
         const [module, problem] = api.locateModule(root, file);

@@ -11,6 +11,7 @@ await build({
     'clients/agent': 'src/clients/agent/src/index.ts',
     'launcher/index': 'src/launcher/src/index.ts',
     'launcher/worker': 'src/launcher/src/worker.ts',
+    'launcher/windowsPermissions': 'src/launcher/src/windowsPermissions.ts',
   },
   outdir,
   bundle: true,

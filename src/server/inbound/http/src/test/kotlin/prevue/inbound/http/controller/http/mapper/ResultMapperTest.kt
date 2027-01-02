@@ -160,8 +160,8 @@ class ResultMapperTest {
 
     @Test fun `원인별로 확정된 소스만 복구 호출에 넣는다`() {
         val now = Instant.EPOCH
-        val preview = SourceId("/repo/Screen.kt")
-        val lib = "/repo/My Lib.kt"
+        val preview = SourceId(File("repo/Screen.kt").absolutePath)
+        val lib = File("repo/My Lib.kt").absolutePath
         val hint = CompileOrder.hint(CompileResult(false, "ERROR", "failed", 1, listOf(lib), ":lib", ":app"))
         val reasons = mapOf(
             "compile" to StaleReasons.compileFailed(now, listOf(lib), "failed", hint),

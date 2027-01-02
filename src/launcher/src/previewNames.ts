@@ -1,9 +1,10 @@
 import { readdirSync, type Dirent } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { binary, read } from './common.ts';
+import { gradleWrapper } from './host.ts';
 
 function* kotlinFiles(root: string, folder = root): Generator<string> {
-  if (folder !== root && binary(join(folder, 'gradlew'))) return;
+  if (folder !== root && binary(join(folder, gradleWrapper))) return;
   if (basename(dirname(folder)) === 'src' && /^(?:test(?:[A-Z].*)?|.*Tests?)$/.test(basename(folder))) return;
   let items: Dirent[];
   try { items = readdirSync(folder, { withFileTypes: true }); } catch { return; }

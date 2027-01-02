@@ -15,3 +15,4 @@ async function run({ command, given, cwd }: Request): Promise<Response> {
 }
 
 process.once('message', async (request: Request) => process.send!(await run(request)));
+process.send!('ready');

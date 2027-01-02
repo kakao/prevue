@@ -5,9 +5,11 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import * as bg from './background.ts';
 import {
-  absolute, binary, call, CHECKOUT, type Call, type Data, DIST, executionHome, fail, NETWORK_BLOCKED, NO_GRADLEW,
+  absolute, call, CHECKOUT, type Call, type Data, DIST, executionHome, fail, NETWORK_BLOCKED, NO_GRADLEW,
   repoKey, repoRoot, type Result, ResultError, ROOT, viewerAt, workerArgv, workingDirectory,
 } from './common.ts';
+import { bake, type Build, gradle } from './gradle.ts';
+import { androidHome } from './host.ts';
 import * as java from './java.ts';
 import * as plan from './plan.ts';
 import { locateModule, moduleDir } from './project.ts';
@@ -40,10 +42,10 @@ export async function sandboxResponse(command: string) {
     error: `${command} doesn't run inside the ${agent} sandbox — report the restriction and stop` };
 }
 
-function runBuild(argv: string[], cwd: string, env: NodeJS.ProcessEnv, offline = false) {
+function runBuild({ command, args, options }: Build, offline = false) {
   return new Promise<{ code: number; output: string }>(resolve => {
     const target = offline ? 'pipe' : 'inherit';
-    const child = spawn(argv[0], argv.slice(1), { cwd, env, stdio: ['ignore', offline ? 'pipe' : 2, target] });
+    const child = spawn(command, args, { ...options, stdio: ['ignore', offline ? 'pipe' : 2, target] });
     let output = '';
     for (const stream of [child.stdout, child.stderr]) stream?.setEncoding('utf8').on('data', chunk => { output += chunk; });
     child.on('error', error => { process.stderr.write(error.message + '\n'); });
@@ -96,8 +98,8 @@ export class Runtime {
   runtimeMissing(sdkRequired = true): [string, string, string, string] {
     const [home, source] = this.jdk();
     const version = java.version(home);
-    const executable = binary(join(home, 'bin/java'));
-    const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT || join(homedir(), 'Library/Android/sdk');
+    const executable = java.hasJava(home);
+    const sdk = androidHome(process.env);
     const missing = sdkRequired && !globSync('platforms/*/android.jar', { cwd: sdk })
       .some(file => statSync(join(sdk, file), { throwIfNoEntry: false })?.isFile());
     return [executable && (!version || version >= 21) ? '' : home, executable && version ? String(version) : '', missing ? sdk : '', source];
@@ -164,16 +166,15 @@ export class Runtime {
     const offline = !!given.offline;
     const had = baked(toolchain(this.dist));
     this.requireRuntime(false);
-    const env = { ...process.env, JAVA_HOME: this.jdk()[0] };
+    const java = this.jdk()[0];
     const started = this.background('setup', this.setupRecord, '', { offline }, given.background);
     if (started) return started;
     if (this.checkout) {
-      const build = await runBuild(['sh', join(this.checkout, 'tools/bake-plugin.sh'), this.dist], this.checkout,
-        { ...env, GRADLE_FLAGS: offline ? '--offline' : '' });
+      const build = await runBuild(bake(this.checkout, this.dist, java, offline));
       if (build.code) fail("Couldn't build this checkout's executable — the cause is in the output above", 1);
     }
-    const result = await runBuild(['./gradlew', '-q', 'syncToolchain', ...(offline ? ['--offline'] : [])],
-      join(this.dist, 'toolchain'), env, offline);
+    const args = ['-q', 'syncToolchain', ...(offline ? ['--offline'] : [])];
+    const result = await runBuild(gradle(join(this.dist, 'toolchain'), args, java), offline);
     if (offline) {
       process.stderr.write(result.output.trimEnd() + '\n');
       if (result.code && result.output.includes('available for offline mode')) {

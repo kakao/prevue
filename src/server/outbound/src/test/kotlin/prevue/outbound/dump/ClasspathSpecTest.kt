@@ -20,7 +20,7 @@ class ClasspathSpecTest {
         File(root, "$module/build/$kind").apply {
             if (kind.endsWith(".jar")) { parentFile.mkdirs(); writeText("") }
             else { File(this, "META-INF").mkdirs(); File(this, "META-INF/$name.kotlin_module").writeText("") }
-        }.path
+        }.invariantSeparatorsPath
     private val libClasses = out("feature/foryou", "classes", "impl")
     private val libR = out("feature/foryou", "R.jar")
     private val dsClasses = out("core/designsystem", "classes")
@@ -55,7 +55,7 @@ class ClasspathSpecTest {
     }
 
     @Test fun `Kotlin 컴파일의 표지는 kotlin_module과 jar이고 자기 R jar와 표지 없는 디렉터리는 보지 않는다`() {
-        val javac = File(root, "feature/foryou/build/javac").apply { mkdirs() }.path
+        val javac = File(root, "feature/foryou/build/javac").apply { mkdirs() }.invariantSeparatorsPath
         val s = spec(":feature:foryou", listOf(libR, libClasses, javac), listOf(libR, libClasses, javac), emptyList(), listOf(libR))
         assertEquals(listOf(File(libClasses, "META-INF/impl.kotlin_module")), s.kotlinBuildMarkers())
         assertEquals(listOf(File(libClasses, "META-INF/impl.kotlin_module")), s.withResourcesFrom(app).kotlinBuildMarkers())
@@ -67,7 +67,7 @@ class ClasspathSpecTest {
             byteArrayOf(0xCA.toByte(), 0xFE.toByte(), 0xBA.toByte(), 0xBE.toByte(), 0, 0, (major shr 8).toByte(), major.toByte()) +
                 (if (kotlin) "Lkotlin/Metadata;" else "Ljava/lang/Object;").toByteArray()
         File(libClasses, "com/example/Retry.class").apply { parentFile.mkdirs(); writeBytes(header(65)) }
-        val javac = File(root, "feature/foryou/build/javac").apply { mkdirs(); File(this, "BuildConfig.class").writeBytes(header(61, kotlin = false)) }.path
+        val javac = File(root, "feature/foryou/build/javac").apply { mkdirs(); File(this, "BuildConfig.class").writeBytes(header(61, kotlin = false)) }.invariantSeparatorsPath
         assertEquals("21", spec(":feature:foryou", listOf(libR, javac, libClasses), listOf(libR, javac, libClasses), emptyList(), listOf(libR)).jvmTarget)
         assertEquals("17", spec(":core:ui", listOf(uiClasses), listOf(uiClasses), emptyList(), emptyList()).jvmTarget)
         File(uiClasses, "com/example/Old.class").apply { parentFile.mkdirs(); writeBytes(header(52)) }
@@ -79,10 +79,12 @@ class ClasspathSpecTest {
             z.putNextEntry(java.util.zip.ZipEntry("com/example/J.class")); z.write(header(61, kotlin = false)); z.closeEntry()
             z.putNextEntry(java.util.zip.ZipEntry("com/example/Ds.class")); z.write(header(65)); z.closeEntry()
         }
-        assertEquals("21", spec(":core:designsystem", listOf(jar.path), listOf(jar.path), emptyList(), emptyList()).jvmTarget)
+        val jarPath = jar.invariantSeparatorsPath
+        assertEquals("21", spec(":core:designsystem", listOf(jarPath), listOf(jarPath), emptyList(), emptyList()).jvmTarget)
         File(root, "core/designsystem/build/far.jar").also { far ->
             java.util.zip.ZipOutputStream(far.outputStream()).use { z -> z.putNextEntry(java.util.zip.ZipEntry("F.class")); z.write(header(44 + 99)); z.closeEntry() }
-            assertEquals(Runtime.version().feature().toString(), spec(":core:designsystem", listOf(far.path), listOf(far.path), emptyList(), emptyList()).jvmTarget)
+            val farPath = far.invariantSeparatorsPath
+            assertEquals(Runtime.version().feature().toString(), spec(":core:designsystem", listOf(farPath), listOf(farPath), emptyList(), emptyList()).jvmTarget)
         }
         assertEquals(null, classMajor(byteArrayOf(0, 0, 0, 0, 0, 0, 0, 65)))
     }
@@ -152,11 +154,12 @@ class ClasspathSpecTest {
         assertEquals(listOf(null, 0, null), listOf(s.borrowedFrom, s.borrowedCount, s.derivedFrom))
         assertEquals(emptyList<String>(), s.compileFill)
 
-        val minimal = File(root, "min.json").apply { writeText("""{"project":":x","projectClassPath":["$root/x/build/classes"],"compileClassPath":["/m2/a.jar"]}""") }
+        val rootPath = root.invariantSeparatorsPath
+        val minimal = File(root, "min.json").apply { writeText("""{"project":":x","projectClassPath":["$rootPath/x/build/classes"],"compileClassPath":["/m2/a.jar"]}""") }
         val m = ClasspathSpec.load(minimal)
         assertEquals(listOf("debug", "", ""), listOf(m.variant, m.namespace, m.resourceApkPath))
 
-        val old = File(root, "old.json").apply { writeText("""{"project":":x","projectClassPath":["$root/x/build/classes"],"classPath":["/m2/a.jar"]}""") }
+        val old = File(root, "old.json").apply { writeText("""{"project":":x","projectClassPath":["$rootPath/x/build/classes"],"classPath":["/m2/a.jar"]}""") }
         assertTrue(runCatching { ClasspathSpec.load(old) }.exceptionOrNull()?.message.orEmpty().contains("compileClassPath가 없다"))
     }
 
@@ -179,7 +182,7 @@ class ClasspathSpecTest {
     }
 
     @Test fun `저장소 루트와 이름 앞부분만 같은 옆 디렉터리의 산출물은 저장소 모듈로 치지 않는다`() {
-        val sibling = "${root.path}-other/lib/build/classes"
+        val sibling = "${root.invariantSeparatorsPath}-other/lib/build/classes"
         val other = spec(":app", listOf(appR, appClasses, sibling), listOf(appR, appClasses, sibling), emptyList(), listOf(appR), apk = "app.ap_")
         val r = home.withResourcesFrom(other)
         assertEquals(listOf(libClasses, uiClasses, dsClasses, appR, appClasses), r.projectClassPath)
@@ -222,8 +225,8 @@ class ClasspathSpecTest {
     @Test fun `감시 그래프는 의존 먼저이고 렌더 모듈이 마지막이다`() {
         val g = WatchGraph.of(home, app)
         assertEquals(listOf(":core:designsystem", ":core:ui", ":feature:foryou"), g.nodes.map { it.path })
-        assertEquals(listOf(BuildOutput(libClasses)), g.nodes.last().outputs)
-        assertEquals(listOf(":core:designsystem"), g.builtBy(listOf(BuildOutput(dsJar))))
+        assertEquals(listOf(BuildOutput(File(libClasses).path)), g.nodes.last().outputs)
+        assertEquals(listOf(":core:designsystem"), g.builtBy(listOf(BuildOutput(File(dsJar).path))))
     }
 
     @Test fun `앱 렌더러의 감시 그래프는 앱이 담은 모듈 전부와 앱이다`() {
@@ -231,7 +234,7 @@ class ClasspathSpecTest {
         val g = WatchGraph.ofApp(home, app)
         assertEquals(listOf(":core:designsystem", ":feature:foryou", ":app"), g.nodes.map { it.path })
         assertEquals(":feature:foryou", g.home)
-        assertEquals(listOf(BuildOutput(appClasses)), g.node(":app")!!.outputs)
+        assertEquals(listOf(BuildOutput(File(appClasses).path)), g.node(":app")!!.outputs)
     }
 
     @Test fun `KMP 모듈은 덤프가 적은 Android 컴파일의 소스 세트를 감시한다`() {
@@ -243,7 +246,7 @@ class ClasspathSpecTest {
             writeText("""{"project":":app","variant":"debug","resourceApkPath":"app.ap_",
                 "classPath":["$appR","$appClasses","$shared"],"projectClassPath":["$appR","$appClasses","$shared"],
                 "compileClassPath":["/m2/c.jar"],"rClassJars":["$appR"],"resourceDirs":[],
-                "kmpSourceRoots":{":shared":["$android","$common","${File(root, "shared/src/gone/kotlin")}"]}}""")
+                "kmpSourceRoots":{":shared":["${android.invariantSeparatorsPath}","${common.invariantSeparatorsPath}","${File(root, "shared/src/gone/kotlin").invariantSeparatorsPath}"]}}""")
         }
         val kmpApp = ClasspathSpec.load(json)
         val g = WatchGraph.ofApp(kmpApp, kmpApp)
@@ -262,7 +265,7 @@ class ClasspathSpecTest {
                 writeText("""{"project":":app","variant":"debug","resourceApkPath":"app.ap_",
                     "classPath":["$appR","$appClasses","$shared"],"projectClassPath":["$appR","$appClasses","$shared"],
                     "compileClassPath":["/m2/c.jar"],"rClassJars":["$appR"],"resourceDirs":[],
-                    "kmpSourceRoots":{":shared":["${File(link, "src/commonMain/kotlin")}"]}}""")
+                    "kmpSourceRoots":{":shared":["${File(link, "src/commonMain/kotlin").invariantSeparatorsPath}"]}}""")
             }
             val g = WatchGraph.ofApp(ClasspathSpec.load(json), ClasspathSpec.load(json))
             val f = File(real, "a/Screen.kt")
@@ -322,7 +325,7 @@ class ClasspathSpecTest {
             writeText("""{"project":":app","variant":"debug","resourceApkPath":"app.ap_",
                 "classPath":["$appR","$appClasses","$shared"],"projectClassPath":["$appR","$appClasses","$shared"],
                 "compileClassPath":["/m2/c.jar"],"rClassJars":["$appR"],"resourceDirs":[],"assetsDirs":["/app/assets"],
-                "kmpSourceRoots":{":shared":["${File(root, "shared/src/commonMain/kotlin")}"]}}""")
+                "kmpSourceRoots":{":shared":["${File(root, "shared/src/commonMain/kotlin").invariantSeparatorsPath}"]}}""")
         }
         val kmpApp = ClasspathSpec.load(json)
         val dep = kmpApp.dependency(":shared")
@@ -333,7 +336,8 @@ class ClasspathSpecTest {
         assertEquals(emptyList<File>(), home.resourceRoots)
     }
     @Test fun `projectDir 을 옮긴 저장소는 덤프의 moduleDirs 로 모듈과 저장소 루트를 찾는다`() {
-        val layout = mapOf(":" to root.path, ":app" to File(root, "src/app").path, ":widgets" to File(root, "src/core/design/widgets").path)
+        val layout = mapOf(":" to root.invariantSeparatorsPath, ":app" to File(root, "src/app").invariantSeparatorsPath,
+            ":widgets" to File(root, "src/core/design/widgets").invariantSeparatorsPath)
         val widgetsClasses = out("src/core/design/widgets", "classes", "widgets")
         val widgetsJar = out("src/core/design/widgets", "classes.jar")
         val remappedAppClasses = out("src/app", "classes", "app")
@@ -342,7 +346,7 @@ class ClasspathSpecTest {
         fun remapped(project: String, cp: List<String>, compile: List<String>, apk: String = "") =
             ClasspathSpec(File(root, "$project.json"), project, "debug", "", apk,
                 DumpPaths(classPath = cp, projectClassPath = cp, compileClassPath = compile, rClassJars = emptyList(), resourceDirs = emptyList(),
-                    layout = RepoLayout(root.path, layout)))
+                    layout = RepoLayout(root.invariantSeparatorsPath, layout)))
         val widgets = remapped(":widgets", listOf(widgetsClasses), listOf("/m2/compose-ui.jar"))
         val remappedApp = remapped(":app", listOf(remappedAppClasses, widgetsJar), listOf(widgetsJar), apk = "app.ap_")
 

@@ -4,18 +4,19 @@ import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import contract from '../../../contract/commands.json' with { type: 'json' };
 import { answered } from './answer.ts';
-import { bindLauncher, runAgent, type AgentLauncher, type AgentInput, type Command, type Options } from './index.ts';
+import { bindLauncher, runAgent, validateAgentInput, type AgentLauncher, type AgentInput, type Command, type Options } from './index.ts';
 
 const root = join(import.meta.dirname, '../../../..');
 const examples = join(root, 'src/server/app/src/test/contract');
 const clientTests = join(root, 'tests/client');
 const options: Options = { cwd: root, env: {} };
 const target = { port: '9001', key: 'repo' };
+const sourceFile = join(root, 'A.kt');
 const inputs: { [C in Command]: AgentInput<C> } = {
-  show: { target: '/A.kt' }, wait: { files: ['/A.kt'] }, close: { target: '/A.kt' }, previews: { of: 'Card' },
+  show: { target: sourceFile }, wait: { files: [sourceFile] }, close: { target: sourceFile }, previews: { of: 'Card' },
   board: {}, card: { index: 0 }, reload: {}, render: {}, selection: {}, focus: { index: 0 },
   touch: { x: 1, y: 2, action: 'long' }, scroll: { amount: -1 }, type: { text: '글자' }, open: {},
-  doctor: { file: '/A.kt' }, start: { classpath: '/classes' }, setup: {}, warmup: {}, status: {}, log: {}, paths: {}, stop: {},
+  doctor: { file: sourceFile }, start: { classpath: join(root, 'classes') }, setup: {}, warmup: {}, status: {}, log: {}, paths: {}, stop: {},
 };
 
 function fixture(name: string) {
@@ -52,6 +53,23 @@ it('runs the workspace entry point in Node without a bundle or a TypeScript load
   `;
   expect(execFileSync(process.execPath, ['--input-type=module', '-e', program], { cwd: root, encoding: 'utf8' }))
     .toBe('NeedsEscalation');
+});
+
+it('requires native absolute filesystem arguments before dispatch', () => {
+  const out = 'C:/tmp/dump.json';
+  if (process.platform === 'win32') {
+    expect(validateAgentInput('warmup', { out })).toMatchObject({ out });
+    for (const rooted of ['\\repo\\Screen.kt', '/repo/Screen.kt', 'C:Screen.kt', '\\\\host']) {
+      expect(() => validateAgentInput('warmup', { out: rooted })).toThrow('absolute path');
+      expect(() => validateAgentInput('show', { target: rooted })).toThrow();
+    }
+    const target = '\\\\host\\share\\Screen.kt';
+    expect(validateAgentInput('show', { target })).toMatchObject({ target });
+  } else {
+    expect(() => validateAgentInput('warmup', { out })).toThrow('absolute path');
+    expect(() => validateAgentInput('wait', { files: [out] })).toThrow();
+    expect(() => validateAgentInput('show', { target: out })).toThrow();
+  }
 });
 
 it('dispatches every declared command with its defaults, body and timeout', async () => {
@@ -198,7 +216,7 @@ it('keeps an explicit project only when the next tool needs it and has no file l
       thenCall: { tool: 'wait', arguments: { files: ['/x.kt'], project: '/wrong' } } },
   };
   runtime.run.mockResolvedValue({ code: 3, data, log: 'log', text: 'progress' });
-  const answer = await runAgent('doctor', { file: '/x.kt', lang: 'ko' }, () => runtime, options);
+  const answer = await runAgent('doctor', { file: sourceFile, lang: 'ko' }, () => runtime, options);
   expect(answer).toMatchObject({ code: 3, text: 'progress', log: 'log' });
   expect(answer.data?.nextCall).toEqual({ tool: 'warmup', arguments: { module: ':app', resourcesFrom: ':wear', project: '/repo', lang: 'ko' } });
   expect(answer.data?.thenCall).toEqual({ tool: 'setup', arguments: { lang: 'ko' } });
@@ -265,9 +283,9 @@ it('hands over the initial drawing once and keeps cards after the startup fields
   const response = fixture('show.file');
   response.body = { ...response.body, preparationViewer: 'p', reattached: true, log: '/old', opened: false };
   runtime.startFor.mockResolvedValue({ kind: 'drawn', response, log: 'stderr' });
-  const answer = await runAgent('show', { target: '/A.kt', index: 0, params: { key: 'x' } }, () => runtime, options);
+  const answer = await runAgent('show', { target: sourceFile, index: 0, params: { key: 'x' } }, () => runtime, options);
   expect(runtime.startFor).toHaveBeenCalledWith({
-    file: '/A.kt', index: 0, params: { key: 'x' }, timeout: 50, explicitPort: '9001',
+    file: sourceFile, index: 0, params: { key: 'x' }, timeout: 50, explicitPort: '9001',
   });
   expect(answer).toMatchObject({ code: 0, log: 'stderr', data: { started: true, opened: false, fresh: true } });
   expect(Object.keys(answer.data!).at(-1)).toBe('cards');
@@ -282,7 +300,7 @@ it('asks only the newly started port once when startup has no drawing', async ()
   runtime.needsStart.mockResolvedValueOnce(true);
   runtime.startFor.mockResolvedValue({ kind: 'started', port: '9002', reply: { code: 0, data: { opened: false }, log: 'start' } });
   runtime.checkedRequest.mockResolvedValue(wire(fixture('show.file')));
-  const answer = await runAgent('show', { target: '/A.kt', lang: 'ko' }, () => runtime, options);
+  const answer = await runAgent('show', { target: sourceFile, lang: 'ko' }, () => runtime, options);
   expect(runtime.checkedRequest).toHaveBeenCalledExactlyOnceWith('9002', '/show', 170, expect.any(String));
   expect(runtime.markRecent).toHaveBeenCalledWith('repo', '9002');
   expect(answer).toMatchObject({ code: 0, log: 'start', data: { viewer: 'http://127.0.0.1:9002/?lang=ko', opened: false, started: true } });

@@ -11,6 +11,17 @@ const inputs: { [C in Command]: AgentInput<C> } = {
   start: { classpath: '/tmp/classes' }, setup: {}, warmup: {}, status: {}, log: {}, paths: {}, stop: {},
 };
 
+it('accepts drive and share paths but not drive-relative targets', () => {
+  for (const target of ['C:\\my app\\A.kt', 'D:/app/A.kt', '\\\\host\\share\\A.kt']) {
+    expect(validateAgentInput('show', { target })).toMatchObject({ target });
+  }
+  expect(() => validateAgentInput('show', { target: 'C:A.kt' })).toThrow();
+  expect(() => validateAgentInput('warmup', { out: 'C:/tmp/out.json' }, 'posix')).toThrow('absolute path');
+  expect(() => validateAgentInput('wait', { files: ['/a.kt', 'C:/b.kt'] }, 'posix')).toThrow();
+  expect(() => validateAgentInput('show', { target: 'C:/a.kt' }, 'posix')).toThrow();
+  expect(() => validateAgentInput('warmup', { out: '/tmp/out.json' }, 'win32')).toThrow('absolute path');
+});
+
 it('validates every command and sends only server commands', () => {
   expect(Object.keys(inputs)).toEqual(agent.commands.map(c => c.name));
   for (const { name, route } of agent.commands) {

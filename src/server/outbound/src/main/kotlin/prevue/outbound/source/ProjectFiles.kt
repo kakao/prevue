@@ -4,6 +4,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
+import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -26,7 +27,7 @@ import prevue.application.port.SourceFileRepository
 import prevue.common.PrevueDispatchers
 
 internal class ProjectFiles(
-    private val repoRoot: File, private val graph: ModuleGraph, private val dispatchers: PrevueDispatchers, scope: CoroutineScope,
+    repoRoot: File, private val graph: ModuleGraph, private val dispatchers: PrevueDispatchers, scope: CoroutineScope,
     watchRoots: List<WatchRoot>, addedDirs: List<File> = emptyList(),
 ) : SourceFileRepository {
     private sealed interface State {
@@ -38,16 +39,20 @@ internal class ProjectFiles(
     private data class Change(val name: String, val rel: String, val there: Boolean)
 
     private val state = MutableStateFlow<State>(State.Building(emptyList()))
-    private val canonicalRoot = repoRoot.canonicalPath + "/"
+    private val absoluteRoot = repoRoot.toPath().toAbsolutePath().normalize()
+    private val canonicalRoot = repoRoot.canonicalFile.toPath()
     private val watchedDirs = watchRoots.map { File(it.location) }
     private val values = ValueDirs(graph)
-    private val sourceRoots: List<String> = graph.roots.map { it.location }
-    private val projectDirs = (listOf(repoRoot) + graph.roots.map { File(it.location) } + graph.resRoots.map { File(it.location) } + addedDirs)
+    private val sourceRoots = graph.roots.map { Path.of(it.location) }
+    private val candidateRoots = if (absoluteRoot == canonicalRoot) sourceRoots else sourceRoots.map {
+        if (it.startsWith(canonicalRoot)) absoluteRoot.resolve(canonicalRoot.relativize(it)) else it
+    }
+    private val projectDirs = (listOf(repoRoot) + sourceRoots.map(Path::toFile) + graph.resRoots.map { File(it.location) } + addedDirs)
         .map { it.canonicalFile } + watchedDirs
 
-    private suspend fun build() {
+    private suspend fun build(root: File) {
         val walked = try {
-            withContext(dispatchers.io) { walk() }
+            withContext(dispatchers.io) { walk(root) }
         } catch (e: CancellationException) {
             state.value = State.Failed(e)
             throw e
@@ -60,15 +65,14 @@ internal class ProjectFiles(
 
     private fun State.pendingOrEmpty() = (this as? State.Building)?.pending.orEmpty()
 
-    private suspend fun walk(): Map<String, List<String>> {
-        val prefix = repoRoot.absolutePath + "/"
+    private suspend fun walk(root: File): Map<String, List<String>> {
         val files = sortedMapOf<String, MutableList<String>>()
         val ctx = currentCoroutineContext()
-        repoRoot.walkTopDown().onEnter { ctx.ensureActive(); it.name !in SKIP }
+        root.walkTopDown().onEnter { ctx.ensureActive(); it.name !in SKIP }
             .filter { it.isFile && (it.extension == "kt" || it.extension == "java") }
             .forEach {
                 ctx.ensureActive()
-                files.getOrPut(it.name) { mutableListOf() } += it.absolutePath.removePrefix(prefix)
+                files.getOrPut(it.name) { mutableListOf() } += absoluteRoot.relativize(it.toPath()).slashString()
             }
         return files
     }
@@ -136,8 +140,10 @@ internal class ProjectFiles(
 
     private fun observed(files: List<ObservedSource>): List<Change> = files.mapNotNull { observation ->
         val file = File(observation.path)
-        val there = file.isFile
-        rel(file, file.absolutePath)?.let { Change(observation.name, it, there) }
+        if (file.extension != "kt" && file.extension != "java") return@mapNotNull null
+        val rel = repoRelative(file.toPath().toAbsolutePath().normalize()) ?: return@mapNotNull null
+        if (rel.parent?.any { it.toString() in SKIP } == true) return@mapNotNull null
+        Change(observation.name, rel.slashString(), file.isFile)
     }.distinct()
 
     private fun Map<String, List<String>>.applied(observed: List<Change>): Map<String, List<String>>? {
@@ -151,38 +157,39 @@ internal class ProjectFiles(
         return next
     }
 
-    private fun rel(f: File, path: String): String? {
-        if (f.extension != "kt" && f.extension != "java") return null
-        val prefix = listOf(canonicalRoot, repoRoot.absolutePath + "/").firstOrNull(path::startsWith) ?: return null
-        val r = path.removePrefix(prefix)
-        return r.takeIf { r.split('/').dropLast(1).none { it in SKIP } }
+    private fun repoRelative(path: Path): Path? = when {
+        path.startsWith(canonicalRoot) -> canonicalRoot.relativize(path)
+        path.startsWith(absoluteRoot) -> absoluteRoot.relativize(path)
+        else -> null
     }
 
+    private fun Path.slashString() = toString().replace(File.separatorChar, '/')
+
     override fun index(): SourceIndex? = ready()?.let { files ->
-        SourceIndex(repoRoot.absolutePath, sourceRoots.map { it.removePrefix(repoRoot.absolutePath + "/") }, files)
+        SourceIndex(absoluteRoot.toString(), sourceRoots.map { repoRelative(it)?.slashString() ?: it.toString() }, files)
     }
 
     override suspend fun sourceFiles(): List<SourceFile> {
-        val roots = sourceRoots.map { "$it/" }
         val done = state.first { it !is State.Building }
         if (done is State.Failed) throw done.cause
-        return (done as State.Ready).files.values.asSequence().flatten().filter { it.endsWith(".kt") }.map { canonicalRoot + it }
-            .filter { p -> roots.any { p.startsWith(it) } }.map(::identify).distinct().map(::source).toList()
+        return (done as State.Ready).files.values.asSequence().flatten().filter { it.endsWith(".kt") }
+            .map(canonicalRoot::resolve).filter { path -> sourceRoots.any { path.startsWith(it) } }
+            .map { identify(it.toString()) }.distinct().map(::source).toList()
     }
 
-    override fun resolve(fileName: String) = FilePolicy.match(candidates(fileName), sourceRoots)
+    override fun resolve(fileName: String) = FilePolicy.match(candidates(fileName), candidateRoots)
 
     override fun candidates(fileName: String): List<String> = ready()?.get(fileName).orEmpty().map(::abs)
 
     private fun ready() = (state.value as? State.Ready)?.files
 
-    private fun abs(rel: String) = repoRoot.absolutePath + "/" + rel
+    private fun abs(rel: String) = absoluteRoot.resolve(rel).toString()
 
     private companion object {
         val SKIP = setOf(".git", "build", ".gradle", ".kotlin", ".idea")
     }
 
     init {
-        scope.launch(start = CoroutineStart.UNDISPATCHED) { build() }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { build(if (repoRoot.isAbsolute) repoRoot else repoRoot.absoluteFile) }
     }
 }

@@ -1,25 +1,37 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync, type ChildProcess } from 'node:child_process';
 import {
   copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync,
   utimesSync, writeFileSync,
 } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
+import { basename, delimiter, dirname, join } from 'node:path';
 import { fail, read } from './common.ts';
+import { selectHost, supportsAot } from './host.ts';
 import { version } from './java.ts';
+import * as posix from './posixProcess.ts';
+import { checksum, jarKey } from './hostFiles.ts';
+import { startJob, stopJob } from './windowsProcess.ts';
 
-export async function terminateGroup(pid: number, grace: number) {
-  const deadline = performance.now() + grace;
-  try {
-    process.kill(-pid, 'SIGTERM');
-    while (performance.now() < deadline) {
-      await delay(50);
-      process.kill(-pid, 0);
-    }
-    process.kill(-pid, 'SIGKILL');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
-  }
+export const { spawnOwned, terminateOwned } = selectHost({
+  posix: { spawnOwned: posix.spawnOwned, terminateOwned: posix.terminateOwned },
+  windows: { spawnOwned: startJob, terminateOwned: async (child: ChildProcess) => stopJob(child) },
+});
+
+export function waitOwned(child: ChildProcess, signal: AbortSignal, grace: number): Promise<number | null> {
+  let stopping: Promise<void> | undefined;
+  return new Promise<number | null>((resolve, reject) => {
+    const stop = () => {
+      stopping = terminateOwned(child, grace);
+      stopping.catch(reject);
+    };
+    child.once('error', reject);
+    child.once('close', code => {
+      signal.removeEventListener('abort', stop);
+      if (stopping) stopping.then(() => resolve(code), reject);
+      else resolve(code);
+    });
+    if (signal.aborted) stop();
+    else signal.addEventListener('abort', stop, { once: true });
+  });
 }
 
 function mtime(path: string) {
@@ -29,10 +41,6 @@ function mtime(path: string) {
 function touch(path: string) {
   const now = new Date();
   utimesSync(path, now, now);
-}
-
-function checksum(input: Buffer) {
-  return execFileSync('cksum', { input, encoding: 'utf8' }).split(/\s+/)[0];
 }
 
 export function archiveLog(log: string) {
@@ -53,7 +61,7 @@ export function archiveLog(log: string) {
 type Cache = { flags: string[]; cache?: string; lock?: string };
 
 export function cacheArgs(java: string, args: string[], directory: string): Cache {
-  if (process.env.PREVUE_AOT === '0' || (version(java) ?? 0) < 25) return { flags: [] };
+  if (!supportsAot || process.env.PREVUE_AOT === '0' || (version(java) ?? 0) < 25) return { flags: [] };
   try { mkdirSync(directory, { recursive: true }); } catch { return { flags: [] }; }
   const release = execFileSync('cksum', { input: readFileSync(join(java, 'release')) });
   const key = checksum(Buffer.concat([Buffer.from([java, ...args, ''].join('\n')), release]));
@@ -94,7 +102,7 @@ export function sweepJars(directory: string) {
   const names = readdirSync(directory);
   const used = new Set(names.filter(name => /^server-.*\.jarkey$/.test(name)).map(name => read(join(directory, name)).trim()));
   for (const name of names) {
-    if (!/^jars-\d+$/.test(name) || used.has(name.slice(5))) continue;
+    if (!/^jars-(?:\d+|[0-9a-f]{16})$/.test(name) || used.has(name.slice(5))) continue;
     const path = join(directory, name);
     if (Date.now() / 1000 - mtime(path) > 660) rmSync(path, { recursive: true, force: true });
   }
@@ -102,10 +110,9 @@ export function sweepJars(directory: string) {
 
 export function copyJars(directory: string, port: string, settings: Record<string, string>) {
   const { PREVUE_CP: cp, PREVUE_BRIDGE: bridge } = settings;
-  const jar = cp.split(':')[0];
-  const sums = spawnSync('cksum', [jar, bridge]).stdout;
+  const jar = cp.split(delimiter, 1)[0];
   const stamps = Buffer.from(`${Math.floor(mtime(jar))}\n${Math.floor(mtime(bridge))}\n`);
-  const key = checksum(Buffer.concat([sums, stamps]));
+  const key = jarKey(jar, bridge, stamps);
   writeFileSync(join(directory, `server-${port}.jarkey`), key + '\n');
   const jars = join(directory, 'jars-' + key);
   if (existsSync(jars)) touch(jars);

@@ -1,5 +1,6 @@
 package prevue.inbound.http.controller.browser
 
+import java.nio.file.Path
 import prevue.domain.model.SourceId
 import prevue.domain.model.Keyed
 import prevue.domain.model.Phrase
@@ -63,16 +64,17 @@ internal fun UiEvent.toJson(): Map<String, Any?> = when (this) {
 }
 
 internal fun previewFilesJson(listing: Listing, repoRoot: String, kept: (SourceId) -> Map<String, Any?>? = { null }): Map<String, Any?> {
+    val root = Path.of(repoRoot).toAbsolutePath().normalize()
     val index = (listing as? Listing.Ready)?.index
     return buildMap {
         if (listing == Listing.Failed) put("failure", "index")
         put("ready", index != null)
         put("files", index?.files.orEmpty().map { f ->
-            mapOf("path" to f.file.id.location, "rel" to f.file.relTo(repoRoot), "module" to f.file.module, "mtime" to f.mtimeMs, "functions" to f.functions,
+            mapOf("path" to f.file.id.location, "rel" to f.file.relTo(root), "module" to f.file.module, "mtime" to f.mtimeMs, "functions" to f.functions,
                 "previews" to f.functions.map { fn -> mapOf("fn" to fn, "calls" to f.calls[fn].orEmpty()) }, "shots" to kept(f.file.id))
         })
         put("composables", index?.let { it.composables + it.innerComposables }.orEmpty()
-            .flatMap { (name, defs) -> defs.map { mapOf("name" to name) + it.toJson(repoRoot) } })
+            .flatMap { (name, defs) -> defs.map { mapOf("name" to name) + it.toJson(root) } })
     }
 }
 

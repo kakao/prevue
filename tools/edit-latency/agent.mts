@@ -1,5 +1,5 @@
 import { signal } from '../measure.mts';
-import { terminateGroup } from '../../src/launcher/src/process.ts';
+import { terminateGroup } from '../../src/launcher/src/posixProcess.ts';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { appendFileSync } from 'node:fs';

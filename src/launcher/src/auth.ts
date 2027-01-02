@@ -5,7 +5,9 @@ import { createConnection } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DIST, executionHome, read, ResultError, type Data } from './common.ts';
+import { windows } from './host.ts';
 import { signal0 } from './records.ts';
+import { portUnused, readPrivateFile, secureFolder, writePrivateFile } from './windowsPermissions.ts';
 
 export class AuthenticationFailed extends ResultError {
   constructor() {
@@ -16,8 +18,14 @@ export class AuthenticationFailed extends ResultError {
   }
 }
 
-function checkFolder(path: string, mask: number) {
+function checkFolder(path: string, mode: 'trusted' | 'private' | 'folder') {
+  if (windows) {
+    if (!secureFolder(path, mode)) throw new AuthenticationFailed();
+    return path;
+  }
+  if (mode !== 'folder') mkdirSync(path, { mode: 0o700, recursive: true });
   const info = lstatSync(path);
+  const mask = mode === 'trusted' ? 0o022 : 0o077;
   if (!info.isDirectory() || info.uid !== process.getuid?.() || (info.mode & mask)) {
     throw new AuthenticationFailed();
   }
@@ -25,11 +33,11 @@ function checkFolder(path: string, mask: number) {
 }
 
 export function privateFolder(folder: string) {
-  mkdirSync(folder, { mode: 0o700, recursive: true });
-  return checkFolder(folder, 0o077);
+  return checkFolder(folder, 'private');
 }
 
 export function write(path: string, text: string) {
+  if (windows) return writePrivateFile(path, text);
   const temp = join(dirname(path), randomBytes(16).toString('hex'));
   writeFileSync(temp, text, { mode: 0o600, flag: 'wx' });
   try {
@@ -40,24 +48,27 @@ export function write(path: string, text: string) {
 }
 
 export function trusted(directory: string) {
-  for (const path of [dirname(directory), directory]) {
-    mkdirSync(path, { mode: 0o700, recursive: true });
-    checkFolder(path, 0o022);
-  }
-  return directory;
+  checkFolder(dirname(directory), 'trusted');
+  return checkFolder(directory, 'trusted');
 }
 
 function authRoot(directory: string) {
   return privateFolder(join(trusted(directory), 'auth'));
 }
 
+function credential(path: string) {
+  if (windows) return readPrivateFile(path);
+  const info = lstatSync(path);
+  if (!info.isFile() || info.uid !== process.getuid?.() || (info.mode & 0o7777) !== 0o600) {
+    throw new AuthenticationFailed();
+  }
+  return readFileSync(path, 'utf8');
+}
+
 export function secret(path: string) {
   try {
-    const info = lstatSync(path);
-    if (info.isFile() && info.uid === process.getuid?.() && (info.mode & 0o7777) === 0o600) {
-      const key = readFileSync(path, 'utf8');
-      if (/^[a-f0-9]{64}$/.test(key)) return key;
-    }
+    const key = credential(path);
+    if (/^[a-f0-9]{64}$/.test(key)) return key;
   } catch {}
   throw new AuthenticationFailed();
 }
@@ -71,9 +82,10 @@ function agentFile(folder: string) {
 
 function current(directory: string, port: Port) {
   const root = authRoot(directory);
-  const name = readFileSync(join(root, String(Number(port))), 'utf8').trim();
+  const pointer = join(root, String(Number(port)));
+  const name = (windows ? readPrivateFile(pointer) : readFileSync(pointer, 'utf8')).trim();
   if (!/^\d+-[a-f0-9]{32}$/.test(name) || !name.startsWith(Number(port) + '-')) throw new AuthenticationFailed();
-  return checkFolder(join(root, name), 0o077);
+  return checkFolder(join(root, name), 'folder');
 }
 
 export function selected(directory: string, port: Port) {
@@ -255,18 +267,29 @@ export async function request(directory: string, target: Port, path: string, tim
     if (expectedSession !== undefined && folder !== expectedSession) return ['', '401', 22];
     key = secret(agentFile(folder));
   } catch {
+    if (windows && portUnused(port)) return ['', '000', 7];
     const response = await probe(port, deadline, signal);
     signal?.throwIfAborted();
     return response;
   }
   const agent = new Agent({ keepAlive: true, maxSockets: 1 });
   let connected = false;
+  let timedOut = false;
   agent.createConnection = () => {
     if (connected) throw new AuthenticationFailed();
     connected = true;
-    return createConnection({ host, port });
+    const socket = createConnection({ host, port });
+    if (windows) {
+      const timer = setTimeout(() => {
+        timedOut = true;
+        socket.destroy(new Error('timeout'));
+      }, deadline);
+      const clear = () => clearTimeout(timer);
+      socket.once('connect', clear);
+      socket.once('close', clear);
+    }
+    return socket;
   };
-  let timedOut = false;
   function exchange(route: string, headers: Record<string, string>, data?: Buffer) {
     return new Promise<IncomingMessage>((resolve, reject) => {
       const req = send({ agent, host, port, signal, path: route, method: data ? 'POST' : 'GET', headers }, resolve);
@@ -299,7 +322,8 @@ export async function request(directory: string, target: Port, path: string, tim
     signal?.throwIfAborted();
     const code = (error as NodeJS.ErrnoException).code;
     if (code === 'ECONNREFUSED') return ['', '000', 7];
-    if (timedOut || code === 'ETIMEDOUT' || code === 'EPERM' || code === 'EACCES') return ['', '000', 28];
+    if (timedOut || code === 'ETIMEDOUT') return ['', '000', windows && portUnused(port) ? 7 : 28];
+    if (code === 'EPERM' || code === 'EACCES') return ['', '000', 28];
     return ['', '401', 22];
   } finally {
     agent.destroy();

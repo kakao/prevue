@@ -30,15 +30,24 @@ const KIND = {
   color: icon(<path d="M8 2.5S4 7 4 9.75a4 4 0 0 0 8 0C12 7 8 2.5 8 2.5z" />),
 };
 
+function displayPath(path: string) {
+  return /^(?:[A-Za-z]:[\\/]|\\\\)/.test(path) ? path.replaceAll('\\', '/') : path;
+}
+function fileName(path: string) {
+  const display = displayPath(path);
+  return display.slice(display.lastIndexOf('/') + 1);
+}
 function refText(ref: string) {
   const m = /#L(\d+)$/.exec(ref);
   const path = ref.replace(/^@/, '').replace(/#L\d+$/, '');
-  return m ? `${path.slice(path.lastIndexOf('/') + 1)}:${m[1]}` : path;
+  return m ? `${fileName(path)}:${m[1]}` : path;
 }
-function shortPath(path: string, repo: string | null | undefined) {
-  const rel = repo && path.startsWith(repo + '/') ? path.slice(repo.length + 1) : path;
-  const cut = rel.lastIndexOf('/') + 1, src = rel.indexOf('/src/');
-  return (src > 0 && src < cut ? rel.slice(0, src) + '/…/' : rel.slice(0, cut)) + rel.slice(cut);
+function shortPath(path: string, root: string, fallback: string) {
+  const display = displayPath(path);
+  const prefix = root && display.startsWith(root) ? root : display.startsWith(fallback) ? fallback : '';
+  const rel = prefix ? display.slice(prefix.length) : display;
+  const src = rel.indexOf('/src/');
+  return src > 0 ? rel.slice(0, src) + '/…/' + rel.slice(rel.lastIndexOf('/') + 1) : rel;
 }
 export function pointTitle(node: PointNode, say: PointSay) {
   const where = (node.uchain || node.chain || []).slice(-6).join(' › ');
@@ -165,7 +174,7 @@ function PointHeader({ card, actions }: { card: PointCardData; actions: PointAct
       button.removeAttribute('aria-expanded');
     };
   }, []);
-  const where = say.file ? `${say.file.slice(say.file.lastIndexOf('/') + 1)}:${node.lineNumber}` : say.ref ? refText(say.ref) : '';
+  const where = say.file ? `${fileName(say.file)}:${node.lineNumber}` : say.ref ? refText(say.ref) : '';
   const many = previews.length > 1;
   const jumpLabel = many ? phrase('point.card.previews', { n: previews.length }) : previews[0] && phrase('point.card.jump', { name: previews[0].fn });
   return <>
@@ -332,11 +341,13 @@ export function ChoicePopover({ choice, repo, actions = NO_ACTIONS }: { choice: 
       if (element.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     };
   }, [actions]);
+  const root = shown?.repoRoot ? displayPath(shown.repoRoot) + '/' : '';
+  const fallback = shown && repo ? displayPath(repo) + '/' : '';
   const body = shown && <>
     <h2 ref={choice ? attach : null}>{phrase('choose.title', { file: shown.fileName, n: shown.candidates.length })}</h2>
     <p>{phrase('choose.sub')}</p>
     {shown.candidates.map(p => <button type="button" className="opt" data-tip={p} key={p} onClick={() => actions.choose(p)}>
-      {shortPath(p.startsWith(shown.repoRoot + '/') ? p.slice(shown.repoRoot.length + 1) : p, repo)}
+      {shortPath(p, root, fallback)}
     </button>)}
     <button type="button" className="cancel" onClick={actions.cancel}>{phrase('choose.cancel')}</button>
   </>;

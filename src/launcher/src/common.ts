@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
 import { accessSync, constants, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { gradleWrapper, pathKey, windows } from './host.ts';
 
 export type Data = Record<string, any>;
 export type Result = [Data | string, number];
@@ -84,7 +86,7 @@ export function absolute(path: string): string {
 export function repoRoot(path: string): string {
   let folder = absolute(path);
   while (folder) {
-    if (binary(join(folder, 'gradlew'))) return folder;
+    if (binary(join(folder, gradleWrapper))) return folder;
     const parent = dirname(folder);
     if (parent === folder) break;
     folder = parent;
@@ -93,6 +95,7 @@ export function repoRoot(path: string): string {
 }
 
 export function repoKey(path: string) {
+  if (windows && path) return 'win-' + createHash('sha256').update(pathKey(path).replaceAll('/', '\\')).digest('hex');
   return path.replace(/^\//, '').replaceAll('/', '_');
 }
 

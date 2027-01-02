@@ -1,14 +1,18 @@
-import { spawnSync } from 'node:child_process';
 import { existsSync, globSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { read } from './common.ts';
+import { pathKey, selectHost, supportsAot } from './host.ts';
+import { runningCommands } from './posixProcess.ts';
+import { sizeMb as size } from './hostFiles.ts';
 
 export function toolchain(dist: string) {
   const settings: Record<string, string> = {};
   for (const line of read(join(dist, 'server/prevue-env')).split(/\r?\n/)) {
     const match = /^(PREVUE_[A-Z]+)="([^"]*)"$/.exec(line);
-    if (match) settings[match[1]] = match[2].replace(/\$(DIST|HOME)\b/g, (_, key) => key === 'DIST' ? dist : homedir());
+    if (!match) continue;
+    const value = match[1] === 'PREVUE_CP' ? match[2].replaceAll(':', delimiter) : match[2];
+    settings[match[1]] = value.replace(/\$(DIST|HOME)\b/g, (_, key) => key === 'DIST' ? dist : homedir());
   }
   return settings;
 }
@@ -18,21 +22,20 @@ export function baked(settings: Record<string, string>) {
     !!settings[key] && statSync(settings[key], { throwIfNoEntry: false })?.isDirectory());
 }
 
-function size(path: string) {
-  if (!path || !existsSync(path)) return null;
-  const result = spawnSync('du', ['-sk', path], { encoding: 'utf8' });
-  const kb = parseInt(result.stdout, 10);
-  return Number.isFinite(kb) ? Math.round(kb / 1024) : null;
-}
+const listCommands = selectHost({ windows: null, posix: runningCommands });
 
 function real(path: string) {
-  try { return realpathSync(path); } catch { return path; }
+  try { return pathKey(realpathSync(path)); } catch { return pathKey(path); }
+}
+
+function glob(dir: string, pattern: string) {
+  return globSync(pattern, { cwd: dir }).map(name => join(dir, name));
 }
 
 function installedLibs(home: string) {
   const installs = [process.env.CLAUDE_CONFIG_DIR || join(home, '.claude'), process.env.CODEX_HOME || join(home, '.codex')]
-    .flatMap(dir => globSync(join(dir, 'plugins/cache/*/prevue/*')));
-  installs.push(...globSync(join(home, '.gemini/config/plugins/*')).filter(dir => existsSync(join(dir, 'bin/prevue'))));
+    .flatMap(dir => glob(dir, 'plugins/cache/*/prevue/*'));
+  installs.push(...glob(home, '.gemini/config/plugins/*').filter(dir => existsSync(join(dir, 'bin/prevue'))));
   const libs = new Set<string>();
   for (const dir of installs) {
     if (existsSync(join(dir, '.orphaned_at'))) continue;
@@ -48,11 +51,12 @@ function installedLibs(home: string) {
 }
 
 export function copies(root: string, own: string, installed: Set<string>, commands: string | null) {
-  return globSync(join(root, 'lib-*')).sort().filter(path =>
-    /\/lib-[0-9a-f]+$/.test(path) && statSync(path, { throwIfNoEntry: false })?.isDirectory()).map(path => {
+  const current = own && real(own);
+  return glob(root, 'lib-*').sort().filter(path =>
+    /\/lib-[0-9a-f]+$/.test(pathKey(path)) && statSync(path, { throwIfNoEntry: false })?.isDirectory()).map(path => {
     const target = real(path);
     const usedBy: string[] = [];
-    if (own && real(own) === target) usedBy.push('this plugin');
+    if (current === target) usedBy.push('this plugin');
     if (installed.has(target)) usedBy.push('installed plugin');
     if (commands?.includes(path + '/') || commands?.includes(target + '/')) usedBy.push('running server');
     return { path, mb: size(path), usedBy, deletable: commands !== null && !usedBy.length };
@@ -69,10 +73,10 @@ export function paths(root: string, dist: string, projects: string) {
     ['compiler', settings.PREVUE_COMPILER, 'Shared toolchain. Independent of the plugin version'],
     ['lib', lib, "Third-party jars the server reads. The name is a hash of the dependency set, so they're downloaded again only when it changes"],
     ['projects', projects, 'Per-repository classpath dumps · overlays · PNGs'],
-    ['aot', join(home, 'aot'), 'Ahead-of-time class cache that speeds up server start. One per JDK and Prevue build; set PREVUE_AOT=0 to turn it off'],
+    ['aot', join(home, 'aot'), !supportsAot ? 'Ahead-of-time class caching is disabled on Windows' :
+      'Ahead-of-time class cache that speeds up server start. One per JDK and Prevue build; set PREVUE_AOT=0 to turn it off'],
   ];
-  const ps = spawnSync('ps', ['-A', '-ww', '-o', 'command='], { timeout: 10000, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
-  const commands = ps.status === 0 ? ps.stdout : null;
+  const commands = listCommands?.() ?? null;
   const toolchainRoot = join(home, 'toolchain');
   return {
     ok: true, paths: items.map(([what, path, note]) => ({ what, path: path || null, mb: size(path), note })),
