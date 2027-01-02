@@ -26,6 +26,20 @@ sealed interface ShotResult : LastResult {
     override val tree get() = shot.out.tree
 }
 
+sealed interface OpenResult {
+    val ok: Boolean
+    val tab: TabMove?
+    val closedTab: String?
+
+    data class Held(
+        val board: WaitResult.BoardDone,
+        override val tab: TabMove? = null,
+        override val closedTab: String? = null,
+    ) : OpenResult {
+        override val ok = false
+    }
+}
+
 data class ShowResult(
     override val shot: Shot,
     override val stale: Map<String, StaleReason>,
@@ -34,12 +48,14 @@ data class ShowResult(
     val settled: Boolean? = null,
     val timing: SaveTiming? = null,
     val saveToScreenMs: Long? = null,
-    val tab: TabMove? = null,
-    val closedTab: String? = null,
+    override val tab: TabMove? = null,
+    override val closedTab: String? = null,
     val startedAtMs: Long? = null,
     val coldMs: Long? = null,
     val lines: Int? = null,
-) : ShotResult
+) : ShotResult, OpenResult {
+    override val ok get() = shot.ok
+}
 
 data class Settled(
     override val shot: Shot,

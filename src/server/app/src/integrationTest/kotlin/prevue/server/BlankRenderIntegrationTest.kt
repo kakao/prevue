@@ -1,5 +1,6 @@
 package prevue.server
 
+import prevue.domain.model.ShowResult
 import prevue.server.fake.testWatcher
 import prevue.outbound.source.sourceRoot
 import prevue.outbound.source.watchRoot
@@ -68,7 +69,7 @@ class BlankRenderIntegrationTest {
         uc = testGraph(TestPorts(engine, engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
             realDispatchers, client = testWatcher(watched)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out))
         ui = uc.entryPoints.also { it.startWatching() }
-        val r = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") }
+        val r = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") } as ShowResult
         assertTrue(r.ok, r.shot.out.message?.text)
         ws.awaitBoardFilled(timeoutMs = 120_000)
     }
@@ -90,7 +91,7 @@ class BlankRenderIntegrationTest {
 
     @Test @Order(2) fun `빌드에 있던 스텁의 시그니처를 바꾸고 프리뷰를 더해 저장하자마자 열면 제 그림이다`() {
         stub.writeText(FILLED)
-        val r = runBlocking { uc.tabs.openPreview(stub.path, null, emptyMap(), "test") }
+        val r = runBlocking { uc.tabs.openPreview(stub.path, null, emptyMap(), "test") } as ShowResult
         val o = r.shot.out
         runBlocking { engine.awaitWrites() }
         val tree = Json.parse(o.tree!!.asFile().readText()) as Map<*, *>
@@ -200,7 +201,7 @@ class ShadowedOverloadRenderIntegrationTest {
         ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots.map(File::sourceRoot), emptyList()), watched.map(File::watchRoot).distinct(), InMemoryWorkspaceStore(), SystemClocks.monotonic)
         val uc = testGraph(TestPorts(engine, engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
             realDispatchers, client = testWatcher(watched)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out))
-        val r = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") }
+        val r = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") } as ShowResult
         assertTrue(r.ok, r.shot.out.message?.text)
         ws.awaitBoardFilled(timeoutMs = 120_000)
     }
@@ -256,7 +257,7 @@ class NoPreloadRenderIntegrationTest {
         val ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots.map(File::sourceRoot), emptyList()), watched.map(File::watchRoot).distinct(), InMemoryWorkspaceStore(), SystemClocks.monotonic)
         val uc = testGraph(TestPorts(shared, shared, shared, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
             realDispatchers, client = testWatcher(watched)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out))
-        val r = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") }
+        val r = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") } as ShowResult
         assertTrue(r.ok, r.shot.out.message?.text)
         ws.awaitBoardFilled(timeoutMs = 120_000)
         base = ws.now.board!!.focusCard.spec.copy(fqn = "com.example.pearl.feature.pearl.BlankStubKt.BlankStubPreview", previewId = "BlankStubPreview", file = stub.observedSource().id)

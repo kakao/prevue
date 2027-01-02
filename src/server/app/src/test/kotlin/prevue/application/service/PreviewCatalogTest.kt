@@ -83,6 +83,21 @@ class PreviewCatalogTest {
 
     @Test fun `다른 파일에 선언한 멀티프리뷰를 쓰고 Preview 글자가 없어도 열면서 확인한 함수가 남는다`() = openVariants("Card")
 
+    @Test fun `빌드가 필요해 그리지 않은 파일도 한 번 열면 함수 이름으로 다시 찾는다`() = runBlocking {
+        uc.watchers.indexPreviewFiles()
+        val file = fx.previewFile("Platform").apply { appendText("actual fun platform() = 1\n") }
+        fx.compiler.unbuilt = setOf("demo.PlatformKt")
+        uc.sourceFiles.update(listOf(file.observedSource()), emptyList())
+        assertFalse(file.name in names())
+        uc.tabs.openPreview(file.path, null, emptyMap(), "test")
+        assertTrue(file.name in names())
+        uc.tabs.openPreview("Platform1", null, emptyMap(), "test")
+        val board = uc.workspace.now.board!!
+        assertEquals("Platform1", board.focusCard.spec.functionName)
+        assertTrue(board.needsGradleBuild)
+        assertTrue(fx.renderer.shown.isEmpty())
+    }
+
     private fun openVariants(function: String) = runBlocking {
         val file = File(fx.srcRoot, "demo/Variants.kt")
         val source = file.observedSource()

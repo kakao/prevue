@@ -1,5 +1,6 @@
 package prevue.server
 
+import prevue.domain.model.ShowResult
 import prevue.server.fake.testWatcher
 import prevue.outbound.source.sourceRoot
 import prevue.outbound.source.watchRoot
@@ -111,7 +112,7 @@ class RenderIntegrationTest {
         ws = Workspace(module, SystemClocks.wall, ModuleGraph.single(home.project, home.sourceRoots.map(File::sourceRoot), emptyList()), watched.map(File::watchRoot).distinct(), InMemoryWorkspaceStore(), SystemClocks.monotonic)
         uc = testGraph(TestPorts(engine, engine, engine, compiler, SourcePreviewRepository(spec.classPath), home.repoRoot,
             realDispatchers, client = testWatcher(watched)), ws, scope, PrevueCheckout(PearlFixture.viewer!!), TargetRepo(out), EntryHooks(0, prevue.inbound.http.controller.http.RequestAccess { ex, _ -> ex }, log = { logs += it }))
-        val opened = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") }
+        val opened = runBlocking { uc.tabs.openPreview(PearlFixture.board!!.path, null, emptyMap(), "test") } as ShowResult
         assertTrue(opened.ok, opened.shot.out.message?.text)
         ws.awaitBoardFilled(timeoutMs = 120_000)
     }
@@ -516,7 +517,7 @@ class RenderIntegrationTest {
             val ui = uc.entryPoints
             app = ui
             ui.startWatching()
-            val opened = runBlocking { uc.tabs.openPreview(appFile.path, null, emptyMap(), "test") }
+            val opened = runBlocking { uc.tabs.openPreview(appFile.path, null, emptyMap(), "test") } as ShowResult
             assertTrue(opened.ok, opened.shot.out.message?.text)
             ws.awaitBoardFilled(timeoutMs = 60_000)
             focus(true)

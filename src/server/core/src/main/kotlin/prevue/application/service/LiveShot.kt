@@ -1,6 +1,8 @@
 package prevue.application.service
 
 import prevue.domain.model.Blocker
+import prevue.domain.model.ensure
+import prevue.domain.model.phrase
 import prevue.domain.model.SourceFile
 import prevue.common.MonotonicClock
 import dev.zacsweers.metro.AppScope
@@ -157,7 +159,13 @@ internal class LiveShot(private val monotonic: MonotonicClock, private val ws: W
         }
     }
 
+    fun drawablePreview(): PreviewSpec {
+        ensure(ws.now.board?.needsGradleBuild != true) { phrase("stale.expectActual.remedy") }
+        return ws.now.current.orBlocked(Blocker.NothingShown)
+    }
+
     suspend fun catchUp(ed: WorkspaceEditor, by: String): ShowResult? {
+        if (ws.now.board?.needsGradleBuild == true) return null
         val current = ws.now.current ?: return null
         if (!engine.changed()) {
             engine.unrecorded?.let { settle(ed, it) }
@@ -187,7 +195,7 @@ internal class LiveShot(private val monotonic: MonotonicClock, private val ws: W
     }
 
     suspend fun session(ed: WorkspaceEditor, startedNs: Long, by: String): ShowResult? {
-        val current = ws.now.current.orBlocked(Blocker.NothingShown)
+        val current = drawablePreview()
         val opened = engine.ensure(current, ws.now.interactive) ?: return null
         return if (opened.out.ok) null else finish(ed, opened, null, startedNs, by)
     }

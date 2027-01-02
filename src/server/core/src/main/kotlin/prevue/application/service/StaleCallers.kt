@@ -121,7 +121,11 @@ internal class StaleCallers(
 
     fun holdExpectActual(ed: WorkspaceEditor, files: List<SourceId>, texts: Map<SourceId, String?> = emptyMap()): List<SourceId> {
         val (held, code) = files.partition { (texts[it] ?: sources.read(it))?.let(ExpectActual::declares) == true }
-        if (held.isEmpty()) return code
+        if (held.isNotEmpty()) holdDeclared(ed, held)
+        return code
+    }
+
+    fun holdDeclared(ed: WorkspaceEditor, held: List<SourceId>) {
         val next = StaleReasons.expectActual(ws.nowInstant(), held.map { it.location })
         val why = ws.now.stale[StaleReasons.EXPECT_ACTUAL]?.let {
             next.copy(files = (it.files + next.files).distinct(), since = it.since)
@@ -129,7 +133,6 @@ internal class StaleCallers(
         ed.markStale(StaleReasons.EXPECT_ACTUAL, why)
         ed.markCompiled(seen(held))
         ed.resolveSources(held)
-        return code
     }
 
     fun releaseHeld(ed: WorkspaceEditor, compiled: List<SourceId>) {
@@ -166,6 +169,11 @@ internal class StaleCallers(
         return Batch(batch, seen.filterKeys { it in keys }, c, left)
     }
 
+    suspend fun missingGradleClass(source: SourceId, previewClasses: Collection<String>): Boolean {
+        val module = sources.source(source).module
+        return previewClasses.any { !compiler.hasGradleClass(module, it) }
+    }
+
     suspend fun drawnByGradle(f: SourceId, previewClasses: () -> Collection<String>): Boolean {
         val module = sources.source(f).module
         return compiler.builtAt(module) != null && previewClasses().all { compiler.hasClass(module, it) }
@@ -185,10 +193,14 @@ internal class StaleCallers(
         val (owner, member) = LinkagePolicy.missingMember(pending.out) ?: return pending
         if (!compiler.inOverlay(owner)) return pending
         val scan = monotonic.nowNs()
-        val callers = compiler.callersOf(member, changed, ws.graph.roots)
+        val candidates = compiler.callersOf(member, changed, ws.graph.roots)
         val scanMs = monotonic.elapsedMs(scan)
-        if (callers.isEmpty()) return pending.changed {
+        if (candidates.isEmpty()) return pending.changed {
             it.copy(failure = FailureKind.LINKAGE, message = lines(phrase("linkage.noCallers", "member" to member), it.message))
+        }
+        val callers = holdExpectActual(ed, candidates)
+        if (callers.isEmpty()) return pending.changed {
+            it.copy(failure = FailureKind.LINKAGE, message = phrase("stale.expectActual.remedy"))
         }
         val before = ws.now.work
         ed.update { it.copy(work = Work.Compiling(sourcesOf(callers), "linkage")) }

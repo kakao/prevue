@@ -208,17 +208,26 @@ export class Seats {
     return found;
   }
 
-  refused(port: string, key: string, recent: string) {
-    if (this.unauthenticated().some(item => item.port === port)) return false;
+  private target(port: string) {
     const folder = auth.selected(this.directory, port);
     if (folder) {
       try {
         const owner = JSON.parse(read(join(folder, 'target')));
-        if (Array.isArray(owner) && owner.length === 4 && typeof owner[0] === 'string') {
-          return owner[3] === key && sameInstallation(this.root, owner[0]);
-        }
+        if (Array.isArray(owner) && owner.length === 4 && typeof owner[0] === 'string') return owner;
       } catch {}
     }
+  }
+
+  activeDumps(port: string, key: string): string[] {
+    const owner = this.target(port);
+    if (!owner || owner[3] !== key || !sameInstallation(this.root, owner[0])) return [];
+    return owner.slice(1, 3).filter(path => typeof path === 'string' && path);
+  }
+
+  refused(port: string, key: string, recent: string) {
+    if (this.unauthenticated().some(item => item.port === port)) return false;
+    const owner = this.target(port);
+    if (owner) return owner[3] === key && sameInstallation(this.root, owner[0]);
     return port === recent && this.alive(new Set([port])).length > 0;
   }
 

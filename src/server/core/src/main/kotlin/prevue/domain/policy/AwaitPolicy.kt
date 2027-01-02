@@ -28,7 +28,8 @@ class AwaitPolicy(private val wanted: Set<SourceId>, val timeoutMs: Long) {
     fun decide(state: WorkspaceState, modified: Map<SourceId, Long?>, waitedMs: Long, observation: Observation): Decision {
         val failure = failure(state, modified)
         val expired = waitedMs >= timeoutMs
-        val blocked = state.buildPending || failure == Failure.SUPERSEDED
+        val held = state.board?.let { it.needsGradleBuild && wanted == setOf(it.file.id) } == true
+        val blocked = (state.buildPending && !held) || failure == Failure.SUPERSEDED
         if (observation == Observation.START || !expired) {
             if (failure == Failure.STANDS) {
                 return Decision.Answer(WaitResult.CompileFailed(checkNotNull(state.lastCompileFailure), waitedMs, state.stale))
@@ -44,7 +45,7 @@ class AwaitPolicy(private val wanted: Set<SourceId>, val timeoutMs: Long) {
     private fun drawn(state: WorkspaceState, waitedMs: Long): Decision {
         val board = state.board ?: return Decision.Answer(WaitResult.Single(state.lastResult, waitedMs))
         val asidesEnded = state.asidesEnded()
-        if (!board.hasAllResults && !asidesEnded) return Decision.Pending
+        if (!board.needsGradleBuild && !board.hasAllResults && !asidesEnded) return Decision.Pending
         return Decision.Answer(WaitResult.BoardDone(board, waitedMs, state.stale, state.interactive, asidesEnded))
     }
 
