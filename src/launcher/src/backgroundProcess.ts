@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawnSync, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   closeSync, constants as files, ftruncateSync, linkSync, mkdirSync, openSync, readFileSync, statSync, unlinkSync, writeFileSync,
@@ -7,6 +7,7 @@ import { dirname } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { objectOf, workerArgs, type Data } from './common.ts';
 import { selectHost, service, windows } from './host.ts';
+import { spawnOwned, terminateOwned } from './posixProcess.ts';
 import { commandOf, runnerState } from './records.ts';
 import { processStart } from './windowsPermissions.ts';
 import { startJob, stopJob } from './windowsProcess.ts';
@@ -71,7 +72,7 @@ export function startWorker(record: string, runs: string, argv: string[], task: 
     runner.unref();
     const processStarted = windows ? processStart(pid) : undefined;
     if (windows && !processStarted) throw new Error("Couldn't identify the background preparation process");
-    const data = { ...task, started: Date.now() / 1000, pid, processStarted };
+    const data = { ...task, started: Date.now() / 1000, pid, processStarted, mode: 'background' };
     writeFileSync(fd, JSON.stringify(data));
     if (windows) {
       try {
@@ -107,8 +108,8 @@ type StopResult = 'stopped' | 'unconfirmed';
 type BackgroundProcess = {
   awaitPublication?(record: string): Promise<string | undefined>;
   startChild(argv: string[]): ChildProcess;
-  stopChild(child: ChildProcess, reason: 'Stopped' | 'TimedOut'): void;
-  forceTimeout?(): void;
+  stopChild(child: ChildProcess): Promise<void>;
+  groupActive?(child: ChildProcess): boolean;
   requestStop(record: string, data: Data, deadline: number): Promise<StopResult>;
 };
 
@@ -158,7 +159,7 @@ export const backgroundProcess = selectHost<BackgroundProcess>({
         ? stopMarker(record, process.pid, data.processStarted) : undefined;
     },
     startChild: argv => startJob(argv, 'stdout'),
-    stopChild: child => stopJob(child),
+    stopChild: async child => stopJob(child),
     async requestStop(record, { pid, processStarted: started }, deadline) {
       if (!Number.isSafeInteger(pid) || pid <= 1 || runnerState(pid, started) !== 'running') return 'unconfirmed';
       const marker = stopMarker(record, pid, started);
@@ -173,17 +174,26 @@ export const backgroundProcess = selectHost<BackgroundProcess>({
     },
   },
   posix: {
-    startChild: argv => spawn(argv[0], argv.slice(1), { stdio: ['ignore', 'pipe', 'inherit'] }),
-    stopChild(_child, reason) {
-      if (reason === 'TimedOut' && !signalGroup(process.pid, 'SIGTERM')) throw new Error('Could not stop the preparation group');
+    startChild: argv => spawnOwned(argv, 'stdout'),
+    stopChild: child => terminateOwned(child, 5000),
+    groupActive({ pid }) {
+      if (!pid) return false;
+      try {
+        process.kill(-pid, 0);
+      } catch (error) {
+        return (error as NodeJS.ErrnoException).code !== 'ESRCH';
+      }
+      const ps = spawnSync('ps', ['-A', '-o', 'pgid=,stat='], { encoding: 'utf8', timeout: 1000 });
+      return ps.status !== 0 || ps.stdout.split('\n').some(line => {
+        const [group, state] = line.trim().split(/\s+/);
+        return Number(group) === pid && !state.startsWith('Z');
+      });
     },
-    forceTimeout() {
-      signalGroup(process.pid, 'SIGKILL');
-    },
-    async requestStop(record, { pid }, deadline) {
+    async requestStop(record, { pid, mode }, deadline) {
       if (!Number.isInteger(pid) || pid <= 1 || !ownsGroup(record, pid) || !signalGroup(pid, 'SIGTERM')) return 'unconfirmed';
-      if (!await waitForExit(pid, deadline - 1000)) {
-        if (!ownsGroup(record, pid) || !signalGroup(pid, 'SIGKILL') || !await waitForExit(pid, deadline)) return 'unconfirmed';
+      const separateGroup = mode === 'background';
+      if (!await waitForExit(pid, separateGroup ? deadline : deadline - 1000)) {
+        if (separateGroup || !ownsGroup(record, pid) || !signalGroup(pid, 'SIGKILL') || !await waitForExit(pid, deadline)) return 'unconfirmed';
       }
       if (info(record)?.pid === pid) drop(record);
       return 'stopped';

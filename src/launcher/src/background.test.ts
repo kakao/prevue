@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { PassThrough, Readable } from 'node:stream';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { handoff, lastRun, preparing, refuse, run, showCall, start, stop, wait } from './background.ts';
+import { foreground, handoff, lastRun, preparing, refuse, run, showCall, start, stop, wait } from './background.ts';
 import { objectOf, read } from './common.ts';
 import { windows } from './host.ts';
 import { backgroundProcess } from './backgroundProcess.ts';
@@ -129,10 +129,33 @@ it('releases the claim when opening the worker log fails', () => {
   expect(existsSync(record)).toBe(false);
 });
 
-it('limits cancellation by installation and by execution home', async () => {
+async function beginWaiting() {
   const ready = join(home, 'ready');
-  begin('require("node:fs").writeFileSync(' + JSON.stringify(ready) + ', "1"); setInterval(() => {}, 1000)');
+  begin(`require('node:fs').writeFileSync(${JSON.stringify(ready)}, '1'); setInterval(() => {}, 1000)`);
   await vi.waitFor(() => expect(existsSync(ready), read(log)).toBe(true), { timeout: 5000 });
+}
+
+it('keeps a foreground claim while stopping only the background preparation', async () => {
+  const other = join(home, 'other', 'preparing.json');
+  const unconfirmed: object[] = [];
+  await foreground(other, 'warmup', file, async () => {
+    expect(await stop([other], '', '', '', unconfirmed)).toEqual([]);
+    expect(unconfirmed).toEqual([]);
+    const busy = refuse(other);
+    expect(busy).toMatchObject([{ outcome: 'Preparing', error: expect.stringContaining('foreground') }, 1]);
+    expect(busy![0]).not.toMatchObject({ error: expect.stringContaining('stop') });
+    await beginWaiting();
+    expect(await stop([other, record], '', '', '', unconfirmed)).toEqual([{ command: 'warmup', file }]);
+    expect(unconfirmed).toEqual([]);
+    expect(refuse(other)).toMatchObject([{ outcome: 'Preparing' }, 1]);
+    expect(lastRun(runs, file)).toMatchObject({ outcome: 'Stopped' });
+    return [{ ok: true }, 0];
+  });
+  expect(refuse(other)).toBeNull();
+}, 20_000);
+
+it('limits cancellation by installation and by execution home', async () => {
+  await beginWaiting();
   expect(await stop([record], '/another')).toEqual([]);
   expect(await stop([record], '', '/other', home)).toEqual([]);
   expect(await stop([record], '/checkout')).toEqual([{ command: 'warmup', file }]);
@@ -146,6 +169,36 @@ it('records a timeout when it has to stop the worker group', async () => {
   expect(await wait(5, [record])).toBe(0);
   expect(lastRun(runs, file)).toMatchObject({ outcome: 'TimedOut' });
 }, 10_000);
+
+it.skipIf(windows).each(['worker', 'descendant'])('keeps the claim until the TERM-resistant %s stops', async target => {
+  const ready = join(home, 'ready');
+  const signalled = join(home, 'signalled');
+  const hold = `
+    const fs = require('node:fs');
+    process.on('SIGTERM', () => fs.writeFileSync(${JSON.stringify(signalled)}, 'received'));
+    setInterval(() => {}, 1000);
+    fs.writeFileSync(${JSON.stringify(ready)}, String(process.pid));
+  `;
+  if (target === 'worker') vi.stubEnv('PREVUE_BACKGROUND_LIMIT', '1');
+  begin(target === 'worker' ? hold :
+    `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(hold)}], { stdio: 'ignore' })`);
+  await vi.waitFor(() => expect(Number(read(ready)), read(log)).toBeGreaterThan(1), { timeout: 5000 });
+  const pid = Number(read(ready));
+  const stopping = target === 'descendant' ? stop([record]) : undefined;
+  try {
+    await vi.waitFor(() => expect(existsSync(signalled)).toBe(true), { timeout: 3000 });
+    expect(begin('')).toMatchObject([{ outcome: 'Preparing' }, 1]);
+    if (stopping) expect(await stopping).toEqual([{ command: 'warmup', file }]);
+    else expect(await wait(10, [record])).toBe(0);
+    expect(lastRun(runs, file)).toMatchObject({ outcome: stopping ? 'Stopped' : 'TimedOut' });
+    const state = spawnSync('ps', ['-p', String(pid), '-o', 'stat='], { encoding: 'utf8' });
+    expect(state.status === 1 || (state.status === 0 && state.stdout.trim().startsWith('Z'))).toBe(true);
+    expect(refuse(record)).toBeNull();
+  } finally {
+    await stopping;
+    if (records.commandOf(pid)?.includes(signalled)) process.kill(pid, 'SIGKILL');
+  }
+}, 20_000);
 
 it.runIf(windows)('accepts another stop request after a job termination failure', async () => {
   const marker = `${record}.${process.pid}.1.stop`;
@@ -169,25 +222,40 @@ it.runIf(windows)('accepts another stop request after a job termination failure'
   }
 }, 10000);
 
-it.runIf(windows).each(['exits', 'hangs'])('retains a timeout after job termination fails and the worker %s', async state => {
+it.each(['exits', 'hangs'])('holds the claim after a failed timeout stop until the worker closes (%s)', async state => {
   vi.stubEnv('PREVUE_BACKGROUND_LIMIT', '0');
-  writeFileSync(record, JSON.stringify({ command: 'warmup', pid: process.pid, processStarted: 1, file }));
+  writeFileSync(record, JSON.stringify({ command: 'warmup', pid: process.pid, file }));
   const child = Object.assign(new ChildProcess(), { stdout: new PassThrough() });
-  vi.spyOn(process, 'stdin', 'get').mockReturnValue(Readable.from(['1']) as typeof process.stdin);
+  const marker = record + '.stop';
   const started = vi.spyOn(backgroundProcess, 'startChild').mockReturnValue(child);
-  vi.spyOn(jobs, 'stopJob').mockImplementation(() => { throw new Error('stop failed'); });
+  const terminate = vi.spyOn(backgroundProcess, 'stopChild').mockRejectedValue(new Error('stop failed'));
+  const publication = backgroundProcess.awaitPublication;
+  backgroundProcess.awaitPublication = async () => marker;
   vi.useFakeTimers();
   try {
     const work = run(record, log, runs, 'warmup', [process.execPath]);
     await vi.waitFor(() => expect(started).toHaveBeenCalled());
     await vi.advanceTimersByTimeAsync(200);
-    if (state === 'exits') child.emit('close', 0, null);
-    else await vi.advanceTimersByTimeAsync(6000);
+    if (state === 'hangs') {
+      await vi.advanceTimersByTimeAsync(4000);
+      writeFileSync(marker, '');
+      await vi.advanceTimersByTimeAsync(1200);
+      expect(lastRun(runs, file)).toMatchObject({ outcome: 'TimedOut', error: 'Error: stop failed' });
+      expect(begin('')).toMatchObject([{ outcome: 'Preparing' }, 1]);
+      expect(refuse(record)).toMatchObject([{ outcome: 'Preparing' }, 1]);
+      terminate.mockImplementationOnce(async () => { child.emit('close', 0, null); });
+      writeFileSync(marker, '');
+      await vi.advanceTimersByTimeAsync(200);
+    } else {
+      child.emit('close', 0, null);
+    }
     await work;
     expect(objectOf(read(runs))).toMatchObject({ ok: false, exitCode: state === 'exits' ? 0 : 1 });
     expect(lastRun(runs, file)).toMatchObject({ outcome: 'TimedOut', error: 'Error: stop failed' });
-    expect(existsSync(record)).toBe(false);
+    expect(refuse(record)).toBeNull();
+    expect(await foreground(record, 'warmup', file, async () => [{ ok: true }, 0])).toEqual([{ ok: true }, 0]);
   } finally {
+    backgroundProcess.awaitPublication = publication;
     vi.useRealTimers();
     vi.restoreAllMocks();
   }

@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { appendFileSync, existsSync, mkdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { constants } from 'node:os';
 import { dirname, resolve } from 'node:path';
@@ -25,7 +26,9 @@ export function showCall(file: string, name = '', project = '') {
 function answer(outcome: 'Started' | 'Preparing', data: Data, following?: Data): Result {
   const ok = outcome === 'Started';
   const result: Data = { ok, outcome, preparing: [body(data)] };
-  if (!ok) result.error = (data.command || 'preparation') + ' is already running in the background — wait for it with show, or stop it with stop';
+  if (!ok) result.error = data.mode === 'foreground'
+    ? `${data.command} is already running in the foreground — wait for it to finish`
+    : (data.command || 'preparation') + ' is already running in the background — wait for it with show, or stop it with stop';
   if (following) result.nextCall = following;
   return [result, ok ? 0 : 1];
 }
@@ -37,7 +40,7 @@ export function refuse(record: string, following?: Data) {
 
 export async function foreground(record: string, command: string, file: string, run: () => Promise<Result>): Promise<Result> {
   mkdirSync(dirname(record), { recursive: true });
-  const data = { command, started: Date.now() / 1000, pid: process.pid, file };
+  const data = { command, started: Date.now() / 1000, pid: process.pid, file, mode: 'foreground' };
   try {
     writeFileSync(record, JSON.stringify(data), { flag: 'wx', mode: 0o600 });
   } catch (error) {
@@ -85,94 +88,96 @@ export async function run(record: string, log: string, runs: string, command: st
     marker = await backgroundProcess.awaitPublication(record);
     if (!marker) return 1;
   }
-  const stopped = () => { reason ??= 'Stopped'; };
+  let requested = false;
+  function stopped() {
+    reason ??= 'Stopped';
+    requested = true;
+  }
   process.on('SIGINT', stopped);
   process.on('SIGTERM', stopped);
   const started = Date.now();
   const limit = Number(process.env.PREVUE_BACKGROUND_LIMIT || 1800);
   const cap = Number.isFinite(limit) ? limit : 1800;
-  let timeout: NodeJS.Timeout | undefined;
-  let forced = false;
+  let timeoutReported = false;
   let stopError: string | undefined;
   let output = '';
   let code = 1;
   async function work() {
     const child = backgroundProcess.startChild(argv);
     child.stdout!.setEncoding('utf8').on('data', part => { output += part; });
-    code = await new Promise<number>((resolve, reject) => {
-      let sent = false;
-      let forceAt = Infinity;
-      timeout = setInterval(() => {
-        if (marker && existsSync(marker)) {
-          drop(marker);
-          stopped();
-          sent = false;
-        }
-        if (reason !== 'TimedOut' && Date.now() - started >= cap * 1000) {
-          reason = 'TimedOut';
-          sent = false;
-          forceAt = performance.now() + 5000;
-        }
-        if (performance.now() >= forceAt) {
-          forced = true;
-          stopError ??= 'Preparation did not exit after the timeout';
-          child.stdout!.destroy();
-          child.unref();
-          resolve(1);
-          return;
-        }
-        if (!reason || sent) return;
-        sent = true;
-        try {
-          backgroundProcess.stopChild(child, reason);
-        } catch (error) {
-          process.stderr.write(String(error) + '\n');
-          if (reason === 'Stopped') {
-            reason = undefined;
-            sent = false;
-          } else {
-            stopError = String(error);
-          }
-        }
-      }, 200);
-      child.once('error', reject);
-      child.once('exit', () => {
-        clearInterval(timeout);
-        setTimeout(() => child.stdout!.destroy(), 5000).unref();
+    let stopping: Promise<void> | undefined;
+    let reportAt = Infinity;
+    function terminate() {
+      requested = false;
+      if (stopping) return;
+      stopping = backgroundProcess.stopChild(child).catch(error => {
+        stopping = undefined;
+        process.stderr.write(String(error) + '\n');
+        if (reason === 'TimedOut') stopError = String(error);
+        else reason = undefined;
       });
-      child.once('close', (code, signal) => resolve(code ?? (signal ? -constants.signals[signal] : 1)));
+    }
+    const timeout = setInterval(() => {
+      if (marker && existsSync(marker)) {
+        drop(marker);
+        stopped();
+      }
+      if (reason !== 'TimedOut' && Date.now() - started >= cap * 1000) {
+        reason = 'TimedOut';
+        reportAt = performance.now() + 5000;
+        requested = true;
+      }
+      if (requested) terminate();
+      if (!timeoutReported && performance.now() >= reportAt) {
+        stopError ??= 'Preparation did not exit after the timeout';
+        report();
+        timeoutReported = true;
+      }
+    }, 200);
+    child.once('exit', () => {
+      setTimeout(() => child.stdout!.destroy(), 5000).unref();
     });
+    try {
+      const [exit, signal] = await once(child, 'close');
+      await stopping;
+      while (backgroundProcess.groupActive?.(child)) await delay(200);
+      code = exit ?? (signal ? -constants.signals[signal as NodeJS.Signals] : 1);
+    } finally {
+      clearInterval(timeout);
+    }
   }
   try {
-    if (marker && existsSync(marker)) stopped();
+    if (marker && existsSync(marker)) reason = 'Stopped';
     else await work();
   } catch (error) {
     output += String(error) + '\n';
   } finally {
-    clearInterval(timeout);
     process.off('SIGINT', stopped);
     process.off('SIGTERM', stopped);
   }
   process.stdout.write(output);
-  const result = lastJson(output) ?? {};
-  const outcome = reason || result.outcome || (code === 0 ? 'Done' : 'Failed');
-  const data = info(record);
-  const line: Data = {
-    at: localTime(started), background: true, command, outcome, ok: outcome === 'Done',
-    exitCode: code, ms: Date.now() - started, log,
-  };
-  if (data?.file) line.file = data.file;
-  if (outcome !== 'Done') line.result = fields(result, kept);
-  else if (result.nextCall?.tool === 'start') line.start = result.nextCall.arguments || {};
-  if (stopError) line.result.error = stopError;
-  try {
-    mkdirSync(dirname(runs), { recursive: true });
-    appendFileSync(runs, JSON.stringify(line) + '\n');
-  } catch {}
+  if (!timeoutReported) report();
   if (marker) drop(marker);
   if (info(record)?.pid === process.pid) drop(record);
-  if (forced) backgroundProcess.forceTimeout?.();
-  return forced ? 1 : 0;
+  return timeoutReported ? 1 : 0;
+
+  function report() {
+    const result = lastJson(output) ?? {};
+    const outcome = reason || result.outcome || (code === 0 ? 'Done' : 'Failed');
+    const data = info(record);
+    const line: Data = {
+      at: localTime(started), background: true, command, outcome, ok: outcome === 'Done',
+      exitCode: code, ms: Date.now() - started, log,
+    };
+    if (data?.file) line.file = data.file;
+    if (outcome !== 'Done') line.result = fields(result, kept);
+    else if (result.nextCall?.tool === 'start') line.start = result.nextCall.arguments || {};
+    if (stopError) line.result.error = stopError;
+    try {
+      mkdirSync(dirname(runs), { recursive: true });
+      appendFileSync(runs, JSON.stringify(line) + '\n');
+    } catch {}
+  }
 }
 
 function lastLine(runs: string, file: string) {
@@ -222,7 +227,7 @@ export async function stop(records: string[], root = '', home = '', shared = '',
   const deadline = performance.now() + 10_000;
   for (const record of records) {
     const data = current(record);
-    if (!data || (root && pathKey(data.root || '') !== pathKey(root)) ||
+    if (!data || data.mode === 'foreground' || (root && pathKey(data.root || '') !== pathKey(root)) ||
       (home && pathKey(real(data.home || shared)) !== pathKey(real(home)))) continue;
     const { command, file } = data;
     const item = file ? { command, file } : { command };
