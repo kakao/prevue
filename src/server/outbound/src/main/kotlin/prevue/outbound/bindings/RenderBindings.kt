@@ -35,7 +35,8 @@ public object RenderBindings {
         closer.own(BootingEngine(scope, paths.out, dispatchers, boot::boot), BootingEngine::close, BootingEngine::abandon)
 
     @Provides @SingleIn(AppScope::class)
-    internal fun previews(renderSpec: ClasspathSpec): PreviewRepository = SourcePreviewRepository(renderSpec.classPath)
+    internal fun previews(renderSpec: ClasspathSpec, compiler: HotCompiler): PreviewRepository =
+        SourcePreviewRepository(renderSpec.classPath, compiler.fingerprints)
 }
 
 public class EngineBoot @Inject internal constructor(

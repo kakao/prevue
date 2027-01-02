@@ -9,7 +9,7 @@ interface Compiler {
     fun inOverlay(fqcn: String): Boolean
     fun callersOf(member: String, exclude: List<SourceId>, roots: List<SourceRoot>): List<SourceId>
     suspend fun clearOverlay(module: String)
-    suspend fun overlaid(file: SourceId): Long?
+    fun matchesSource(file: SourceId): Boolean?
     suspend fun builtAt(module: String): Long?
     suspend fun hasClass(module: String, fqcn: String): Boolean
 

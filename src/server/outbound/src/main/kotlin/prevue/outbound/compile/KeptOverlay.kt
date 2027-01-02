@@ -6,7 +6,7 @@ import prevue.common.runCatchingCancellable
 import prevue.json.Json
 
 internal class KeptModule(
-    val sources: Map<String, Long>,
+    val sources: Map<String, String>,
     val at: Long,
     val next: Int,
     val indexes: Map<String, List<String>>,
@@ -22,21 +22,21 @@ internal class KeptOverlay(val toolchain: String, val modules: Map<String, KeptM
         data class Keep(val modules: Map<String, KeptModule>, val rebuilt: List<String>) : Verdict
     }
 
-    fun judge(toolchain: String, now: (String) -> Now?, mtimeOf: (String) -> Long?): Verdict {
+    fun judge(toolchain: String, now: (String) -> Now?, fingerprintOf: (String) -> String?): Verdict {
         if (toolchain != this.toolchain) return Verdict.Wipe("컴파일러 · 플러그인 · android.jar가 바뀌었다")
         val rebuilt = ArrayList<String>()
         for ((module, kept) in modules) {
             val n = now(module) ?: return Verdict.Wipe("$module 의 컴파일 인자를 읽지 못했다")
             val built = n.builtAt ?: return Verdict.Wipe("$module 의 Gradle 산출물 시각을 모른다")
             if (n.args != kept.args) return Verdict.Wipe("$module 의 컴파일 인자가 바뀌었다")
-            changed(kept, n.roots, mtimeOf)?.let { return Verdict.Wipe("${File(it).name} 이 컴파일한 뒤 바뀌었거나 지워졌거나 소스 루트 밖이다") }
+            changed(kept, n.roots, fingerprintOf)?.let { return Verdict.Wipe("${File(it).name} 이 컴파일한 뒤 바뀌었거나 지워졌거나 소스 루트 밖이다") }
             if (built > kept.at) rebuilt += module
         }
         return Verdict.Keep(modules - rebuilt.toSet(), rebuilt)
     }
 
-    private fun changed(kept: KeptModule, roots: List<File>, mtimeOf: (String) -> Long?): String? =
-        kept.sources.entries.firstOrNull { (path, mtime) -> roots.none { File(path).isUnder(it) } || mtimeOf(path) != mtime }?.key
+    private fun changed(kept: KeptModule, roots: List<File>, fingerprintOf: (String) -> String?): String? =
+        kept.sources.entries.firstOrNull { (path, hash) -> roots.none { File(path).isUnder(it) } || hash.isEmpty() || fingerprintOf(path) != hash }?.key
 
     fun save(file: File) {
         val body = mapOf(
@@ -52,7 +52,7 @@ internal class KeptOverlay(val toolchain: String, val modules: Map<String, KeptM
     }
 
     companion object {
-        const val FORMAT = 1L
+        const val FORMAT = 2L
 
         fun read(file: File): KeptOverlay? = runCatchingCancellable {
             val m = Json.parse(file.readText()) as Map<*, *>
@@ -61,7 +61,7 @@ internal class KeptOverlay(val toolchain: String, val modules: Map<String, KeptM
         }.getOrNull()
 
         private fun module(m: Map<*, *>) = KeptModule(
-            sources = (m["sources"] as Map<*, *>).entries.associate { (p, t) -> p as String to (t as Number).toLong() },
+            sources = (m["sources"] as Map<*, *>).entries.associate { (p, t) -> p as String to t as String },
             at = (m["at"] as Number).toLong(),
             next = (m["next"] as Number).toInt(),
             indexes = (m["indexes"] as Map<*, *>).entries.associate { (n, s) -> n as String to (s as List<*>).map { it as String } },

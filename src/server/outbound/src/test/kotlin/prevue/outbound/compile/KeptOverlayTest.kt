@@ -17,17 +17,17 @@ class KeptOverlayTest {
 
     @AfterEach fun tearDown() { dir.deleteRecursively() }
 
-    private fun kept(at: Long = 500, vararg sources: Pair<String, Long>) = KeptModule(sources.toMap(), at, 3, mapOf("ui-1.kotlin_module" to listOf(card)), "args")
+    private fun kept(at: Long = 500, vararg sources: Pair<String, String>) = KeptModule(sources.toMap(), at, 3, mapOf("ui-1.kotlin_module" to listOf(card)), "args")
 
-    private val overlay = KeptOverlay("tc", mapOf(":core:ui" to kept(500, card to 100L), ":feature" to kept(500, screen to 200L)))
+    private val overlay = KeptOverlay("tc", mapOf(":core:ui" to kept(500, card to "a"), ":feature" to kept(500, screen to "b")))
 
-    private val mtimes = mutableMapOf(card to 100L, screen to 200L)
+    private val hashes = mutableMapOf(card to "a", screen to "b")
     private val now = mutableMapOf(
         ":core:ui" to KeptOverlay.Now(400, "args", listOf(ui)),
         ":feature" to KeptOverlay.Now(400, "args", listOf(feature)),
     )
 
-    private fun judge(toolchain: String = "tc") = overlay.judge(toolchain, now::get, mtimes::get)
+    private fun judge(toolchain: String = "tc") = overlay.judge(toolchain, now::get, hashes::get)
 
     @Test fun `컴파일한 그대로면 모두 이어 쓴다`() {
         val v = judge() as KeptOverlay.Verdict.Keep
@@ -36,16 +36,16 @@ class KeptOverlayTest {
     }
 
     @Test fun `컴파일한 뒤 소스가 바뀌었으면 모듈 하나만이 아니라 전부 버린다 — 다른 모듈이 그 클래스로 컴파일됐다`() {
-        mtimes[screen] = 250
+        hashes[screen] = "c"
         assertTrue(judge() is KeptOverlay.Verdict.Wipe)
     }
 
     @Test fun `컴파일 없이 바뀐 소스 · 지운 소스 · 소스 루트 밖의 복사본은 전부 버린다`() {
-        mtimes[card] = 150
+        hashes[card] = "d"
         assertTrue(judge() is KeptOverlay.Verdict.Wipe)
-        mtimes.remove(card)
+        hashes.remove(card)
         assertTrue(judge() is KeptOverlay.Verdict.Wipe)
-        mtimes[card] = 100
+        hashes[card] = "a"
         now[":core:ui"] = KeptOverlay.Now(400, "args", listOf(feature))
         assertTrue(judge() is KeptOverlay.Verdict.Wipe)
     }
@@ -72,10 +72,10 @@ class KeptOverlayTest {
         overlay.save(f)
         val back = KeptOverlay.read(f)!!
         assertEquals("tc", back.toolchain)
-        assertEquals(mapOf(card to 100L), back.modules.getValue(":core:ui").sources)
+        assertEquals(mapOf(card to "a"), back.modules.getValue(":core:ui").sources)
         assertEquals(listOf(card), back.modules.getValue(":core:ui").indexes["ui-1.kotlin_module"])
         assertEquals(3, back.modules.getValue(":core:ui").next)
-        f.writeText(f.readText().replace("\"format\":1", "\"format\":2"))
+        f.writeText(f.readText().replace("\"format\":2", "\"format\":1"))
         assertNull(KeptOverlay.read(f))
         f.writeText("{")
         assertNull(KeptOverlay.read(f))

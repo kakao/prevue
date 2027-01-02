@@ -286,8 +286,8 @@ class FakeCompiler(val overlayDir: File) : Compiler {
         return callers.map { it.observedSource().id }
     }
     override suspend fun clearOverlay(module: String) { cleared += module }
-    @Volatile var kept: Map<String, Long> = emptyMap()
-    override suspend fun overlaid(file: SourceId) = kept[file.location]
+    @Volatile var kept: Map<String, String> = emptyMap()
+    override fun matchesSource(file: SourceId) = kept[file.location]?.let { it == File(file.location).takeIf(File::isFile)?.readText() }
     @Volatile var built: Map<String, Long> = emptyMap()
     override suspend fun builtAt(module: String) = built[module]
     @Volatile var unbuilt: Set<String> = emptySet()

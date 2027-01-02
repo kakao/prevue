@@ -204,14 +204,23 @@ function moduleOutputs(data: Data, module: string): string[] {
   return (data.projectClassPath || []).filter((entry: string) => at ? entry.startsWith(at + '/build/') : entry.includes(marker));
 }
 
+export const dumpSchema = 4;
+
+export function outputsChanged(dump: Data): boolean {
+  const records: Record<string, Data> = dump.sourceFingerprints ?? {};
+  return Object.values(records).some(({ marker, stamp }) =>
+    !marker || statSync(marker, { throwIfNoEntry: false, bigint: true })?.mtimeNs.toString() !== stamp);
+}
+
 export function dumpWhy(path: string) {
   if (!path || !existsSync(path)) return 'missing';
   let data: Data;
   try { data = JSON.parse(read(path)); } catch { return 'unreadable'; }
-  if (data?.schema !== 3) return 'taken with an old schema — take it again';
+  if (data?.schema !== dumpSchema) return 'taken with an old schema — take it again';
   const own = moduleOutputs(data, data.project || '');
   const outputs = own.length ? own : data.projectClassPath || [];
   if (outputs.length && !outputs.some(existsSync)) return 'the outputs it points to are gone — if you cleaned, run setup again';
+  if (outputsChanged(data)) return 'Kotlin outputs changed after warmup — take the dump again';
   const changed = changedFiles(path, data);
   return changed.length ? 'build files changed after the dump (' + changed.join(', ') + ') — take it again' : '';
 }

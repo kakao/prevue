@@ -89,7 +89,7 @@ internal class StaleCallers(
 
     private suspend fun failedBefore(ed: WorkspaceEditor): List<SourceId> {
         val (waiting, gone) = ws.now.failedSources.partition { file ->
-            sources.modifiedAt(file)?.let { FreshnessPolicy.newerThanBuild(it, compiler.builtAt(sources.source(file).module)) } == true
+            sources.modifiedAt(file) != null && needsBuild(file)
         }
         if (gone.isNotEmpty()) ed.resolveSources(gone)
         return waiting
@@ -111,8 +111,11 @@ internal class StaleCallers(
         ws.seedsNoted()
         val asked = beside.toSet()
         return ws.now.newFiles.filter { it !in asked }.filter { sources.modifiedAt(it) != null }
-            .partition { FreshnessPolicy.newerThanBuild(mtime(it), compiler.builtAt(sources.source(it).module)) }
+            .partition { needsBuild(it) }
     }
+
+    private suspend fun needsBuild(file: SourceId): Boolean =
+        compiler.matchesSource(file)?.not() ?: FreshnessPolicy.newerThanBuild(mtime(file), compiler.builtAt(sources.source(file).module))
 
     fun declaresExpectActual(f: SourceId): Boolean = sources.read(f)?.let(ExpectActual::declares) == true
 
@@ -141,7 +144,7 @@ internal class StaleCallers(
             val built = compiler.builtAt(module) ?: return@flatMap emptyList()
             files.map { it.id }.filter { id ->
                 val modified = sources.modifiedAt(id) ?: return@filter false
-                modified > built && compiledFrom(id) != modified
+                compiler.matchesSource(id)?.not() ?: (modified > built && ws.now.compiledMtime[id]?.first != modified)
             }
         }
 
@@ -157,8 +160,6 @@ internal class StaleCallers(
 
     private fun mtime(f: SourceId): Long = sources.modifiedAt(f) ?: 0L
 
-    private suspend fun compiledFrom(id: SourceId): Long? = ws.now.compiledMtime[id]?.first ?: compiler.overlaid(id)
-
     private suspend fun done(ed: WorkspaceEditor, batch: List<SourceId>, seen: Map<WatchedId, Long>, c: CompileResult, left: Unresolved? = null): Batch {
         ed.resolveSources(batch)
         val keys: Set<WatchedId> = batch.toSet() + left?.read?.keys.orEmpty()
@@ -173,7 +174,7 @@ internal class StaleCallers(
     suspend fun dueOnOpen(f: SourceId, previewClasses: () -> Collection<String>): Boolean {
         val module = sources.source(f).module
         return f in ws.now.newFiles ||
-            FreshnessPolicy.compileOnOpen(mtime(f), compiledFrom(f), compiler.builtAt(module)) {
+            FreshnessPolicy.compileOnOpen(mtime(f), ws.now.compiledMtime[f]?.first, compiler.builtAt(module), compiler.matchesSource(f)) {
                 previewClasses().all { compiler.hasClass(module, it) }
             }
     }

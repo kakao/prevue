@@ -23,14 +23,15 @@ internal object PreviewLocator {
 
     private class Found(val name: String, val direct: Boolean, val sets: List<Map<String, String>>, val methodParams: List<Map<String, String>>)
 
-    private class DirectArgs(found: List<Found>, private val classFqn: String, private val file: File, private val multi: MultiPreview?) {
+    private class DirectArgs(found: List<Found>, private val classFqn: String, private val file: File, private val multi: MultiPreview?, text: String) {
+        private val hash by lazy { fingerprint(text.toByteArray()) }
         private val compiled = HashMap<String, List<Map<String, String>>?>()
         private val count = found.filter { it.direct }.groupingBy { it.name }.eachCount()
         private val seen = HashMap<String, Int>()
 
         fun sets(fd: Found): List<Map<String, String>> {
             if (!fd.direct || multi == null) return fd.sets
-            val c = compiled.getOrPut(fd.name) { multi.direct(classFqn, fd.name, file.lastModified()) }
+            val c = compiled.getOrPut(fd.name) { multi.direct(classFqn, fd.name, file) { hash } }
             val i = seen.next(fd.name)
             return if (c != null && c.size == count[fd.name]) listOf(c[i]) else fd.sets
         }
@@ -40,7 +41,7 @@ internal object PreviewLocator {
         val text = file.readText()
         val head = head(text, file)
         val found = annoRe.findAll(text).mapNotNull { found(text, it, head, multi) }.toList()
-        return specs(found, head, file, multi, source)
+        return specs(found, head, file, multi, source, text)
     }
 
     private fun head(text: String, file: File): Head {
@@ -80,8 +81,8 @@ internal object PreviewLocator {
         return parseArgs(text.substring(i + 1, close)) to close + 1
     }
 
-    private fun specs(found: List<Found>, head: Head, file: File, multi: MultiPreview?, source: SourceId): List<PreviewSpec> {
-        val direct = DirectArgs(found, head.classFqn, file, multi)
+    private fun specs(found: List<Found>, head: Head, file: File, multi: MultiPreview?, source: SourceId, text: String): List<PreviewSpec> {
+        val direct = DirectArgs(found, head.classFqn, file, multi, text)
         val out = ArrayList<PreviewSpec>()
         val perFunction = HashMap<String, Int>()
         for (fd in found) for (s in direct.sets(fd)) {

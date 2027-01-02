@@ -86,16 +86,23 @@ class HotCompilerJarIntegrationTest {
         PearlFixture.hotCompiler(pearl, overlay).use { first -> assertTrue(first.compile(pearl.project, listOf(src)).ok) }
 
         PearlFixture.hotCompiler(pearl, overlay).use { again ->
-            assertEquals(stamp, again.overlaid(src.observedSource().id))
+            assertEquals(true, again.matchesSource(src.observedSource().id))
             assertTrue(again.inOverlay(stub), "이어 쓴 클래스가 렌더 오버레이에 없다")
         }
+        val original = src.readBytes()
         try {
             src.setLastModified(stamp + 2_000)
+            PearlFixture.hotCompiler(pearl, overlay).use { touched ->
+                assertEquals(true, touched.matchesSource(src.observedSource().id))
+                assertTrue(touched.inOverlay(stub))
+            }
+            src.appendText("\n")
+            src.setLastModified(stamp)
             PearlFixture.hotCompiler(pearl, overlay).use { changed ->
-                assertEquals(null, changed.overlaid(src.observedSource().id))
+                assertEquals(null, changed.matchesSource(src.observedSource().id))
                 assertFalse(changed.inOverlay(stub), "컴파일한 뒤 바뀐 소스의 옛 클래스가 남았다")
             }
-        } finally { src.setLastModified(stamp) }
+        } finally { src.writeBytes(original); src.setLastModified(stamp) }
     }
 
     @Test fun `이어 쓴 뒤 앞 서버가 더한 멤버를 지우는 저장은 가림을 보고 한 번 더 컴파일한다`() = runBlocking {
