@@ -167,7 +167,9 @@ class Tabs @Inject internal constructor(
         val tab = Tab(opening.source.location, board.file, opening.kept, null, seenAtMs = ws.nowMs())
         ed.update { state -> state.withTab(tab).copy(board = board, current = shown, renderModules = state.renderModules + file.module) }
         compiled?.let { (batch, startedNs) -> recordOpenCompile(ed, batch, startedNs, shown, by) }
-        return showFocus(ed, board, opening.pick.interactive, by, since)
+        val result = showFocus(ed, board, opening.pick.interactive, by, since)
+        catalog.recordOpened(file, all)
+        return result
     }
 
     private suspend fun showFocus(ed: WorkspaceEditor, board: Board, interactive: Boolean, by: String, since: Long?, index: Int = board.focus): ShowResult {
