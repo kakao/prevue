@@ -1,5 +1,6 @@
 package prevue.server
 
+import prevue.domain.model.ShowResult
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
@@ -64,7 +65,7 @@ class InfraIntegrationTest {
             assertNotNull(graph.client)
             assertEquals(graph.target.outDir.absolutePath, uc.status.read().engine.out)
             uc.resourcePatches.rememberValues()
-            val first = uc.tabs.openPreview(copy.path, null, emptyMap(), "test").shot.out
+            val first = (uc.tabs.openPreview(copy.path, null, emptyMap(), "test") as ShowResult).shot.out
             assertTrue(first.ok, first.message.toString())
             ws.awaitBoardFilled(timeoutMs = 60_000)
             copy.appendText("\n")
@@ -93,7 +94,7 @@ class InfraIntegrationTest {
             assertEquals(engine.outBytes, stats.outBytes)
             assertEquals(engine.outMaxBytes, stats.outMaxBytes)
             assertEquals(engine.touchModeError, stats.touchModeError)
-            val shown = uc.tabs.openPreview(copy.path, null, emptyMap(), "test").shot.out
+            val shown = (uc.tabs.openPreview(copy.path, null, emptyMap(), "test") as ShowResult).shot.out
             assertTrue(shown.ok, shown.message.toString())
         }
         assertEquals("닫음: BootingEngine → HotCompiler", logs.last())
@@ -109,7 +110,7 @@ class InfraIntegrationTest {
             entry.start()
             try {
                 awaitUntil("원본 감시 시작") { graph.status.read().watch?.source?.isNotEmpty() == true }
-                val opened = graph.tabs.openPreview(link.path, null, emptyMap(), "test")
+                val opened = graph.tabs.openPreview(link.path, null, emptyMap(), "test") as ShowResult
                 assertTrue(opened.shot.out.ok, opened.shot.out.message.toString())
                 val ws = graph.workspace
                 ws.awaitBoardFilled(timeoutMs = 60_000)

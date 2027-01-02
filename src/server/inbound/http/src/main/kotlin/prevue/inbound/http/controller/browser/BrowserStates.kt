@@ -40,7 +40,10 @@ internal object BrowserStates {
         val focusId = focusIdOf(now)
         val focusScreen = focusId?.let { focusScreen(it, now, side) }
         val empty = screen == BrowserState.Screen.EMPTY || screen == BrowserState.Screen.VACANT
-        val boardScreen = board?.let { BoardScreen(it.file.id.location, it.gen, it.focus, groups(it.cards, it.focus)) }
+        val boardScreen = board?.let {
+            val visible = if (it.needsGradleBuild) emptyList() else groups(it.cards, it.focus)
+            BoardScreen(it.file.id.location, it.gen, it.focus, visible)
+        }
         val fill = fillOf(screen, boardScreen)
         return BrowserState(
             version = version,
@@ -148,7 +151,7 @@ internal object BrowserStates {
             work is Work.Compiling -> progress(work)
             fillNote != null -> fillNote
             work != null -> progress(work)
-            empty -> null
+            empty || board?.needsGradleBuild == true -> null
             now.stale.values.any { it.pending } && now.lastShown !is ReloadResult.CompileFailed -> phrase("status.buildPending")
             else -> failureNote(now.lastShown) ?: board?.let { phrase("status.board", "n" to it.cards.size, "file" to it.file.name) }
         }

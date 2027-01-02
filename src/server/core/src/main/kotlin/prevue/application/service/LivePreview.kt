@@ -210,7 +210,7 @@ class LivePreview @Inject internal constructor(
     }
 
     suspend fun renderAt(ms: Long, by: String): ShowResult = ws.exclusive { ed ->
-        val current = ws.now.current.orBlocked(Blocker.NothingShown)
+        val current = live.drawablePreview()
         val startNs = monotonic.nowNs()
         live.rendering(ed, current, by)
         val pending = engine.renderAt(current, ms)
@@ -218,7 +218,7 @@ class LivePreview @Inject internal constructor(
     }
 
     suspend fun rerender(by: String): ShowResult = ws.exclusive { ed ->
-        val current = ws.now.current.orBlocked(Blocker.NothingShown)
+        val current = live.drawablePreview()
         val startNs = monotonic.nowNs()
         live.finish(ed, engine.rerender(current), null, startNs, by).also { ed.update { it.copy(current = current) } }
     }

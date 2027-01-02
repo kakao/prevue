@@ -1,5 +1,6 @@
 package prevue.server
 
+import prevue.domain.model.ShowResult
 import prevue.json.Json
 import prevue.outbound.source.sourceRoot
 import prevue.outbound.source.sourceFingerprint
@@ -184,7 +185,7 @@ class KmpRenderIntegrationTest {
     }
 
     private fun open(file: File) {
-        val r = runBlocking { uc.tabs.openPreview(file.path, null, emptyMap(), "test") }
+        val r = runBlocking { uc.tabs.openPreview(file.path, null, emptyMap(), "test") } as ShowResult
         assertTrue(r.ok, r.shot.out.message?.text)
         ws.awaitBoardFilled(timeoutMs = 120_000)
     }

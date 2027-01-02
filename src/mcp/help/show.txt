@@ -1,6 +1,8 @@
 Opens every @Preview in the file as a board in a viewer tab — a new tab the first time (tab:"opened"), that tab if already open (tab:"switched").
 Showing another file keeps the previous screen as a tab. Up to 10 tabs; beyond that the least recently viewed tab closes (closedTab).
 For a file it answers after the whole board is drawn, in the same shape as wait.
+If Gradle hasn't built an expect/actual file's preview class, the tab stays open without images.
+show and wait return immediately with stale.expect-actual, rendered:null and fresh:null. Build the app with Gradle to draw the previews.
 For an FQN it opens that function's file as a board too and enters that card interactive (as with focus and on=true) — it answers with that one card,
 and the other cards are drawn on a separate task once input is quiet (help with topic "focus"). focus with off=true goes back to the board.
 index picks which of that function's cards (0 first) when it makes several. An FQN whose source file isn't found is refused (exit 1) — show the file path.

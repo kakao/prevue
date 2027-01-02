@@ -2,7 +2,7 @@ import { picture } from '../runtime/pictures';
 import { access, query as pageQuery, preparationStatus } from '../runtime/access';
 import { motionMs } from '../runtime/motion';
 import { serverText, phrase } from '../runtime/strings';
-import type { Card, ViewerState } from '../../entities/session';
+import { awaitingBuild, type Card, type ViewerState } from '../../entities/session';
 import { createScene } from './entry-scene';
 import { land } from './landing';
 
@@ -159,6 +159,7 @@ export function prepareViewer(viewer: HTMLElement, signal: AbortSignal): Prepara
       if (!request.file && s.header.repo && s.screen === 'empty') { dispose(); return; }
       if (s.screen === 'focus' && s.focus?.imageUrl && !s.busy) { dispose(); return; }
       if (!s.board) return;
+      if (awaitingBuild(s)) { dispose(); return; }
       scene.setPhase('render');
       const model = center(s, false);
       if (model?.card.widthDp && model.card.heightDp && !ready) scene.fit({ width: model.card.widthDp, height: model.card.heightDp, unit: 'dp' });

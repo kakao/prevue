@@ -5,6 +5,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
+import prevue.domain.model.OpenResult
 import prevue.domain.model.ShowResult
 import prevue.common.MonotonicClock
 import prevue.application.service.WorkspaceStatus
@@ -16,7 +17,7 @@ internal class FirstShow @Inject constructor(
     private val status: WorkspaceStatus,
     private val monotonic: MonotonicClock,
 ) {
-    private class Drawn(val result: ShowResult, val atNs: Long)
+    private class Drawn(val result: OpenResult, val atNs: Long)
     private class Expected(val target: String, val index: Int?) {
         val drawn = CompletableDeferred<Drawn?>()
         val taken = MutableStateFlow(false)
@@ -28,7 +29,7 @@ internal class FirstShow @Inject constructor(
         expected.value = Expected(target, index)
     }
 
-    suspend fun draw(startedAtMs: Long): ShowResult {
+    suspend fun draw(startedAtMs: Long): OpenResult {
         val first = checkNotNull(expected.value) { "첫 보드를 정하지 않았다" }
         try {
             return tabs.openPreview(first.target, first.index, emptyMap(), AGENT, since = startedAtMs)
@@ -38,11 +39,14 @@ internal class FirstShow @Inject constructor(
         }
     }
 
-    suspend fun take(target: String, index: Int?): ShowResult? {
+    suspend fun take(target: String, index: Int?): OpenResult? {
         val first = expected.value?.takeIf { it.target == target && it.index == index } ?: return null
         if (!first.taken.compareAndSet(expect = false, update = true)) return null
         val drawn = first.drawn.await() ?: return null
-        val shown = drawn.result.shot.out.preview.file
+        val shown = when (val result = drawn.result) {
+            is ShowResult -> result.shot.out.preview.file
+            is OpenResult.Held -> result.board.file.id.takeIf { status.board()?.needsGradleBuild == true }
+        }
         return drawn.result.takeIf { monotonic.elapsedMs(drawn.atNs) < FRESH_MS && shown != null && status.activeTab()?.file?.id == shown }
     }
 

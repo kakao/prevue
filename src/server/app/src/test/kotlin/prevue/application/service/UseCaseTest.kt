@@ -1,5 +1,7 @@
 package prevue.application.service
 
+import prevue.domain.model.ShowResult
+import prevue.domain.model.OpenResult
 import prevue.application.service.HotReload.Companion.reloadAnswer
 import prevue.domain.model.BuildOutput
 import prevue.domain.policy.StaleReasons
@@ -572,7 +574,7 @@ class UseCaseTest {
     @Test fun `R 클래스를 못 찾은 렌더는 낡은 빌드 설정을 다시 읽도록 안내한다`() {
         val uc = fx.graph(FakeClock())
         fx.renderer.exceptions += "java.lang.ClassNotFoundException: com.example.share.common.R\$color\n    at com.example.domain.line.LineResUtils.getLineBgColorId(LineResUtils.kt:62)"
-        val shown = runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
+        val shown = runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") } as ShowResult
         assertEquals(FailureKind.EXCEPTION, shown.shot.out.failure)
         val why = shown.stale["build-files"]
         assertTrue(why != null && "Ask your agent to refresh the build settings for ${fx.file.path}" in why.remedy.text, shown.stale.toString())
@@ -588,7 +590,7 @@ class UseCaseTest {
     @Test fun `R 이 아닌 클래스를 못 찾은 렌더는 낡음이 아니다`() {
         val uc = fx.graph(FakeClock())
         fx.renderer.exceptions += "java.lang.ClassNotFoundException: com.foo.Rx\$color"
-        val shown = runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
+        val shown = runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") } as ShowResult
         assertTrue(shown.stale.isEmpty(), shown.stale.toString())
     }
 
@@ -596,7 +598,7 @@ class UseCaseTest {
         val uc = fx.graph(FakeClock())
         val change = BuildChange(resources = listOf(java.io.File(fx.root, "app/x.ap_").absolutePath), buildFiles = listOf(java.io.File(fx.root, "settings.gradle.kts").absolutePath), outputsExist = false)
         assertEquals(ExternalResult.NoPreview, runBlocking { uc.externalBuilds.applyBuild(change, done = true) })
-        val shown = runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") }
+        val shown = runBlocking { uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") } as ShowResult
         assertEquals(setOf("resources", "build-files"), shown.stale.keys)
     }
 
@@ -924,7 +926,7 @@ class UseCaseTest {
         val uc = fx.graph(FakeClock())
         runBlocking {
             uc.boardFills().test {
-                val shown = uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test")
+                val shown = uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test") as ShowResult
                 uc.workspace.awaitBoardFilled()
                 val fill = awaitItem()
                 uc.boards.awaitFills()
@@ -941,10 +943,10 @@ class UseCaseTest {
         fx.renderer.awaitWritesHold = gate
         runBlocking {
             uc.boardFills().test {
-                val first = uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test", since = 1_000)
+                val first = uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test", since = 1_000) as ShowResult
                 assertTrue(fx.renderer.awaitWritesEntered.tryAcquire(5, TimeUnit.SECONDS))
 
-                val again = uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test", since = 2_000)
+                val again = uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test", since = 2_000) as ShowResult
                 ws.awaitBoardFilled()
                 gate.countDown()
                 assertTrue(first.startedAtMs != again.startedAtMs)
@@ -1041,4 +1043,88 @@ class UseCaseTest {
         assertTrue(ws.now.board!!.cards[1].result === fresh, "옛 보드의 쓰기가 새 보드의 카드를 덮었다")
     }
 
+    @Test fun `빌드 안내로 전환하면 이전 세션을 닫고 입력으로도 새 세션을 열지 않는다`() {
+        val uc = opened()
+        val other = fx.previewFile("Platform").apply { appendText("actual fun platform() = 1\n") }
+        fx.compiler.unbuilt = setOf("demo.PlatformKt")
+        runBlocking {
+            uc.boards.focus(0, "test")
+            val closed = fx.renderer.closes.get()
+            val sessions = fx.renderer.opened.size
+            uc.tabs.openPreview(other.path, null, emptyMap(), "test")
+            assertEquals(closed + 1, fx.renderer.closes.get())
+            assertThrows<PhraseException> { runBlocking { uc.live.touch("tap", 1, 1, "test", settle = false) } }
+            assertEquals(sessions, fx.renderer.opened.size)
+            assertNull(uc.workspace.now.lastResult)
+        }
+    }
+
+    @Test fun `클래스 없는 공통 파일은 다른 모듈의 빌드와 이전 오버레이를 건너뛰고 자기 빌드가 끝나면 그린다`() {
+        val uc = fx.graph()
+        fx.file.appendText("expect fun platform(): String\n")
+        fx.compiler.unbuilt = setOf("demo.CardsKt")
+        fx.compiler.overlay = fx.compiler.unbuilt
+        fx.compiler.built = mapOf(":app" to fx.file.lastModified() + 1_000)
+        val ws = uc.workspace
+        runBlocking {
+            repeat(2) {
+                val opened = uc.tabs.openPreview(fx.file.path, null, emptyMap(), "test")
+                assertTrue(opened is OpenResult.Held)
+                assertEquals(setOf("expect-actual"), ws.now.stale.keys)
+                assertEquals(fx.file.canonicalPath, ws.now.current?.file?.location)
+                assertNull(ws.now.lastResult)
+                assertTrue(ws.now.board!!.cards.all { it.result == null })
+            }
+            assertTrue(fx.compiler.compiled.isEmpty())
+            assertThrows<PhraseException> { runBlocking { uc.tabs.showPreview("test") } }
+            assertNull(uc.tabs.catchUp("status"))
+            uc.hotReload.applySave(listOf(fx.libFile.path), "test")
+            val other = BuildChange(own = listOf(BuildOutput(fx.libOut.absolutePath)), outputsExist = true)
+            uc.externalBuilds.applyBuild(other.copy(outputsExist = false), done = true)
+            assertTrue(uc.renderWait.awaitRender(listOf(fx.file.path), timeoutMs = 500) is WaitResult.BoardDone)
+            uc.externalBuilds.applyBuild(other, done = false)
+            uc.externalBuilds.applyBuild(other, done = true)
+            assertEquals(setOf("expect-actual"), ws.now.stale.keys)
+            assertTrue(fx.renderer.shown.isEmpty() && fx.renderer.asides.isEmpty())
+            fx.file.writeText(fx.file.readText().replace("package demo", "package moved").replace("Card0", "First") +
+                "@Preview\nfun More() {}\n")
+            uc.hotReload.applySave(listOf(fx.file.path), "test")
+            val own = BuildChange(own = listOf(BuildOutput(File(fx.root, "app/build/classes").absolutePath)), outputsExist = true)
+            val result = uc.externalBuilds.applyBuild(own, done = true)
+            assertTrue(result is ExternalResult.Redrawn && result.result.ok)
+            uc.boards.awaitFills()
+            assertTrue(ws.now.stale.isEmpty())
+            assertEquals("moved.CardsKt.First", ws.now.board!!.focusCard.spec.fqn)
+            assertEquals(4, ws.now.board!!.cards.size)
+            assertTrue(ws.now.board!!.cards.all { it.result?.ok == true })
+        }
+    }
+
+    @Test fun `저장 뒤 링크 오류의 호출자가 actual뿐이면 다시 컴파일하지 않고 빌드를 안내한다`() {
+        val uc = opened()
+        fx.libFile.appendText("actual fun platform() = 1\n")
+        fx.compiler.overlay = setOf("demo.CardsKt")
+        fx.compiler.callers = listOf(fx.libFile)
+        fx.compiler.broken = setOf(fx.libFile)
+        fx.renderer.exceptions += "NoSuchMethodError: 'void demo.CardsKt.Wheel(int)'"
+        val result = (uc.save() as ReloadResult.Rendered).result
+        assertEquals(listOf(listOf(fx.file)), fx.compiler.compiled.toList())
+        assertEquals(listOf(fx.libFile.canonicalPath), result.stale["expect-actual"]?.files)
+        assertEquals(FailureKind.LINKAGE, result.shot.out.failure)
+        assertEquals(result.stale.getValue("expect-actual").remedy, result.shot.out.message)
+    }
+
+    @Test fun `카드 링크 오류는 actual만 보류하고 일반 호출자를 컴파일해 복구한다`() {
+        val uc = opened()
+        val shared = fx.previewFile("Platform").apply { appendText("actual fun platform() = 1\n") }
+        fx.compiler.overlay = setOf("lib.ThemeKt")
+        fx.compiler.callers = listOf(shared, fx.file)
+        fx.compiler.broken = setOf(shared)
+        fx.renderer.exceptions += "NoSuchMethodError: 'void lib.ThemeKt.Wheel(int)'"
+        val card = runBlocking { uc.boards.drawCardSnapshot(1, force = true, by = "test") }
+        assertTrue((card.result as CardResult.Drawn).shot.ok)
+        assertEquals(listOf(listOf(fx.file)), fx.compiler.compiled.toList())
+        assertEquals(listOf(shared.canonicalPath), card.stale["expect-actual"]?.files)
+        assertFalse(card.renderAnswer().ok)
+    }
 }

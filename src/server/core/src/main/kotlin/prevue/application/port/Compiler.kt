@@ -11,6 +11,7 @@ interface Compiler {
     suspend fun clearOverlay(module: String)
     fun matchesSource(file: SourceId): Boolean?
     suspend fun builtAt(module: String): Long?
+    suspend fun hasGradleClass(module: String, fqcn: String): Boolean
     suspend fun hasClass(module: String, fqcn: String): Boolean
 
     val warm: Boolean

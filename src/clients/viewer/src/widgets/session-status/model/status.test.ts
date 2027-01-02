@@ -22,6 +22,13 @@ describe('statusOf', () => {
     expect(statusOf(drawn, null)).toBe('idle');
   });
 
+  it('첫 그림이 빌드를 기다리는 동안은 실패로 표시하지 않는다', () => {
+    const held = { ...drawn, board: { ...drawn.board!, groups: [] }, stale: [{ head: 'Gradle', why: [] }] };
+    expect(statusOf(held, null)).toBe('none');
+    expect(statusOf({ ...held, error: 'boom' }, null)).toBe('error');
+    expect(statusOf(held, 'lost')).toBe('error');
+  });
+
   it('연결 상태는 그려 둔 화면보다 앞선다', () => {
     expect(statusOf(drawn, 'restarting')).toBe('busy');
     expect(statusOf({ ...drawn, busy: true }, 'lost')).toBe('error');

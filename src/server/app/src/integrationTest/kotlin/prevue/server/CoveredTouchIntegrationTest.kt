@@ -1,5 +1,6 @@
 package prevue.server
 
+import prevue.domain.model.ShowResult
 import java.io.File
 import java.nio.file.Files
 import javax.imageio.ImageIO
@@ -72,7 +73,7 @@ class CoveredTouchIntegrationTest {
     }
 
     private fun open(preview: String) {
-        val shown = runBlocking { uc.tabs.openPreview("com.example.pearl.feature.pearl.$preview", null, emptyMap(), "test") }
+        val shown = runBlocking { uc.tabs.openPreview("com.example.pearl.feature.pearl.$preview", null, emptyMap(), "test") } as ShowResult
         assertTrue(shown.ok, shown.shot.out.message?.text)
     }
 
